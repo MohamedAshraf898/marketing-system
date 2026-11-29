@@ -20,8 +20,8 @@ RUN npx prisma generate && npm run build
 
 ENV NODE_ENV=production
 # Data lives on a mounted volume (/data) so it survives redeploys.
-ENV DATABASE_URL=file:/data/og-system.db \
-    UPLOAD_DIR=/data/uploads \
+# DATABASE_URL (PostgreSQL) must be provided by the host.
+ENV UPLOAD_DIR=/data/uploads \
     BACKUP_DIR=/data/backups \
     COOKIE_SECURE=true \
     TRUST_PROXY=1

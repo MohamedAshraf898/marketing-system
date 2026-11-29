@@ -9,6 +9,7 @@ import { financeEn } from './p2/finance.en';
 import { insightsEn } from './p2/insights.en';
 import { adminEn } from './p2/admin.en';
 import { phase3En } from './p2/phase3.en';
+import { phase4En } from './p2/phase4.en';
 export const en = {
   // ── phase 2 feature groups (see i18n/p2/*.en.ts) ──
   ...coreEn,
@@ -20,6 +21,7 @@ export const en = {
   ...insightsEn,
   ...adminEn,
   ...phase3En,
+  ...phase4En,
 
   'app.name': 'Famolya',
 

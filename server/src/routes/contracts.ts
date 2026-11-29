@@ -84,7 +84,7 @@ contractsRouter.get(
       contractWhere(scope),
       clientId ? { clientId } : undefined,
       status ? { status } : undefined,
-      q ? { OR: [{ name: { contains: q } }, { contractNumber: { contains: q } }] } : undefined,
+      q ? { OR: [{ name: { contains: q, mode: 'insensitive' as const } }, { contractNumber: { contains: q, mode: 'insensitive' as const } }] } : undefined,
       Number.isFinite(within) && within > 0
         ? { status: { in: ['ACTIVE', 'EXPIRING'] }, endDate: { gte: today, lte: addDays(today, Math.min(within, 730)) } }
         : undefined,

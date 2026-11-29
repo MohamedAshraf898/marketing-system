@@ -75,7 +75,7 @@ clientTasksRouter.get(
       status ? { status } : undefined,
       qs(req.query, 'projectId') ? { projectId: qs(req.query, 'projectId') } : undefined,
       qs(req.query, 'topLevel') === '0' ? undefined : { OR: [{ parentId: null }, { parent: { is: { visibility: 'INTERNAL' } } }] },
-      q ? { OR: [{ title: { contains: q } }, { description: { contains: q } }] } : undefined,
+      q ? { OR: [{ title: { contains: q, mode: 'insensitive' as const } }, { description: { contains: q, mode: 'insensitive' as const } }] } : undefined,
     );
     const [total, rows, byStatus] = await Promise.all([
       prisma.task.count({ where }),

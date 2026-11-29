@@ -23,6 +23,7 @@ import { CheckInCard } from '@/components/attendance/attendanceUi';
 import {
   ActivityCard, ClientProjectsCard, DeadlinesCard, MyTasksCard, OverdueByPersonCard, SharedTasksCard, TeamAttendanceCard, UpcomingContentCard,
 } from './widgets';
+import { RoleWidgets } from './RoleWidgets';
 
 type Modal = 'client' | 'user' | 'campaign' | 'deliverable' | 'upload' | 'request' | 'report' | null;
 
@@ -46,8 +47,8 @@ function QuickAction({ icon: Icon, label, onClick }: { icon: LucideIcon; label: 
 }
 
 export function DashboardPage() {
-  const { user } = useAuth();
-  const { t, fmt } = useI18n();
+  const { user, can } = useAuth();
+  const { t, fmt, label } = useI18n();
   const q = useApi<DashboardData>('/dashboard');
   const [modal, setModal] = useState<Modal>(null);
   const close = () => setModal(null);
@@ -92,7 +93,7 @@ export function DashboardPage() {
           {isClient && user.client && <CompanyMark clientId={user.client.id} name={user.client.companyName} hasLogo={user.client.hasLogo} size="lg" />}
           <div>
             <h1 className="text-[22px] font-semibold tracking-tight text-zinc-900 sm:text-2xl">{t('dashboard.welcome', { name: first })}</h1>
-            <p className="mt-0.5 text-sm text-zinc-500">{isClient ? t('dashboard.clientSubtitle', { company: user.client?.companyName ?? '' }) : role === 'ADMIN' ? t('dashboard.adminSubtitle') : t('dashboard.teamSubtitle')}</p>
+            <p className="mt-0.5 text-sm text-zinc-500">{isClient ? t('dashboard.clientSubtitle', { company: user.client?.companyName ?? '' }) : role === 'ADMIN' ? t('dashboard.adminSubtitle') : user.jobRole ? t(`dash.roleSubtitle.${user.jobRole}` as never, { role: label('jobRole', user.jobRole) }) : t('dashboard.teamSubtitle')}</p>
           </div>
         </div>
         {isClient && <Button variant="brand" icon={<Plus className="size-4" />} onClick={() => setModal('request')} className="max-sm:h-11">{t('request.new')}</Button>}
@@ -103,12 +104,14 @@ export function DashboardPage() {
           {role === 'ADMIN' && <QuickAction icon={Building2} label={t('client.new')} onClick={() => setModal('client')} />}
           {role === 'ADMIN' && <QuickAction icon={UserPlus} label={t('user.new')} onClick={() => setModal('user')} />}
           {role === 'ADMIN' && <QuickAction icon={FolderKanban} label={t('campaign.new')} onClick={() => setModal('campaign')} />}
-          <QuickAction icon={FilePlus2} label={t('deliverable.new')} onClick={() => setModal('deliverable')} />
-          <QuickAction icon={Upload} label={t('file.upload')} onClick={() => setModal('upload')} />
+          {can('deliverables.create') && <QuickAction icon={FilePlus2} label={t('deliverable.new')} onClick={() => setModal('deliverable')} />}
+          {can('files.upload') && <QuickAction icon={Upload} label={t('file.upload')} onClick={() => setModal('upload')} />}
           <QuickAction icon={LifeBuoy} label={t('request.new')} onClick={() => setModal('request')} />
-          <QuickAction icon={BarChart3} label={t('report.new')} onClick={() => setModal('report')} />
+          {can('reports.create') && user.jobRole !== 'ACCOUNTANT' && <QuickAction icon={BarChart3} label={t('report.new')} onClick={() => setModal('report')} />}
         </div>
       )}
+
+      <RoleWidgets />
 
       {q.isError ? <ErrorState onRetry={() => void q.refetch()} /> : (
         <>

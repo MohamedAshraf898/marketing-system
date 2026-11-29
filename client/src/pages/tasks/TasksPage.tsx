@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, CalendarClock, CalendarRange, ClipboardList, LayoutTemplate, Plus, Settings2 } from 'lucide-react';
+import { AlertTriangle, CalendarClock, CalendarRange, ClipboardList, LayoutTemplate, Plus, Settings2, SlidersHorizontal } from 'lucide-react';
 import { PRIORITIES, TASK_STATUSES } from '@shared/enums';
 import { useApi } from '@/api/hooks';
 import type { Paged } from '@/api/types';
@@ -26,6 +26,13 @@ import { useAssignable } from '@/components/tasks/taskUi';
 import { ClientTasksPage } from './ClientTasksPage';
 
 type View = 'list' | 'board' | 'calendar' | 'timeline';
+const VIEW_KEY = 'og.tasks.view';
+const VIEWS: View[] = ['list', 'board', 'calendar', 'timeline'];
+// first view per job role, before the person picks one: makers work on a board, content on a calendar, managers on a list
+const ROLE_VIEW: Record<string, View> = { DESIGNER: 'board', VIDEO_EDITOR: 'board', WEB_DEVELOPER: 'board', CONTENT_CREATOR: 'calendar', ACCOUNT_MANAGER: 'list', OPERATIONS_MANAGER: 'board' };
+const savedView = (): View | null => {
+  try { const v = localStorage.getItem(VIEW_KEY) as View | null; return v && VIEWS.includes(v) ? v : null; } catch { return null; }
+};
 const COLS_KEY = 'og_task_columns';
 const readCols = (): ColumnKey[] => {
   try {
@@ -44,20 +51,23 @@ export function TasksPage() {
 
 function StaffTasks() {
   const { t, fmt } = useI18n();
-  const { can } = useAuth();
+  const { can, user } = useAuth();
   const [params, setParams] = useSearchParams();
   const [loc, setLoc] = useState<Location>({ kind: 'all' });
-  const [view, setView] = useState<View>((params.get('view') as View) || 'list');
+  const [view, setViewState] = useState<View>(() => (params.get('view') as View) || savedView() || ROLE_VIEW[user?.jobRole ?? ''] || 'list');
+  const setView = (v: View) => { setViewState(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* ignore */ } };
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [priority, setPriority] = useState('');
   const [clientId, setClientId] = useState('');
   const [assigneeId, setAssigneeId] = useState('');
   const [tag, setTag] = useState('');
+  const [moreFilters, setMoreFilters] = useState(false);
   const [mine, setMine] = useState(false);
   const [overdue, setOverdue] = useState(false);
   const [archived, setArchived] = useState(false);
   const [showDone, setShowDone] = useState(false);
+  const activeExtra = [status, priority, clientId, assigneeId, tag].filter(Boolean).length + [mine, overdue, archived, showDone].filter(Boolean).length;
   const [sort, setSort] = useState<SortKey>('dueDate');
   const [dir, setDir] = useState<'asc' | 'desc'>('asc');
   const [page, setPage] = useState(1);
@@ -136,6 +146,11 @@ function StaffTasks() {
 
         <FilterBar>
           <SearchInput value={search} onChange={setSearch} placeholder={t('tasks.searchPlaceholder')} />
+          {/* phones: the extra filters fold behind one button so the tasks stay on screen */}
+          <Button variant={moreFilters || activeExtra ? 'brand' : 'secondary'} size="sm" className="sm:hidden" icon={<SlidersHorizontal className="size-4" />} onClick={() => setMoreFilters((v) => !v)}>
+            {t('common.filters')}{activeExtra ? ` · ${activeExtra}` : ''}
+          </Button>
+          <div className={`${moreFilters ? 'contents' : 'hidden'} sm:contents`}>
           <FilterSelect value={status} onChange={setStatus} allLabel={t('common.allStatuses')} options={statusOptions} />
           <FilterSelect value={priority} onChange={setPriority} allLabel={t('common.priority')} options={priorityOptions} />
           <FilterSelect value={clientId} onChange={setClientId} allLabel={t('common.allClients')} options={clients.map((c) => ({ value: c.id, label: c.companyName }))} />
@@ -145,6 +160,7 @@ function StaffTasks() {
           <Button variant={overdue ? 'brand' : 'secondary'} size="sm" onClick={() => setOverdue((v) => !v)}>{t('work.task.overdueOnly')}</Button>
           {view === 'list' && <Button variant={showDone ? 'brand' : 'secondary'} size="sm" onClick={() => setShowDone((v) => !v)}>{t('tasks.showCompleted')}</Button>}
           <Button variant={archived ? 'brand' : 'secondary'} size="sm" onClick={() => setArchived((v) => !v)}>{t('tasks.archived')}</Button>
+          </div>
           <div className="col-span-2 flex items-center gap-2 sm:ms-auto">
             {view === 'list' && <ColumnsMenu value={cols} onChange={setCols} />}
             <Segmented value={view} onChange={(v) => { setView(v); setParams((p) => { const n = new URLSearchParams(p); n.set('view', v); return n; }, { replace: true }); }} options={[{ id: 'list', label: t('common.list') }, { id: 'board', label: t('common.board') }, { id: 'calendar', label: t('common.calendar') }, { id: 'timeline', label: t('tasks.timeline') }]} />

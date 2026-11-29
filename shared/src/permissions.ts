@@ -1,3 +1,5 @@
+import type { JobRole } from './enums';
+
 // Granular permissions for ADMIN / TEAM users. Shared by the API (enforcement) and the web app (hide what is not allowed).
 //
 //  ADMIN  -> always has every permission (cannot be reduced).
@@ -14,9 +16,11 @@ export const PERMISSION_GROUPS = [
   { id: 'content', permissions: ['content.view', 'content.manage'] },
   { id: 'deliverables', permissions: ['deliverables.create', 'deliverables.approve'] },
   { id: 'reports', permissions: ['reports.view', 'reports.create', 'reports.export'] },
-  { id: 'finance', permissions: ['invoices.view', 'invoices.manage', 'contracts.view', 'contracts.manage'] },
+  { id: 'finance', permissions: ['invoices.view', 'invoices.manage', 'contracts.view', 'contracts.manage', 'expenses.view', 'expenses.manage', 'budgets.manage', 'profit.view'] },
+  { id: 'meta', permissions: ['meta.view', 'meta.manage'] },
   { id: 'files', permissions: ['files.upload', 'files.delete'] },
   { id: 'time', permissions: ['time.track', 'time.view_all', 'workload.view'] },
+  { id: 'performance', permissions: ['performance.view'] },
   { id: 'attendance', permissions: ['attendance.track', 'attendance.view_all', 'attendance.manage', 'leave.approve'] },
   { id: 'system', permissions: ['audit_logs.view'] },
 ] as const;
@@ -35,7 +39,7 @@ export const DEFAULT_TEAM_PERMISSIONS: Permission[] = [
   'clients.view', 'contacts.manage', 'notes.internal', 'onboarding.manage',
   'projects.view', 'projects.create', 'projects.edit',
   'tasks.view', 'tasks.create', 'tasks.assign',
-  'campaigns.view',
+  'campaigns.view', 'meta.view',
   'content.view', 'content.manage',
   'deliverables.create', 'deliverables.approve',
   'reports.view', 'reports.create', 'reports.export',
@@ -45,9 +49,44 @@ export const DEFAULT_TEAM_PERMISSIONS: Permission[] = [
 ];
 
 /**
+ * Out-of-the-box permissions for each job role (used when the administrator has not saved a custom list).
+ * The administrator can still tick / untick anything per person.
+ */
+const BASE: Permission[] = ['clients.view', 'projects.view', 'tasks.view', 'tasks.create', 'files.upload', 'time.track', 'attendance.track'];
+
+export const JOB_ROLE_PERMISSIONS: Record<JobRole, Permission[]> = {
+  // runs the team day to day: sees everyone's work, time and attendance, and the performance screen
+  OPERATIONS_MANAGER: [
+    ...BASE, 'clients.edit', 'contacts.manage', 'notes.internal', 'onboarding.manage',
+    'projects.create', 'projects.edit', 'tasks.assign', 'tasks.edit_all', 'tasks.view_team', 'tasks.manage_spaces', 'tasks.templates', 'tasks.automations',
+    'campaigns.view', 'content.view', 'deliverables.approve', 'reports.view', 'reports.export', 'files.delete',
+    'time.view_all', 'workload.view', 'attendance.view_all', 'attendance.manage', 'leave.approve', 'performance.view', 'meta.view',
+  ],
+  ACCOUNT_MANAGER: [
+    ...BASE, 'clients.create', 'clients.edit', 'contacts.manage', 'notes.internal', 'onboarding.manage',
+    'projects.create', 'projects.edit', 'tasks.assign', 'tasks.edit_all', 'tasks.view_team', 'tasks.manage_spaces', 'tasks.templates', 'tasks.automations',
+    'campaigns.view', 'campaigns.create', 'campaigns.edit', 'content.view', 'content.manage', 'deliverables.create', 'deliverables.approve',
+    'reports.view', 'reports.create', 'reports.export', 'files.delete', 'workload.view', 'invoices.view', 'contracts.view', 'meta.view', 'meta.manage', 'budgets.manage',
+  ],
+  WEB_DEVELOPER: [...BASE, 'deliverables.create'],
+  DESIGNER: [...BASE, 'content.view', 'deliverables.create'],
+  VIDEO_EDITOR: [...BASE, 'content.view', 'deliverables.create'],
+  CONTENT_CREATOR: [...BASE, 'campaigns.view', 'content.view', 'content.manage', 'deliverables.create', 'reports.view', 'meta.view'],
+  ACCOUNTANT: [
+    'clients.view', 'projects.view', 'tasks.view', 'tasks.create', 'time.track', 'attendance.track', 'files.upload',
+    'campaigns.view', 'reports.view', 'reports.export', 'meta.view',
+    'invoices.view', 'invoices.manage', 'contracts.view', 'contracts.manage', 'expenses.view', 'expenses.manage', 'budgets.manage', 'profit.view', 'time.view_all',
+  ],
+};
+
+/**
  * Permissions that only ever apply to ADMIN. The audit log is administrator-only by design, so this key cannot be
  * granted to a TEAM member (the API strips it from any custom list).
  */
 export const ADMIN_ONLY_PERMISSIONS: Permission[] = ['audit_logs.view'];
+
+/** Default list for a TEAM member: their job role's preset, or the general defaults. */
+export const defaultPermissionsFor = (jobRole: JobRole | null | undefined): Permission[] =>
+  jobRole ? JOB_ROLE_PERMISSIONS[jobRole] : DEFAULT_TEAM_PERMISSIONS;
 
 export const isPermission = (v: unknown): v is Permission => typeof v === 'string' && (ALL_PERMISSIONS as string[]).includes(v);

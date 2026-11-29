@@ -16,6 +16,7 @@ import { seedContent } from './seedContent';
 import { seedCrm } from './seedCrm';
 import { seedFinance } from './seedFinance';
 import { seedPhase3 } from './seedPhase3';
+import { seedPhase4 } from './seedPhase4';
 import { seedTime } from './seedTime';
 import { seedWork } from './seedWork';
 
@@ -47,6 +48,9 @@ async function wipe() {
     prisma.taskAssignee.deleteMany(), prisma.taskTagLink.deleteMany(), prisma.taskTag.deleteMany(), prisma.taskCustomFieldValue.deleteMany(),
     prisma.taskDependency.deleteMany(), prisma.taskRecurrence.deleteMany(), prisma.taskAutomation.deleteMany(), prisma.taskTemplateItem.deleteMany(),
     prisma.taskTemplate.deleteMany(),
+    // phase 4: Meta + accounting
+    prisma.socialPost.deleteMany(), prisma.socialDaily.deleteMany(), prisma.metaLink.deleteMany(), prisma.metaConnection.deleteMany(),
+    prisma.adBudget.deleteMany(), prisma.expense.deleteMany(),
     prisma.notification.deleteMany(), prisma.auditLog.deleteMany(), prisma.comment.deleteMany(), prisma.file.deleteMany(),
     prisma.timeEntry.deleteMany(), prisma.taskComment.deleteMany(), prisma.taskChecklistItem.deleteMany(), prisma.proofingComment.deleteMany(),
     prisma.task.updateMany({ data: { parentId: null, recurrenceSourceId: null } }), prisma.task.deleteMany(),
@@ -85,8 +89,8 @@ async function main() {
 
   // ── people ──
   const admin = await prisma.user.create({ data: { name: process.env.SEED_ADMIN_NAME?.trim() || 'Famolya Admin', email: adminEmail, role: 'ADMIN', passwordHash: adminHash } });
-  const sara = await prisma.user.create({ data: { name: 'Sara Hassan (DEMO)', email: 'sara@demo.local', role: 'TEAM', passwordHash: demoHash } });
-  const omar = await prisma.user.create({ data: { name: 'عمر خالد (DEMO)', email: 'omar@demo.local', role: 'TEAM', passwordHash: demoHash, locale: 'ar' } });
+  const sara = await prisma.user.create({ data: { name: 'Sara Hassan (DEMO)', email: 'sara@demo.local', role: 'TEAM', jobRole: 'DESIGNER', jobTitle: 'Senior designer', monthlySalary: 1800, passwordHash: demoHash } });
+  const omar = await prisma.user.create({ data: { name: 'عمر خالد (DEMO)', email: 'omar@demo.local', role: 'TEAM', jobRole: 'ACCOUNT_MANAGER', jobTitle: 'Account manager', monthlySalary: 2200, passwordHash: demoHash, locale: 'ar' } });
 
   const lumen = await prisma.client.create({ data: { name: 'Nadia Farouk', companyName: 'Lumen Coffee Roasters (DEMO)', email: 'hello@lumen-demo.local', phone: '+20 100 000 0001' } });
   const ufuq = await prisma.client.create({ data: { name: 'منى السيد', companyName: 'شركة الأفق التجريبية (DEMO)', email: 'info@ufuq-demo.local', phone: '+20 100 000 0002' } });
@@ -103,6 +107,15 @@ async function main() {
   const U3 = await mk({ name: 'Product Launch — Meta', clientId: ufuq.id, platform: 'META', objective: 'SALES', status: 'COMPLETED', startDate: dayOnly(95), endDate: dayOnly(60), budget: 7000, description: 'Completed launch campaign for the new product line.' });
 
   await prisma.clientAssignment.createMany({ data: [{ userId: sara.id, clientId: lumen.id }, { userId: omar.id, clientId: ufuq.id }] });
+  // one demo login per job role, so every role's own screen can be tried (operations manager and accountant see every client)
+  const roleUsers = await Promise.all(([
+    ['Laila Mansour (DEMO)', 'ops@demo.local', 'OPERATIONS_MANAGER', 3000],
+    ['Karim Adel (DEMO)', 'accounts@demo.local', 'ACCOUNTANT', 1700],
+    ['Youssef Nabil (DEMO)', 'web@demo.local', 'WEB_DEVELOPER', 2400],
+    ['Hana Samir (DEMO)', 'content@demo.local', 'CONTENT_CREATOR', 1500],
+    ['Ziad Fathy (DEMO)', 'video@demo.local', 'VIDEO_EDITOR', 1600],
+  ] as const).map(([name, email, jobRole, monthlySalary]) => prisma.user.create({ data: { name, email, role: 'TEAM', jobRole, monthlySalary, passwordHash: demoHash } })));
+  await prisma.clientAssignment.createMany({ data: roleUsers.slice(2).flatMap((u) => [{ userId: u.id, clientId: lumen.id }, { userId: u.id, clientId: ufuq.id }]) });
   // Omar also helps on ONE Lumen campaign, without seeing the rest of Lumen's work
   await prisma.campaignAssignment.create({ data: { userId: omar.id, campaignId: L3.id } });
 
@@ -311,12 +324,14 @@ async function main() {
   await seedFinance(ctx);
   await seedTime(ctx);
   await seedPhase3(ctx);
+  await seedPhase4(ctx);
 
   console.log('\nDemo data loaded.\n');
   console.log('  ROLE     EMAIL                      PASSWORD');
   console.log(`  ADMIN    ${adminEmail.padEnd(26)} (SEED_ADMIN_PASSWORD from .env)`);
-  console.log('  TEAM     sara@demo.local            (SEED_DEMO_PASSWORD)  - assigned to Lumen Coffee');
-  console.log('  TEAM     omar@demo.local            (SEED_DEMO_PASSWORD)  - assigned to Al-Ufuq + one Lumen campaign');
+  console.log('  TEAM     sara@demo.local            (SEED_DEMO_PASSWORD)  - designer, assigned to Lumen Coffee');
+  console.log('  TEAM     omar@demo.local            (SEED_DEMO_PASSWORD)  - account manager, assigned to Al-Ufuq + one Lumen campaign');
+  console.log('  TEAM     ops@demo.local / accounts@ / web@ / content@ / video@demo.local  (SEED_DEMO_PASSWORD) - one per job role');
   console.log('  CLIENT   lumen@demo.local           (SEED_DEMO_PASSWORD)  - Lumen Coffee Roasters');
   console.log('  CLIENT   ufuq@demo.local            (SEED_DEMO_PASSWORD)  - Al-Ufuq (Arabic demo)\n');
 }

@@ -27,10 +27,14 @@ export const AUDIT_ACTIONS = [
   'ATTENDANCE_CHECK_IN', 'ATTENDANCE_CHECK_OUT', 'ATTENDANCE_BREAK_STARTED', 'ATTENDANCE_BREAK_ENDED', 'ATTENDANCE_CREATED', 'ATTENDANCE_CORRECTED',
   'ATTENDANCE_MEMBER_UPDATED', 'LEAVE_REQUESTED', 'LEAVE_APPROVED', 'LEAVE_REJECTED', 'LEAVE_CANCELLED', 'WORK_SCHEDULE_CREATED', 'WORK_SCHEDULE_UPDATED',
   'WORK_SCHEDULE_DELETED', 'HOLIDAY_CREATED', 'HOLIDAY_DELETED',
+  // phase 4: Meta + accounting
+  'META_CONNECTED', 'META_DISCONNECTED', 'META_LINKED', 'META_SYNCED',
+  'EXPENSE_CREATED', 'EXPENSE_UPDATED', 'EXPENSE_DELETED', 'SALARIES_GENERATED', 'AD_BUDGET_SET',
 ] as const;
 
 export const AUDIT_ENTITIES = [
   'user', 'client', 'contact', 'internal_note', 'onboarding_item', 'project', 'milestone', 'task', 'campaign', 'content', 'deliverable', 'proofing',
   'request', 'report', 'file', 'contract', 'invoice', 'settings',
   'space', 'folder', 'list', 'custom_field', 'tag', 'task_template', 'automation', 'attendance', 'leave', 'work_schedule', 'holiday',
+  'meta', 'expense',
 ] as const;

@@ -1,8 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { createClient } from '@libsql/client';
-import { ROOT, config, resolveDbFile } from '../config';
+import { ROOT, config } from '../config';
 import { prisma } from '../db';
 import * as enums from '../../../shared/src/enums';
 import { buildWorld, loginAs, tinyPng, type Agent, type World } from './helpers';
@@ -306,6 +305,7 @@ describe('schema hygiene', () => {
       AttendanceStatus: enums.ATTENDANCE_STATUSES, LeaveType: enums.LEAVE_TYPES, LeaveStatus: enums.LEAVE_STATUSES,
       TaskVisibility: enums.TASK_VISIBILITIES, DependencyType: enums.DEPENDENCY_TYPES, RecurrenceFrequency: enums.RECURRENCE_FREQUENCIES,
       CustomFieldType: enums.CUSTOM_FIELD_TYPES, AutomationTrigger: enums.AUTOMATION_TRIGGERS, AutomationAction: enums.AUTOMATION_ACTIONS,
+      JobRole: enums.JOB_ROLES, SocialChannel: enums.SOCIAL_CHANNELS, ExpenseCategory: enums.EXPENSE_CATEGORIES,
     };
     for (const [name, values] of Object.entries(map)) expect(fromPrisma(name), name).toEqual([...values]);
   });
@@ -314,7 +314,6 @@ describe('schema hygiene', () => {
     const modelNames = [...schema.matchAll(/^model (\w+) \{/gm)].map((m) => m[1]);
     const enumNames = [...schema.matchAll(/^enum (\w+) \{/gm)].map((m) => m[1]);
     const scalars = new Set(['String', 'Int', 'Float', 'Boolean', 'DateTime', ...enumNames]);
-    const db = createClient({ url: `file:${resolveDbFile(config.databaseUrl)}` });
     for (const model of modelNames) {
       const body = schema.match(new RegExp(`^model ${model} \\{([\\s\\S]*?)^\\}`, 'm'))![1];
       const fields = body
@@ -322,9 +321,10 @@ describe('schema hygiene', () => {
         .map((l) => l.trim().match(/^(\w+)\s+(\w+)(\?|\[\])?/))
         .filter((m): m is RegExpMatchArray => !!m && scalars.has(m[2]) && m[3] !== '[]' && !m[0].startsWith('@@'))
         .map((m) => m[1]);
-      const cols = (await db.execute(`PRAGMA table_info("${model}")`)).rows.map((r) => String(r.name));
+      const cols = (
+        await prisma.$queryRaw<{ column_name: string }[]>`SELECT column_name::text AS column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ${model}`
+      ).map((r) => r.column_name);
       expect(cols.sort(), model).toEqual([...fields].sort());
     }
-    db.close();
   });
 });

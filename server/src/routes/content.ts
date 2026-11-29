@@ -126,7 +126,7 @@ contentRouter.get(
       from ? { publishDate: { gte: from } } : undefined,
       to ? { publishDate: { lte: to } } : undefined,
       // internal notes are searchable by staff only
-      q ? { OR: [{ title: { contains: q } }, { caption: { contains: q } }, ...(client ? [] : [{ notes: { contains: q } }])] } : undefined,
+      q ? { OR: [{ title: { contains: q, mode: 'insensitive' as const } }, { caption: { contains: q, mode: 'insensitive' as const } }, ...(client ? [] : [{ notes: { contains: q, mode: 'insensitive' as const } }])] } : undefined,
     );
     const orderBy: Prisma.ContentItemOrderByWithRelationInput[] = calendar ? [{ publishDate: 'asc' }, { createdAt: 'asc' }] : [{ publishDate: 'desc' }, { createdAt: 'desc' }];
     const p = calendar ? { page: 1, pageSize: MAX_CALENDAR_ITEMS, skip: 0, take: MAX_CALENDAR_ITEMS } : paging(req.query, 20);

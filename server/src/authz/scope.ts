@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import type { Role } from '../../../shared/src/enums';
+import type { JobRole, Role } from '../../../shared/src/enums';
 import type { Permission } from '../../../shared/src/permissions';
 import { prisma } from '../db';
 import { effectivePermissions } from './permissions';
@@ -31,7 +31,7 @@ export const isClient = (s: Scope) => s.role === 'CLIENT';
 export const isTeam = (s: Scope) => s.role === 'TEAM';
 export const isStaff = (s: Scope) => s.role !== 'CLIENT';
 
-export async function loadScope(user: { id: string; role: Role; clientId: string | null; permissions?: string | null }): Promise<Scope> {
+export async function loadScope(user: { id: string; role: Role; clientId: string | null; permissions?: string | null; jobRole?: JobRole | null }): Promise<Scope> {
   const base: Scope = {
     role: user.role,
     userId: user.id,
@@ -39,9 +39,17 @@ export async function loadScope(user: { id: string; role: Role; clientId: string
     fullClientIds: [],
     campaignIds: [],
     visibleClientIds: [],
-    permissions: effectivePermissions({ role: user.role, permissions: user.permissions ?? null }),
+    permissions: effectivePermissions({ role: user.role, permissions: user.permissions ?? null, jobRole: user.jobRole ?? null }),
   };
   if (user.role !== 'TEAM') return base;
+
+  // Accountants (money) and operations managers (the whole team's work) cover every client, not only assigned ones
+  if (user.jobRole === 'ACCOUNTANT' || user.jobRole === 'OPERATIONS_MANAGER') {
+    const all = await prisma.client.findMany({ select: { id: true } });
+    base.fullClientIds = all.map((c) => c.id);
+    base.visibleClientIds = base.fullClientIds;
+    return base;
+  }
 
   const [clientRows, campaignRows] = await Promise.all([
     prisma.clientAssignment.findMany({ where: { userId: user.id }, select: { clientId: true } }),

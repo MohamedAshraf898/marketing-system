@@ -1,8 +1,8 @@
 import {
   BarChart3, Building2, CalendarDays, CheckCircle2, ClipboardCheck, ClipboardList, Clock, FileSignature, FolderKanban, FolderOpen, Gauge, LayoutDashboard, LifeBuoy, Megaphone,
-  Palette, Receipt, ScrollText, UserCog, Users, CalendarRange, CalendarCheck2, ListTodo, UsersRound, Radar, FileBarChart, type LucideIcon,
+  Palette, Receipt, ScrollText, UserCog, Users, CalendarRange, CalendarCheck2, ListTodo, UsersRound, Radar, FileBarChart, Activity, Calculator, TrendingUp, type LucideIcon,
 } from 'lucide-react';
-import type { Role } from '@shared/enums';
+import type { JobRole, Role } from '@shared/enums';
 import type { TKey } from '@/i18n';
 
 /** `perm`: staff need this permission to see the item (UI only - the API enforces it). CLIENT users ignore `perm`. */
@@ -35,26 +35,83 @@ const teamOverview = I('/team-overview', Radar, 'nav.teamOverview', { anyPerm: [
 const teamReports = I('/team-reports', FileBarChart, 'nav.teamReports', { anyPerm: ['attendance.view_all', 'tasks.view_team'] });
 const clientTasks = I('/tasks', ClipboardList, 'nav.tasks');
 const users = I('/users', UserCog, 'nav.users', { roles: ['ADMIN'] });
+const meta = I('/meta', Activity, 'nav.meta', { perm: 'meta.view' });
+const clientMeta = I('/meta', Activity, 'nav.meta');
+const performance = I('/performance', TrendingUp, 'nav.performance', { perm: 'performance.view' });
+const accounting = I('/accounting', Calculator, 'nav.accounting', { anyPerm: ['profit.view', 'expenses.view', 'budgets.manage'] });
 export const auditNav = I('/audit-log', ScrollText, 'nav.auditLog', { roles: ['ADMIN'] });
 void Building2;
 
+/**
+ * A short, focused menu for each job role (only what that person works with every day). Everything is still filtered by
+ * permissions, so an administrator who grants extra permissions can also open those pages from search / links.
+ */
+const JOB_MENUS: Record<JobRole, NavSection[]> = {
+  OPERATIONS_MANAGER: [
+    { items: [dashboard, performance, teamOverview, teamTasks, workload, projects, clients] },
+    { title: 'nav.section.tasks', items: [myTasks, tasks] },
+    { title: 'nav.section.team', items: [attendance, time, teamReports, onboarding] },
+    { items: [meta, approvals, requests, calendar] },
+  ],
+  ACCOUNT_MANAGER: [
+    { items: [dashboard, clients, projects, campaigns, meta, content, approvals, requests, reports] },
+    { title: 'nav.section.tasks', items: [myTasks, tasks, teamTasks] },
+    { title: 'nav.section.team', items: [workload, attendance, time] },
+    { title: 'nav.section.finance', items: [accounting, contracts, invoices] },
+  ],
+  WEB_DEVELOPER: [
+    { items: [dashboard, myTasks, tasks, projects, requests, files, calendar] },
+    { title: 'nav.section.team', items: [attendance, time] },
+  ],
+  DESIGNER: [
+    { items: [dashboard, myTasks, tasks, content, deliverables, approvals, files, calendar] },
+    { title: 'nav.section.team', items: [attendance, time] },
+  ],
+  VIDEO_EDITOR: [
+    { items: [dashboard, myTasks, tasks, content, deliverables, approvals, files, calendar] },
+    { title: 'nav.section.team', items: [attendance, time] },
+  ],
+  CONTENT_CREATOR: [
+    { items: [dashboard, myTasks, tasks, content, calendar, meta, deliverables, approvals, files] },
+    { title: 'nav.section.team', items: [attendance, time] },
+  ],
+  ACCOUNTANT: [
+    { items: [dashboard, accounting, invoices, contracts, clients, meta, reports] },
+    { title: 'nav.section.tasks', items: [myTasks, tasks] },
+    { title: 'nav.section.team', items: [attendance, time, teamReports] },
+  ],
+};
+
 /** Sidebar sections for a role; `can` filters staff items by permission. */
-export function navSections(role: Role, can: (perm: string) => boolean): NavSection[] {
+export function navSections(role: Role, can: (perm: string) => boolean, jobRole?: JobRole | null): NavSection[] {
   const sections: NavSection[] =
     role === 'CLIENT'
-      ? [{ items: [dashboard, projects, clientTasks, campaigns, content, approvals, requests, calendar, reports, files, contracts, invoices] }]
-      : [
-          { items: [dashboard, clients, projects, campaigns, content, deliverables, approvals, requests, calendar, reports, files] },
-          { title: 'nav.section.tasks', items: [myTasks, tasks, teamTasks] },
-          { title: 'nav.section.team', items: [teamOverview, attendance, time, workload, teamReports, onboarding] },
-          { title: 'nav.section.finance', items: [contracts, invoices] },
-          { title: 'shell.system', items: [users, auditNav] },
-        ];
+      ? [{ items: [dashboard, clientMeta, projects, clientTasks, campaigns, content, approvals, requests, calendar, reports, files, contracts, invoices] }]
+      : role === 'TEAM' && jobRole
+        ? JOB_MENUS[jobRole]
+        : [
+            { items: [dashboard, clients, projects, campaigns, meta, content, deliverables, approvals, requests, calendar, reports, files] },
+            { title: 'nav.section.tasks', items: [myTasks, tasks, teamTasks] },
+            { title: 'nav.section.team', items: [performance, teamOverview, attendance, time, workload, teamReports, onboarding] },
+            { title: 'nav.section.finance', items: [accounting, contracts, invoices] },
+            { title: 'shell.system', items: [users, auditNav] },
+          ];
   const allowed = (i: NavItem) => role === 'CLIENT' || ((!i.perm || can(i.perm)) && (!i.anyPerm || i.anyPerm.some((p) => can(p))));
   return sections
     .map((s) => ({ ...s, items: s.items.filter((i) => (!i.roles || i.roles.includes(role)) && allowed(i)) }))
     .filter((s) => s.items.length > 0);
 }
+
+/** Phone bottom bar per job role (falls back to the role's default). */
+export const JOB_BOTTOM: Record<JobRole, string[]> = {
+  OPERATIONS_MANAGER: ['/', '/performance', '/team-tasks', '/attendance'],
+  ACCOUNT_MANAGER: ['/', '/clients', '/meta', '/approvals'],
+  WEB_DEVELOPER: ['/', '/my-tasks', '/requests', '/attendance'],
+  DESIGNER: ['/', '/my-tasks', '/content', '/approvals'],
+  VIDEO_EDITOR: ['/', '/my-tasks', '/content', '/approvals'],
+  CONTENT_CREATOR: ['/', '/my-tasks', '/content', '/meta'],
+  ACCOUNTANT: ['/', '/accounting', '/invoices', '/contracts'],
+};
 
 /** Items shown in the phone bottom bar (the rest live behind "More"). */
 export const BOTTOM: Record<Role, string[]> = {

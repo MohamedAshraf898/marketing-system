@@ -90,7 +90,7 @@ campaignsRouter.get(
       platform ? { platform } : undefined,
       objective ? { objective } : undefined,
       clientId ? { clientId } : undefined,
-      q ? { OR: [{ name: { contains: q } }, { description: { contains: q } }] } : undefined,
+      q ? { OR: [{ name: { contains: q, mode: 'insensitive' as const } }, { description: { contains: q, mode: 'insensitive' as const } }] } : undefined,
     );
     const [total, items] = await Promise.all([
       prisma.campaign.count({ where }),

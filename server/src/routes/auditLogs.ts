@@ -37,7 +37,7 @@ function filters(req: Request): Prisma.AuditLogWhereInput {
     entity ? { entity } : undefined,
     userId ? { userId } : undefined,
     clientId ? { clientId } : undefined,
-    q ? { OR: [{ action: { contains: q } }, { entity: { contains: q } }, { entityId: { contains: q } }, { metadata: { contains: q } }] } : undefined,
+    q ? { OR: [{ action: { contains: q, mode: 'insensitive' as const } }, { entity: { contains: q, mode: 'insensitive' as const } }, { entityId: { contains: q, mode: 'insensitive' as const } }, { metadata: { contains: q, mode: 'insensitive' as const } }] } : undefined,
     from || to ? { createdAt: { ...(from ? { gte: parseDateOnly(from) } : {}), ...(to ? { lte: endOfDayUtc(to) } : {}) } } : undefined,
   );
 }

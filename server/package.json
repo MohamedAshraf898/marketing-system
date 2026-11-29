@@ -10,11 +10,14 @@
     "migrate": "tsx src/db/migrateCli.ts",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:start": "tsx src/db/devDb.ts",
+    "deploy": "wrangler deploy",
+    "cf:dev": "wrangler dev"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1137.0",
-    "@libsql/client": "^0.14.0",
+    "@prisma/adapter-pg": "~6.19.3",
     "bcryptjs": "^2.4.3",
     "cookie-parser": "^1.4.7",
     "dotenv": "^16.4.5",
@@ -22,6 +25,7 @@
     "express-rate-limit": "^7.5.0",
     "helmet": "^8.0.0",
     "multer": "^1.4.5-lts.1",
+    "pg": "^8.23.1",
     "tsx": "^4.19.2",
     "zod": "^3.24.1"
   },
@@ -31,9 +35,12 @@
     "@types/express": "^4.17.21",
     "@types/multer": "^1.4.12",
     "@types/node": "^22.10.0",
+    "@types/pg": "^8.23.1",
     "@types/supertest": "^6.0.2",
+    "embedded-postgres": "^17.11.0-beta.19",
     "supertest": "^7.0.0",
     "typescript": "^5.7.2",
-    "vitest": "^2.1.8"
+    "vitest": "^2.1.8",
+    "wrangler": "^4.159.0"
   }
 }

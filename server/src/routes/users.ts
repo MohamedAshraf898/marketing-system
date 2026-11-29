@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
-import { LOCALES, ROLES, USER_STATUSES } from '../../../shared/src/enums';
+import { JOB_ROLES, LOCALES, ROLES, USER_STATUSES, type JobRole } from '../../../shared/src/enums';
 import { isPermission, type Permission } from '../../../shared/src/permissions';
 import { effectivePermissions, parsePermissions, sanitizePermissionList } from '../authz/permissions';
 import { hashPassword, passwordProblem } from '../auth/password';
@@ -19,7 +19,7 @@ export const teamMembersRouter = Router();
 
 const userSelect = {
   id: true, name: true, email: true, role: true, clientId: true, avatar: true, locale: true, status: true,
-  lastLoginAt: true, createdAt: true, updatedAt: true, permissions: true,
+  lastLoginAt: true, createdAt: true, updatedAt: true, permissions: true, jobRole: true, jobTitle: true, monthlySalary: true,
   client: { select: { id: true, companyName: true } },
 } satisfies Prisma.UserSelect;
 
@@ -27,9 +27,9 @@ const userSelect = {
  * Replaces the raw stored JSON with what an administrator needs to see: the effective permission list and whether it was
  * customised (false = role defaults). Only ever used inside the ADMIN-only router.
  */
-function withPermissions<T extends { role: 'ADMIN' | 'TEAM' | 'CLIENT'; permissions: string | null }>(u: T) {
+function withPermissions<T extends { role: 'ADMIN' | 'TEAM' | 'CLIENT'; permissions: string | null; jobRole: JobRole | null }>(u: T) {
   const { permissions, ...rest } = u;
-  return { ...rest, permissions: [...effectivePermissions({ role: u.role, permissions })], permissionsCustom: u.role === 'TEAM' && parsePermissions(permissions) !== null };
+  return { ...rest, permissions: [...effectivePermissions({ role: u.role, permissions, jobRole: u.jobRole })], permissionsCustom: u.role === 'TEAM' && parsePermissions(permissions) !== null };
 }
 
 const passwordField = z.string().superRefine((v, c) => {
@@ -46,6 +46,9 @@ const createSchema = z.object({
   locale: z.enum(LOCALES).optional(),
   clientIds: z.array(z.string()).max(500).optional(),
   campaignIds: z.array(z.string()).max(1000).optional(),
+  jobRole: z.enum(JOB_ROLES).nullish(),
+  jobTitle: z.string().trim().max(100).nullish(),
+  monthlySalary: z.number().min(0).max(1e9).nullish(),
 });
 
 const updateSchema = z
@@ -57,6 +60,9 @@ const updateSchema = z
     clientId: z.string().nullable(),
     status: z.enum(USER_STATUSES),
     locale: z.enum(LOCALES),
+    jobRole: z.enum(JOB_ROLES).nullable(),
+    jobTitle: z.string().trim().max(100).nullable(),
+    monthlySalary: z.number().min(0).max(1e9).nullable(),
   })
   .partial()
   .strict();
@@ -102,7 +108,7 @@ usersRouter.get(
       role ? { role } : undefined,
       status ? { status } : undefined,
       clientId ? { clientId } : undefined,
-      q ? { OR: [{ name: { contains: q } }, { email: { contains: q } }] } : undefined,
+      q ? { OR: [{ name: { contains: q, mode: 'insensitive' as const } }, { email: { contains: q, mode: 'insensitive' as const } }] } : undefined,
     );
     const [total, items] = await Promise.all([
       prisma.user.count({ where }),
@@ -130,6 +136,9 @@ usersRouter.post(
         locale: body.locale ?? 'en',
         passwordHash: await hashPassword(body.password),
         trackAttendance: body.role === 'TEAM', // administrators can opt in from Attendance > Members
+        jobRole: body.role === 'TEAM' ? (body.jobRole ?? null) : null,
+        jobTitle: body.jobTitle ?? null,
+        monthlySalary: body.role === 'CLIENT' ? null : (body.monthlySalary ?? null),
       },
       select: userSelect,
     });
@@ -187,7 +196,8 @@ usersRouter.patch(
       data: {
         ...rest,
         clientId: role === 'CLIENT' ? clientId : null,
-        ...(role !== 'TEAM' ? { permissions: null } : {}), // a custom permission list only means something for TEAM users
+        ...(role !== 'TEAM' ? { permissions: null, jobRole: null } : {}), // a custom permission list / job role only means something for TEAM users
+        ...(role === 'CLIENT' ? { monthlySalary: null } : {}),
         ...(password ? { passwordHash: await hashPassword(password) } : {}),
       },
       select: userSelect,
@@ -225,7 +235,7 @@ usersRouter.put(
     const ctx = ctxOf(req);
     const id = idParam(req);
     const body = parse(z.object({ permissions: z.array(z.string().max(60)).max(200).nullable() }).strict(), req.body);
-    const user = await prisma.user.findUnique({ where: { id }, select: { id: true, role: true, permissions: true } });
+    const user = await prisma.user.findUnique({ where: { id }, select: { id: true, role: true, permissions: true, jobRole: true } });
     if (!user) throw Errors.notFound();
     // ADMIN always has everything, CLIENT never has anything: only TEAM members carry a customisable list
     if (user.role !== 'TEAM') throw Errors.badRequest('PERMISSIONS_TEAM_ONLY', 'Only team members can have custom permissions.');
@@ -233,7 +243,7 @@ usersRouter.put(
 
     const list: Permission[] | null = body.permissions ? sanitizePermissionList(body.permissions) : null; // dedupes + strips admin-only keys
     const before = effectivePermissions(user);
-    const after = effectivePermissions({ role: 'TEAM', permissions: list ? JSON.stringify(list) : null });
+    const after = effectivePermissions({ role: 'TEAM', permissions: list ? JSON.stringify(list) : null, jobRole: user.jobRole });
     await prisma.user.update({ where: { id }, data: { permissions: list ? JSON.stringify(list) : null } });
 
     const added = [...after].filter((p) => !before.has(p));

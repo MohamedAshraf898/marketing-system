@@ -9,7 +9,7 @@ import { CompanyMark } from '@/components/shared/Media';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { LogoMark, Wordmark } from './Logo';
 import { GlobalSearch } from './GlobalSearch';
-import { BOTTOM, navSections, type NavItem } from './nav';
+import { BOTTOM, JOB_BOTTOM, navSections, type NavItem } from './nav';
 import { TimerWidget } from './TimerWidget';
 import { NotificationBell } from './NotificationBell';
 import { UserMenu } from './UserMenu';
@@ -42,9 +42,9 @@ function SideLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void
 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { user, can } = useAuth();
-  const { t } = useI18n();
+  const { t, label } = useI18n();
   if (!user) return null;
-  const sections = navSections(user.role, can);
+  const sections = navSections(user.role, can, user.jobRole);
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-3 px-5 pb-4 pt-6">
@@ -64,7 +64,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         ) : (
           <div>
             <p className="text-[13px] font-semibold text-white">{t('shell.agencyWorkspace')}</p>
-            <p className="text-[11px] text-zinc-400">{user.role === 'ADMIN' ? t('shell.adminConsole') : t('shell.teamConsole')}</p>
+            <p className="text-[11px] text-zinc-400">{user.role === 'ADMIN' ? t('shell.adminConsole') : user.jobRole ? label('jobRole', user.jobRole) : t('shell.teamConsole')}</p>
           </div>
         )}
       </div>
@@ -95,8 +95,8 @@ export function AppShell() {
   }, [drawer]);
 
   if (!user) return null;
-  const all = navSections(user.role, can).flatMap((s) => s.items);
-  const bottom = BOTTOM[user.role].map((to) => all.find((i) => i.to === to)).filter((i): i is NavItem => !!i);
+  const all = navSections(user.role, can, user.jobRole).flatMap((s) => s.items);
+  const bottom = (user.role === 'TEAM' && user.jobRole ? JOB_BOTTOM[user.jobRole] : BOTTOM[user.role]).map((to) => all.find((i) => i.to === to)).filter((i): i is NavItem => !!i);
 
   return (
     <div className="min-h-dvh">

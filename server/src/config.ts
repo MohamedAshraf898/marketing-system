@@ -1,10 +1,11 @@
 import dotenv from 'dotenv';
 import path from 'node:path';
 
-/** Repository root (server/src -> server -> root). */
-export const ROOT = path.resolve(__dirname, '../..');
+/** Repository root (server/src -> server -> root). On Cloudflare Workers there is no file system root (and no .env). */
+export const ROOT = typeof __dirname === 'string' ? path.resolve(__dirname, '../..') : '/';
+export const isWorker = typeof navigator !== 'undefined' && navigator.userAgent === 'Cloudflare-Workers';
 
-dotenv.config({ path: path.join(ROOT, '.env') });
+if (!isWorker) dotenv.config({ path: path.join(ROOT, '.env') });
 
 const env = process.env;
 const nodeEnv = env.NODE_ENV ?? 'development';
@@ -34,19 +35,30 @@ export const config = {
     .map((s) => s.trim())
     .filter(Boolean),
   sessionSecret,
+  secretKey: env.META_TOKEN_KEY || sessionSecret,
   sessionTtlDays: Number(env.SESSION_TTL_DAYS ?? 14),
   cookieSecure: env.COOKIE_SECURE === 'true',
   uploadDir: path.resolve(ROOT, env.UPLOAD_DIR ?? './uploads'),
   maxUploadBytes: Math.round(Number(env.MAX_UPLOAD_MB ?? 25) * 1024 * 1024),
   currency: env.APP_CURRENCY ?? 'USD',
-  databaseUrl: env.DATABASE_URL ?? 'file:./dev.db',
-  // Auth token for a remote libSQL database (e.g. Turso). Unused for local file databases.
-  databaseAuthToken: env.DATABASE_AUTH_TOKEN ?? env.TURSO_AUTH_TOKEN ?? undefined,
+  // PostgreSQL. On Supabase: DATABASE_URL = pooled string (port 6543), DIRECT_URL = direct string (port 5432, migrations).
+  databaseUrl: env.DATABASE_URL ?? 'postgresql://postgres:postgres@127.0.0.1:5433/postgres',
+  directUrl: env.DIRECT_URL || env.DATABASE_URL || 'postgresql://postgres:postgres@127.0.0.1:5433/postgres',
+  dbPoolMax: Number(env.DB_POOL_MAX ?? 5),
   webDist: path.join(ROOT, 'client', 'dist'),
   cookieName: 'og_session',
   // File storage driver: 'local' (default, disk under uploadDir) or 's3' (S3-compatible object
   // storage such as Cloudflare R2, AWS S3, MinIO, Backblaze B2). See server/src/storage/index.ts.
   storageDriver: (env.STORAGE_DRIVER ?? 'local').trim().toLowerCase(),
+  meta: {
+    graphVersion: env.META_GRAPH_VERSION ?? 'v23.0',
+    // days re-fetched on every sync (Meta keeps updating recent days) and fetched the first time a client is linked
+    refreshDays: Number(env.META_REFRESH_DAYS ?? 7),
+    backfillDays: Number(env.META_BACKFILL_DAYS ?? 30),
+    // a client is synced again once its last sync is older than this; each scheduled run handles at most `batch` clients
+    minHoursBetweenSyncs: Number(env.META_SYNC_EVERY_HOURS ?? 6),
+    batch: Number(env.META_SYNC_BATCH ?? 3),
+  },
   s3: {
     bucket: env.S3_BUCKET ?? '',
     endpoint: env.S3_ENDPOINT ?? '',
@@ -56,22 +68,3 @@ export const config = {
     forcePathStyle: env.S3_FORCE_PATH_STYLE === 'true',
   },
 } as const;
-
-/**
- * Prisma resolves relative SQLite paths against the folder of schema.prisma.
- * We do the same so the CLI (migrate/studio) and the running app use one file.
- */
-export function resolveDbFile(url: string): string {
-  const raw = url.replace(/^file:/, '');
-  if (raw === ':memory:') return raw;
-  return path.isAbsolute(raw) ? raw : path.resolve(ROOT, 'prisma', raw);
-}
-
-/**
- * True for a remote libSQL database (Turso and compatible hosts use `libsql://` or `https://`).
- * False for a local SQLite file (`file:...`, the default), which is the only shape the test
- * suite and local dev ever use.
- */
-export function isRemoteDbUrl(url: string): boolean {
-  return /^(libsql|https?):\/\//i.test(url);
-}

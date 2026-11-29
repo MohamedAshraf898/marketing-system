@@ -1,4 +1,4 @@
-// Famolya - Prisma schema (SQLite)
+// Famolya - Prisma schema (PostgreSQL / Supabase)
 // After editing this file run:  npx prisma migrate dev --name <change>
 
 generator client {
@@ -7,7 +7,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -41,6 +41,34 @@ enum Role {
   ADMIN
   TEAM
   CLIENT
+}
+
+// What a TEAM member does: picks their home screen, menu and default permissions.
+enum JobRole {
+  OPERATIONS_MANAGER
+  ACCOUNT_MANAGER
+  WEB_DEVELOPER
+  DESIGNER
+  CONTENT_CREATOR
+  ACCOUNTANT
+  VIDEO_EDITOR
+}
+
+enum SocialChannel {
+  FACEBOOK
+  INSTAGRAM
+}
+
+enum ExpenseCategory {
+  SALARY
+  FREELANCER
+  SOFTWARE
+  AD_SPEND
+  RENT
+  EQUIPMENT
+  MARKETING
+  TAX
+  OTHER
 }
 
 enum UserStatus {
@@ -303,25 +331,30 @@ model Client {
 
   accountManager User? @relation("AccountManager", fields: [accountManagerId], references: [id])
 
-  users           User[]
-  campaigns       Campaign[]
-  deliverables    Deliverable[]
-  approvals       Approval[]
-  requests        Request[]
-  reports         Report[]
-  comments        Comment[]
-  files           File[]
-  assignments     ClientAssignment[]
-  contacts        ClientContact[]
-  projects        Project[]
-  tasks           Task[]
-  contentItems    ContentItem[]
-  contracts       Contract[]
-  invoices        Invoice[]
-  onboardingItems OnboardingItem[]
+  users            User[]
+  campaigns        Campaign[]
+  deliverables     Deliverable[]
+  approvals        Approval[]
+  requests         Request[]
+  reports          Report[]
+  comments         Comment[]
+  files            File[]
+  assignments      ClientAssignment[]
+  contacts         ClientContact[]
+  projects         Project[]
+  tasks            Task[]
+  contentItems     ContentItem[]
+  contracts        Contract[]
+  invoices         Invoice[]
+  onboardingItems  OnboardingItem[]
   internalNoteRows InternalNote[]
-  timeEntries     TimeEntry[]
-  spaces          Space[]
+  timeEntries      TimeEntry[]
+  spaces           Space[]
+  metaLink         MetaLink?
+  socialDaily      SocialDaily[]
+  socialPosts      SocialPost[]
+  expenses         Expense[]
+  adBudgets        AdBudget[]
 
   @@index([status])
   @@index([accountManagerId])
@@ -384,7 +417,9 @@ model User {
   // ── phase 2 ──
   jobTitle            String?
   permissions         String? // JSON array of granted permission keys (TEAM). null = role defaults. ADMIN always has all.
-  weeklyCapacityHours Int     @default(40)
+  weeklyCapacityHours Int      @default(40)
+  jobRole             JobRole? // TEAM only
+  monthlySalary       Float? // accounting: used for team cost per client (staff-only, never shown to clients)
 
   // ── phase 3 ──
   workScheduleId  String? // null = the default work schedule
@@ -405,29 +440,31 @@ model User {
   notifications       Notification[]
   auditLogs           AuditLog[]
 
-  accountManagerOf    Client[]        @relation("AccountManager")
-  projectsManaged     Project[]       @relation("ProjectManager")
-  projectsCreated     Project[]       @relation("ProjectCreator")
-  tasksAssigned       Task[]          @relation("TaskAssignee")
-  tasksCreated        Task[]          @relation("TaskCreator")
+  accountManagerOf    Client[]          @relation("AccountManager")
+  projectsManaged     Project[]         @relation("ProjectManager")
+  projectsCreated     Project[]         @relation("ProjectCreator")
+  tasksAssigned       Task[]            @relation("TaskAssignee")
+  tasksCreated        Task[]            @relation("TaskCreator")
   taskComments        TaskComment[]
-  contentAssigned     ContentItem[]   @relation("ContentAssignee")
-  contentCreated      ContentItem[]   @relation("ContentCreator")
-  onboardingAssigned  OnboardingItem[] @relation("OnboardingAssignee")
-  onboardingCompleted OnboardingItem[] @relation("OnboardingCompleter")
+  contentAssigned     ContentItem[]     @relation("ContentAssignee")
+  contentCreated      ContentItem[]     @relation("ContentCreator")
+  onboardingAssigned  OnboardingItem[]  @relation("OnboardingAssignee")
+  onboardingCompleted OnboardingItem[]  @relation("OnboardingCompleter")
   timeEntries         TimeEntry[]
-  internalNotes       InternalNote[]  @relation("InternalNoteAuthor")
+  internalNotes       InternalNote[]    @relation("InternalNoteAuthor")
   proofingComments    ProofingComment[]
-  contractsCreated    Contract[]      @relation("ContractCreator")
-  invoicesCreated     Invoice[]       @relation("InvoiceCreator")
+  contractsCreated    Contract[]        @relation("ContractCreator")
+  invoicesCreated     Invoice[]         @relation("InvoiceCreator")
 
   // ── phase 3 ──
-  attendances        Attendance[]     @relation("AttendanceUser")
-  attendanceFixes    Attendance[]     @relation("AttendanceCorrector")
-  leaveRequests      LeaveRequest[]   @relation("LeaveRequester")
-  leaveReviews       LeaveRequest[]   @relation("LeaveReviewer")
-  taskAssignments    TaskAssignee[]
-  tasksReviewing     Task[]           @relation("TaskReviewer")
+  attendances     Attendance[]   @relation("AttendanceUser")
+  attendanceFixes Attendance[]   @relation("AttendanceCorrector")
+  leaveRequests   LeaveRequest[] @relation("LeaveRequester")
+  leaveReviews    LeaveRequest[] @relation("LeaveReviewer")
+  taskAssignments TaskAssignee[]
+  tasksReviewing  Task[]         @relation("TaskReviewer")
+  expensesCreated Expense[]      @relation("ExpenseCreator")
+  expensesFor     Expense[]      @relation("ExpenseMember")
 
   @@index([role])
   @@index([clientId])
@@ -488,7 +525,8 @@ model Campaign {
   budget             Float          @default(0)
   spent              Float          @default(0)
   description        String?
-  campaignExternalId String? // id of the campaign inside Meta/Google/TikTok (future integrations)
+  campaignExternalId String? // id of the campaign inside Meta/Google/TikTok (set by the Meta sync)
+  syncedAt           DateTime? // last time an ad platform sync updated this campaign
   projectId          String?
   createdAt          DateTime       @default(now())
   updatedAt          DateTime       @updatedAt
@@ -503,6 +541,7 @@ model Campaign {
   files        File[]
   assignments  CampaignAssignment[]
 
+  @@unique([platform, campaignExternalId])
   @@index([clientId])
   @@index([status])
   @@index([projectId])
@@ -511,34 +550,34 @@ model Campaign {
 }
 
 model Deliverable {
-  id          String            @id @default(cuid())
-  name        String
-  clientId    String
-  campaignId  String?
-  type        DeliverableType
-  previewUrl  String?
-  description String?
-  status      DeliverableStatus @default(DRAFT)
-  version     Int               @default(1)
-  dueDate     DateTime?
-  submittedAt DateTime? // set the first time the deliverable is sent to the client; clients only see submitted deliverables
-  approvedAt  DateTime?
+  id            String            @id @default(cuid())
+  name          String
+  clientId      String
+  campaignId    String?
+  type          DeliverableType
+  previewUrl    String?
+  description   String?
+  status        DeliverableStatus @default(DRAFT)
+  version       Int               @default(1)
+  dueDate       DateTime?
+  submittedAt   DateTime? // set the first time the deliverable is sent to the client; clients only see submitted deliverables
+  approvedAt    DateTime?
   clientComment String? // latest feedback written by the client
-  createdById String?
-  projectId   String?
-  createdAt   DateTime          @default(now())
-  updatedAt   DateTime          @updatedAt
+  createdById   String?
+  projectId     String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
 
-  client    Client     @relation(fields: [clientId], references: [id])
-  campaign  Campaign?  @relation(fields: [campaignId], references: [id])
-  project   Project?   @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  createdBy User?      @relation("DeliverableCreator", fields: [createdById], references: [id])
-  approvals Approval[]
-  comments  Comment[]
-  files     File[]
-  proofing  ProofingComment[]
+  client      Client            @relation(fields: [clientId], references: [id])
+  campaign    Campaign?         @relation(fields: [campaignId], references: [id])
+  project     Project?          @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  createdBy   User?             @relation("DeliverableCreator", fields: [createdById], references: [id])
+  approvals   Approval[]
+  comments    Comment[]
+  files       File[]
+  proofing    ProofingComment[]
   contentItem ContentItem?
-  tasks     Task[]
+  tasks       Task[]
 
   @@index([clientId, status])
   @@index([campaignId])
@@ -645,37 +684,37 @@ model Comment {
 }
 
 model File {
-  id              String   @id @default(cuid())
-  fileName        String // original (sanitised) name shown to users
-  filePath        String // opaque storage key - NEVER a filesystem path, never sent to the browser
-  fileType        String // MIME type
-  size            Int      @default(0)
-  clientId        String
-  campaignId      String?
-  deliverableId   String?
-  requestId       String?
-  projectId       String?
-  contentItemId   String?
-  taskId          String? // staff-only attachments
+  id               String   @id @default(cuid())
+  fileName         String // original (sanitised) name shown to users
+  filePath         String // opaque storage key - NEVER a filesystem path, never sent to the browser
+  fileType         String // MIME type
+  size             Int      @default(0)
+  clientId         String
+  campaignId       String?
+  deliverableId    String?
+  requestId        String?
+  projectId        String?
+  contentItemId    String?
+  taskId           String? // staff-only attachments
   onboardingItemId String? // staff-only
-  contractId      String?
-  invoiceId       String?
-  version         Int      @default(1)
-  visibleToClient Boolean  @default(true)
-  uploadedById    String
-  createdAt       DateTime @default(now())
+  contractId       String?
+  invoiceId        String?
+  version          Int      @default(1)
+  visibleToClient  Boolean  @default(true)
+  uploadedById     String
+  createdAt        DateTime @default(now())
 
-  client      Client       @relation(fields: [clientId], references: [id])
-  campaign    Campaign?    @relation(fields: [campaignId], references: [id])
-  deliverable Deliverable? @relation(fields: [deliverableId], references: [id])
-  request     Request?     @relation(fields: [requestId], references: [id])
-  project     Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  contentItem ContentItem? @relation(fields: [contentItemId], references: [id], onDelete: SetNull)
-  task        Task?        @relation(fields: [taskId], references: [id], onDelete: SetNull)
-  onboardingItem OnboardingItem? @relation(fields: [onboardingItemId], references: [id], onDelete: SetNull)
-  contract    Contract?    @relation(fields: [contractId], references: [id], onDelete: SetNull)
-  invoice     Invoice?     @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
-  uploadedBy  User         @relation(fields: [uploadedById], references: [id])
+  client           Client            @relation(fields: [clientId], references: [id])
+  campaign         Campaign?         @relation(fields: [campaignId], references: [id])
+  deliverable      Deliverable?      @relation(fields: [deliverableId], references: [id])
+  request          Request?          @relation(fields: [requestId], references: [id])
+  project          Project?          @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  contentItem      ContentItem?      @relation(fields: [contentItemId], references: [id], onDelete: SetNull)
+  task             Task?             @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  onboardingItem   OnboardingItem?   @relation(fields: [onboardingItemId], references: [id], onDelete: SetNull)
+  contract         Contract?         @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  invoice          Invoice?          @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  uploadedBy       User              @relation(fields: [uploadedById], references: [id])
   proofingComments ProofingComment[]
 
   @@index([clientId, createdAt])
@@ -707,18 +746,18 @@ model Notification {
 }
 
 model AuditLog {
-  id        String   @id @default(cuid())
-  userId    String?
-  action    String
-  entity    String
-  entityId  String?
-  metadata  String? // JSON
-  ip        String?
+  id            String   @id @default(cuid())
+  userId        String?
+  action        String
+  entity        String
+  entityId      String?
+  metadata      String? // JSON
+  ip            String?
   // phase 2: the audit trail doubles as the activity feed. clientVisible rows may be shown to that client's own users.
   clientId      String?
   projectId     String?
   clientVisible Boolean  @default(false)
-  createdAt DateTime @default(now())
+  createdAt     DateTime @default(now())
 
   user User? @relation(fields: [userId], references: [id])
 
@@ -733,25 +772,25 @@ model AuditLog {
 // ─────────────────────────── Phase 2: agency management ───────────────────────────
 
 model Project {
-  id              String        @id @default(cuid())
-  clientId        String
-  name            String
-  description     String?
-  status          ProjectStatus @default(PLANNING)
-  priority        Priority      @default(NORMAL)
-  startDate       DateTime?
-  dueDate         DateTime?
-  completedAt     DateTime?
+  id               String        @id @default(cuid())
+  clientId         String
+  name             String
+  description      String?
+  status           ProjectStatus @default(PLANNING)
+  priority         Priority      @default(NORMAL)
+  startDate        DateTime?
+  dueDate          DateTime?
+  completedAt      DateTime?
   projectManagerId String?
-  budget          Float? // staff only
-  visibleToClient Boolean       @default(true) // false = internal-only project
-  createdById     String?
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  budget           Float? // staff only
+  visibleToClient  Boolean       @default(true) // false = internal-only project
+  createdById      String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
 
-  client         Client   @relation(fields: [clientId], references: [id])
-  projectManager User?    @relation("ProjectManager", fields: [projectManagerId], references: [id])
-  createdBy      User?    @relation("ProjectCreator", fields: [createdById], references: [id])
+  client         Client         @relation(fields: [clientId], references: [id])
+  projectManager User?          @relation("ProjectManager", fields: [projectManagerId], references: [id])
+  createdBy      User?          @relation("ProjectCreator", fields: [createdById], references: [id])
   milestones     Milestone[]
   tasks          Task[]
   campaigns      Campaign[]
@@ -822,30 +861,30 @@ model Task {
   recurrenceSourceId  String? // set on tasks generated by a recurrence
   occurrenceDate      DateTime? // the occurrence (date-only) this generated task stands for
 
-  project      Project?          @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  client       Client?           @relation(fields: [clientId], references: [id])
-  campaign     Campaign?         @relation(fields: [campaignId], references: [id], onDelete: SetNull)
-  assignedTo   User?             @relation("TaskAssignee", fields: [assignedToId], references: [id])
-  createdBy    User?             @relation("TaskCreator", fields: [createdById], references: [id])
-  reviewer     User?             @relation("TaskReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
-  list         TaskList?         @relation(fields: [listId], references: [id], onDelete: SetNull)
-  parent       Task?             @relation("Subtasks", fields: [parentId], references: [id], onDelete: Cascade)
-  subtasks     Task[]            @relation("Subtasks")
-  deliverable  Deliverable?      @relation(fields: [deliverableId], references: [id], onDelete: SetNull)
-  request      Request?          @relation(fields: [requestId], references: [id], onDelete: SetNull)
-  customStatus TaskStatusOption? @relation(fields: [customStatusId], references: [id], onDelete: SetNull)
-  recurrenceSource Task?         @relation("RecurrenceInstances", fields: [recurrenceSourceId], references: [id], onDelete: SetNull)
-  recurrenceInstances Task[]     @relation("RecurrenceInstances")
-  checklist    TaskChecklistItem[]
-  comments     TaskComment[]
-  files        File[]
-  timeEntries  TimeEntry[]
-  assignees    TaskAssignee[]
-  tagLinks     TaskTagLink[]
-  fieldValues  TaskCustomFieldValue[]
-  dependencies TaskDependency[]  @relation("DependencyTask")
-  dependents   TaskDependency[]  @relation("DependencyOn")
-  recurrence   TaskRecurrence?
+  project             Project?               @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  client              Client?                @relation(fields: [clientId], references: [id])
+  campaign            Campaign?              @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  assignedTo          User?                  @relation("TaskAssignee", fields: [assignedToId], references: [id])
+  createdBy           User?                  @relation("TaskCreator", fields: [createdById], references: [id])
+  reviewer            User?                  @relation("TaskReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  list                TaskList?              @relation(fields: [listId], references: [id], onDelete: SetNull)
+  parent              Task?                  @relation("Subtasks", fields: [parentId], references: [id], onDelete: Cascade)
+  subtasks            Task[]                 @relation("Subtasks")
+  deliverable         Deliverable?           @relation(fields: [deliverableId], references: [id], onDelete: SetNull)
+  request             Request?               @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  customStatus        TaskStatusOption?      @relation(fields: [customStatusId], references: [id], onDelete: SetNull)
+  recurrenceSource    Task?                  @relation("RecurrenceInstances", fields: [recurrenceSourceId], references: [id], onDelete: SetNull)
+  recurrenceInstances Task[]                 @relation("RecurrenceInstances")
+  checklist           TaskChecklistItem[]
+  comments            TaskComment[]
+  files               File[]
+  timeEntries         TimeEntry[]
+  assignees           TaskAssignee[]
+  tagLinks            TaskTagLink[]
+  fieldValues         TaskCustomFieldValue[]
+  dependencies        TaskDependency[]       @relation("DependencyTask")
+  dependents          TaskDependency[]       @relation("DependencyOn")
+  recurrence          TaskRecurrence?
 
   @@unique([recurrenceSourceId, occurrenceDate]) // a recurrence can never generate the same occurrence twice
   @@index([assignedToId, status])
@@ -1406,4 +1445,131 @@ model AppSettings {
   logoKey        String?
   faviconKey     String?
   updatedAt      DateTime @updatedAt
+}
+
+// ─────────────────────────── Meta (Facebook / Instagram) ───────────────────────────
+
+// Single row (id = "singleton"): the agency's Meta Business system-user token (encrypted at rest).
+model MetaConnection {
+  id             String    @id @default("singleton")
+  tokenEnc       String // AES-256-GCM, see services/meta/crypto.ts
+  tokenHint      String // last 4 characters, for the settings screen
+  metaUserName   String?
+  scopes         String? // JSON array of granted permissions
+  expiresAt      DateTime? // null = never expires (system user token)
+  connectedById  String?
+  connectedAt    DateTime  @default(now())
+  lastSyncAt     DateTime?
+  lastSyncStatus String? // "ok" | "partial" | "error"
+  lastSyncError  String?
+  updatedAt      DateTime  @updatedAt
+}
+
+// Which Meta assets belong to a client. One row per client.
+model MetaLink {
+  id            String    @id @default(cuid())
+  clientId      String    @unique
+  adAccountId   String? // "act_123..."
+  adAccountName String?
+  pageId        String?
+  pageName      String?
+  pageTokenEnc  String? // page access token (needed for page insights), encrypted
+  instagramId   String? // Instagram business account id
+  instagramName String?
+  currency      String? // ad account currency
+  lastSyncAt    DateTime?
+  lastSyncError String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+}
+
+// Daily account-level numbers for a Facebook Page or an Instagram account.
+model SocialDaily {
+  id           String        @id @default(cuid())
+  clientId     String
+  channel      SocialChannel
+  date         DateTime // UTC midnight
+  followers    Int?
+  reach        Int           @default(0)
+  views        Int           @default(0)
+  engagement   Int           @default(0)
+  profileViews Int           @default(0)
+  linkClicks   Int           @default(0)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([clientId, channel, date])
+  @@index([clientId, date])
+}
+
+// Individual posts / reels with their latest numbers.
+model SocialPost {
+  id           String        @id @default(cuid())
+  clientId     String
+  channel      SocialChannel
+  externalId   String
+  permalink    String?
+  caption      String?
+  mediaType    String?
+  thumbnailUrl String?
+  postedAt     DateTime
+  reach        Int           @default(0)
+  views        Int           @default(0)
+  likes        Int           @default(0)
+  comments     Int           @default(0)
+  shares       Int           @default(0)
+  saves        Int           @default(0)
+  engagement   Int           @default(0)
+  updatedAt    DateTime      @updatedAt
+  createdAt    DateTime      @default(now())
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([channel, externalId])
+  @@index([clientId, postedAt])
+}
+
+// ─────────────────────────── Accounting ───────────────────────────
+
+model Expense {
+  id          String          @id @default(cuid())
+  date        DateTime // the day it belongs to (UTC midnight)
+  category    ExpenseCategory
+  description String
+  amount      Float
+  clientId    String? // cost that belongs to one client (freelancer, ad spend paid by the agency ...)
+  userId      String? // salary / payment for one team member
+  vendor      String?
+  notes       String?
+  createdById String?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  client    Client? @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  user      User?   @relation("ExpenseMember", fields: [userId], references: [id], onDelete: SetNull)
+  createdBy User?   @relation("ExpenseCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([date])
+  @@index([clientId, date])
+  @@index([category, date])
+}
+
+// Monthly ad budget for a client; compared with the real Meta spend.
+model AdBudget {
+  id         String   @id @default(cuid())
+  clientId   String
+  month      DateTime // first day of the month, UTC
+  amount     Float
+  alertLevel Int      @default(0) // highest alert already sent: 0 none, 80, 100
+  notes      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([clientId, month])
 }

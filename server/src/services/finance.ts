@@ -77,9 +77,9 @@ export async function syncFileVisibility(where: { contractId: string } | { invoi
 export async function financeRecipients(clientId: string, perm: Permission): Promise<string[]> {
   const users = await prisma.user.findMany({
     where: { status: 'ACTIVE', OR: [{ role: 'ADMIN' }, { role: 'TEAM', clientAssignments: { some: { clientId } } }] },
-    select: { id: true, role: true, permissions: true },
+    select: { id: true, role: true, permissions: true, jobRole: true },
   });
-  return users.filter((u) => effectivePermissions({ role: u.role, permissions: u.permissions }).has(perm)).map((u) => u.id);
+  return users.filter((u) => effectivePermissions(u).has(perm)).map((u) => u.id);
 }
 
 /** Notifies the users that do not already hold the same type+entityId notification created within the last 24 hours. */

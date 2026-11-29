@@ -118,7 +118,7 @@ function listFilters(scope: Scope, query: Record<string, unknown>) {
     overdue,
     from && isDateOnly(from) ? { issueDate: { gte: parseDateOnly(from) } } : undefined,
     to && isDateOnly(to) ? { issueDate: { lte: endOfDayUtc(to) } } : undefined,
-    text ? { OR: [{ invoiceNumber: { contains: text } }, { description: { contains: text } }] } : undefined,
+    text ? { OR: [{ invoiceNumber: { contains: text, mode: 'insensitive' as const } }, { description: { contains: text, mode: 'insensitive' as const } }] } : undefined,
   );
 }
 

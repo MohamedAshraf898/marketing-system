@@ -1,13 +1,11 @@
 import fs from 'node:fs';
 import { createApp } from './app';
 import { config } from './config';
-import { tuneSqlite } from './db';
 import { startMaintenance } from './services/maintenance';
 
 async function main() {
   // Only needed for the local-disk storage driver; S3-compatible storage has no local folder.
   if (config.storageDriver !== 's3') fs.mkdirSync(config.uploadDir, { recursive: true });
-  await tuneSqlite();
   const app = createApp();
   app.listen(config.port, () => {
     console.log(`Famolya API listening on http://localhost:${config.port}  (${config.env})`);

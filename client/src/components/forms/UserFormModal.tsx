@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { LOCALES, ROLES, USER_STATUSES } from '@shared/enums';
+import { JOB_ROLES, LOCALES, ROLES, USER_STATUSES } from '@shared/enums';
 import { api } from '@/api/client';
 import { useAction, useApi } from '@/api/hooks';
 import type { Campaign, Paged, UserRow } from '@/api/types';
@@ -19,7 +19,7 @@ export function UserFormModal({ open, onClose, user }: { open: boolean; onClose:
   const { clients } = useClientOptions(open);
   const campaignsQ = useApi<Paged<Campaign>>('/campaigns', { pageSize: 100 }, { enabled: open });
   const detail = useApi<{ item: UserRow }>(editing ? `/users/${user!.id}` : null, undefined, { enabled: open && editing });
-  const [f, setF] = useState({ name: user?.name ?? '', email: user?.email ?? '', password: '', role: (user?.role ?? 'TEAM') as Role, clientId: user?.clientId ?? '', status: user?.status ?? 'ACTIVE', locale: user?.locale ?? 'en' });
+  const [f, setF] = useState({ name: user?.name ?? '', email: user?.email ?? '', password: '', role: (user?.role ?? 'TEAM') as Role, clientId: user?.clientId ?? '', status: user?.status ?? 'ACTIVE', locale: user?.locale ?? 'en', jobRole: user?.jobRole ?? '', jobTitle: user?.jobTitle ?? '', monthlySalary: user?.monthlySalary != null ? String(user.monthlySalary) : '' });
   const [clientIds, setClientIds] = useState<string[] | null>(null);
   const [campaignIds, setCampaignIds] = useState<string[] | null>(null);
   const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
@@ -29,10 +29,18 @@ export function UserFormModal({ open, onClose, user }: { open: boolean; onClose:
   const selCampaigns = campaignIds ?? detail.data?.item.campaigns?.map((c) => c.id) ?? [];
   const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
 
+  // job role (TEAM) + job title / salary (staff); a client account carries none of these
+  const staffExtra = () =>
+    f.role === 'CLIENT' ? {} : {
+      jobTitle: f.jobTitle.trim() || null,
+      monthlySalary: f.monthlySalary === '' ? null : Number(f.monthlySalary),
+      ...(f.role === 'TEAM' ? { jobRole: f.jobRole || null } : {}),
+    };
+
   const save = useAction(
     async () => {
       if (editing) {
-        const body: Record<string, unknown> = { name: f.name, email: f.email, role: f.role, status: f.status, locale: f.locale, clientId: f.role === 'CLIENT' ? f.clientId : null };
+        const body: Record<string, unknown> = { name: f.name, email: f.email, role: f.role, status: f.status, locale: f.locale, clientId: f.role === 'CLIENT' ? f.clientId : null, ...staffExtra() };
         if (f.password) body.password = f.password;
         await api.patch(`/users/${user!.id}`, body);
         if (f.role === 'TEAM' && (clientIds || campaignIds)) await api.put(`/users/${user!.id}/assignments`, { clientIds: selClients, campaignIds: selCampaigns });
@@ -42,6 +50,7 @@ export function UserFormModal({ open, onClose, user }: { open: boolean; onClose:
         name: f.name, email: f.email, password: f.password, role: f.role, locale: f.locale,
         ...(f.role === 'CLIENT' ? { clientId: f.clientId } : {}),
         ...(f.role === 'TEAM' ? { clientIds: selClients, campaignIds: selCampaigns } : {}),
+        ...staffExtra(),
       });
     },
     { success: editing ? t('user.updated') : t('user.created'), onSuccess: onClose },
@@ -62,6 +71,27 @@ export function UserFormModal({ open, onClose, user }: { open: boolean; onClose:
           {(id) => <Input id={id} type="password" dir="ltr" autoComplete="new-password" value={f.password} onChange={(e) => set('password', e.target.value)} invalid={!!errs.password} />}
         </Field>
         <Field label={t('user.role')} error={err('role')}>{(id) => <Select id={id} value={f.role} onChange={(e) => set('role', e.target.value)}>{ROLES.map((r) => <option key={r} value={r}>{label('role', r)}</option>)}</Select>}</Field>
+        {f.role === 'TEAM' && (
+          <Field label={t('jobRole.label')} hint={t('jobRole.hint')} error={err('jobRole')} className="sm:col-span-2">
+            {(id) => (
+              <div id={id} role="radiogroup" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {JOB_ROLES.map((j) => (
+                  <button key={j} type="button" role="radio" aria-checked={f.jobRole === j} onClick={() => set('jobRole', f.jobRole === j ? '' : j)}
+                    className={`rounded-xl border px-3 py-2.5 text-start text-[13px] font-medium transition ${f.jobRole === j ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-line bg-white text-zinc-700 hover:border-line-strong'}`}>
+                    {label('jobRole', j)}
+                    <span className="mt-0.5 block text-[11px] font-normal text-zinc-500">{t(`jobRole.desc.${j}` as never)}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </Field>
+        )}
+        {f.role !== 'CLIENT' && (
+          <>
+            <Field label={t('user.jobTitle')} error={err('jobTitle')}>{(id) => <Input id={id} value={f.jobTitle} onChange={(e) => set('jobTitle', e.target.value)} maxLength={100} />}</Field>
+            <Field label={t('user.monthlySalary')} hint={t('user.monthlySalaryHint')} error={err('monthlySalary')}>{(id) => <Input id={id} type="number" min={0} step="0.01" dir="ltr" value={f.monthlySalary} onChange={(e) => set('monthlySalary', e.target.value)} />}</Field>
+          </>
+        )}
         {f.role === 'CLIENT' && (
           <Field label={t('client.title')} required error={err('clientId')} className="sm:col-span-2">
             {(id) => (

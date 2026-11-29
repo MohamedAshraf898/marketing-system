@@ -107,7 +107,7 @@ projectsRouter.get(
       !client && managerId ? { projectManagerId: managerId } : undefined,
       !client && qs(req.query, 'mine') === '1' ? { OR: [{ projectManagerId: scope.userId }, { tasks: { some: { assignedToId: scope.userId } } }] } : undefined,
       qs(req.query, 'overdue') === '1' ? { dueDate: { lt: today }, status: { notIn: CLOSED_PROJECT_STATUSES } } : undefined,
-      q ? { OR: [{ name: { contains: q } }, { description: { contains: q } }] } : undefined,
+      q ? { OR: [{ name: { contains: q, mode: 'insensitive' as const } }, { description: { contains: q, mode: 'insensitive' as const } }] } : undefined,
     );
     const [total, rows] = await Promise.all([
       prisma.project.count({ where }),

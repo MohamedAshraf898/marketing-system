@@ -48,7 +48,7 @@ filesRouter.get(
       clientId ? { clientId } : undefined,
       contractId ? { contractId } : undefined,
       invoiceId ? { invoiceId } : undefined,
-      q ? { fileName: { contains: q } } : undefined,
+      q ? { fileName: { contains: q, mode: 'insensitive' as const } } : undefined,
       kindFilter,
     );
     const [total, items] = await Promise.all([

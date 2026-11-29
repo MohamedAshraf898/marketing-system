@@ -10,6 +10,7 @@ import { closePastDays } from './attendance';
 import { audit } from './audit';
 import { runOverdueAutomations } from './taskAutomations';
 import { generateRecurringTasks } from './taskRecurrence';
+import { runScheduledMetaSync } from './meta';
 import { addDays, daysBetween, financeRecipients, notifyDedup, todayUtc } from './finance';
 
 const INTERVAL = 3_600_000; // hourly: every step is idempotent
@@ -23,6 +24,7 @@ export interface MaintenanceResult {
   attendanceDaysClosed: number;
   recurringTasksCreated: number;
   automationsRun: number;
+  metaClientsSynced: number;
 }
 
 /** Contracts: ACTIVE -> EXPIRING (end date within 30 days), ACTIVE / EXPIRING -> EXPIRED (end date passed). Never touches DRAFT / TERMINATED. */
@@ -112,15 +114,20 @@ async function automationStep(r: MaintenanceResult): Promise<void> {
   r.automationsRun += await runOverdueAutomations();
 }
 
+/** Meta: pull ads / Page / Instagram numbers for the clients that are due (a few per run). */
+async function metaStep(r: MaintenanceResult): Promise<void> {
+  r.metaClientsSynced += (await runScheduledMetaSync()).length;
+}
+
 let running = false;
 
 export async function runMaintenance(): Promise<MaintenanceResult> {
-  const r: MaintenanceResult = { contractsExpiring: 0, contractsExpired: 0, invoicesOverdue: 0, taskReminders: 0, attendanceDaysClosed: 0, recurringTasksCreated: 0, automationsRun: 0 };
+  const r: MaintenanceResult = { contractsExpiring: 0, contractsExpired: 0, invoicesOverdue: 0, taskReminders: 0, attendanceDaysClosed: 0, recurringTasksCreated: 0, automationsRun: 0, metaClientsSynced: 0 };
   if (running) return r;
   running = true;
   try {
     // each step is isolated: one failing step never stops the others, and nothing sensitive is logged
-    for (const [name, step] of [['contracts', contractStep], ['invoices', invoiceStep], ['tasks', taskStep], ['attendance', attendanceStep], ['recurring', recurringStep], ['automations', automationStep]] as const) {
+    for (const [name, step] of [['contracts', contractStep], ['invoices', invoiceStep], ['tasks', taskStep], ['attendance', attendanceStep], ['recurring', recurringStep], ['automations', automationStep], ['meta', metaStep]] as const) {
       try {
         await step(r);
       } catch (err) {

@@ -1,7 +1,7 @@
 // One-command first-time setup:  npm run setup
 //  1. creates .env from .env.example (with a random SESSION_SECRET)
-//  2. creates/updates the SQLite database (prisma migrate deploy)
-//  3. loads demo data (npm run seed)
+//  2. starts the local PostgreSQL (server/src/db/devDb.ts), applies the migrations and loads demo data
+//     (when DATABASE_URL points at Supabase or another server, it uses that instead)
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -9,8 +9,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const run = (cmd, args) => {
-  const r = spawnSync(cmd, args, { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
+const run = (cmd, args, cwd = root) => {
+  const r = spawnSync(cmd, args, { cwd, stdio: 'inherit', shell: process.platform === 'win32' });
   if (r.status !== 0) {
     console.error(`\nCommand failed: ${cmd} ${args.join(' ')}`);
     process.exit(r.status ?? 1);
@@ -27,13 +27,9 @@ if (!fs.existsSync(envPath)) {
   console.log('.env already exists - keeping it');
 }
 
-console.log('\n> Applying database migrations');
-run('npx', ['prisma', 'migrate', 'deploy']);
-
-if (!process.argv.includes('--no-seed')) {
-  console.log('\n> Loading demo data');
-  run('npm', ['run', 'seed']);
-}
+const steps = process.argv.includes('--no-seed') ? 'npm run migrate' : 'npm run migrate && npm run seed';
+console.log('\n> Database: migrations' + (process.argv.includes('--no-seed') ? '' : ' + demo data'));
+run('npx', ['tsx', 'src/db/devDb.ts', 'run', '--', 'sh', '-c', `cd server && ${steps}`], path.join(root, 'server'));
 
 console.log('\nAll set. Start the app with:  npm run dev');
 console.log('Open http://localhost:5173  (see the README for the demo logins)');

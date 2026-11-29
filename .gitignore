@@ -12,3 +12,7 @@ uploads/*
 !uploads/.gitkeep
 .DS_Store
 coverage
+
+.pgdata
+.wrangler
+.dev.vars

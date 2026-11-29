@@ -26,18 +26,8 @@ if [ -n "$NEED_SECRET" ]; then
 fi
 
 echo "> Applying database migrations"
-case "${DATABASE_URL:-}" in
-  libsql://*|https://*)
-    # A remote libSQL host (e.g. Turso). Prisma's CLI/schema-engine for a "sqlite" datasource
-    # only supports local file URLs, so use the app's own migration runner instead - same SQL,
-    # applied over the libsql client, and safe to run on every start (already-applied migrations
-    # are skipped, see server/src/db/applyMigrations.ts).
-    npm run db:deploy:remote
-    ;;
-  *)
-    npx prisma migrate deploy
-    ;;
-esac
+# Same SQL files as prisma/migrations, applied by the app's own runner (already-applied ones are skipped).
+npm run db:deploy
 
 # Creates the admin from SEED_ADMIN_* only if it does not exist yet (never touches other users).
 # Never create an admin with the public demo passwords from the README / .env.example.

@@ -39,6 +39,9 @@ import { TeamOverviewPage } from './pages/team/TeamOverviewPage';
 import { TeamReportsPage } from './pages/team/TeamReportsPage';
 import { TimePage } from './pages/time/TimePage';
 import { WorkloadPage } from './pages/workload/WorkloadPage';
+import { MetaPage } from './pages/meta/MetaPage';
+import { AccountingPage } from './pages/accounting/AccountingPage';
+import { PerformancePage } from './pages/team/PerformancePage';
 import { UsersPage } from './pages/users/UsersPage';
 
 function FullScreenSpinner() {
@@ -104,6 +107,9 @@ export function App() {
         <Route path="team-reports" element={<NeedsAny perms={['attendance.view_all', 'tasks.view_team']}><TeamReportsPage /></NeedsAny>} />
         <Route path="time" element={<Needs perm="time.track"><TimePage /></Needs>} />
         <Route path="workload" element={<Needs perm="workload.view"><WorkloadPage /></Needs>} />
+        <Route path="performance" element={<Needs perm="performance.view"><PerformancePage /></Needs>} />
+        <Route path="meta" element={<StaffOrClient perm="meta.view"><MetaPage /></StaffOrClient>} />
+        <Route path="accounting" element={<NeedsAny perms={['profit.view', 'expenses.view', 'budgets.manage']}><AccountingPage /></NeedsAny>} />
         <Route path="content" element={<ContentPage />} />
         <Route path="calendar" element={<CalendarPage />} />
         <Route path="contracts" element={<ContractsPage />} />

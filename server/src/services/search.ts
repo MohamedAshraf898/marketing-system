@@ -60,7 +60,7 @@ export function allowedTypes(scope: Scope): SearchType[] {
   });
 }
 
-const contains = (fields: string[], term: string) => ({ OR: fields.map((f) => ({ [f]: { contains: term } })) });
+const contains = (fields: string[], term: string) => ({ OR: fields.map((f) => ({ [f]: { contains: term, mode: 'insensitive' as const } })) });
 const own = (scope: Scope, name?: string | null) => (scope.role === 'CLIENT' ? undefined : name ?? undefined);
 
 /**
@@ -135,11 +135,11 @@ const builders: Record<SearchType, Builder> = {
       where: and<Prisma.TaskWhereInput>(taskWhere(scope), { archivedAt: null }, {
         OR: [
           ...contains(['title', 'description'], term).OR,
-          { client: { is: { companyName: { contains: term } } } },
-          { project: { is: { name: { contains: term } } } },
-          { campaign: { is: { name: { contains: term } } } },
-          { assignees: { some: { user: { name: { contains: term } } } } },
-          { tagLinks: { some: { tag: { name: { contains: term } } } } },
+          { client: { is: { companyName: { contains: term, mode: 'insensitive' as const } } } },
+          { project: { is: { name: { contains: term, mode: 'insensitive' as const } } } },
+          { campaign: { is: { name: { contains: term, mode: 'insensitive' as const } } } },
+          { assignees: { some: { user: { name: { contains: term, mode: 'insensitive' as const } } } } },
+          { tagLinks: { some: { tag: { name: { contains: term, mode: 'insensitive' as const } } } } },
         ],
       }),
       orderBy: { updatedAt: 'desc' },

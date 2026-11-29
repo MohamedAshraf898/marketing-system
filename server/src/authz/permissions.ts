@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
-import type { Role } from '../../../shared/src/enums';
+import type { JobRole, Role } from '../../../shared/src/enums';
 import {
-  ADMIN_ONLY_PERMISSIONS, ALL_PERMISSIONS, DEFAULT_TEAM_PERMISSIONS, isPermission, type Permission,
+  ADMIN_ONLY_PERMISSIONS, ALL_PERMISSIONS, defaultPermissionsFor, isPermission, type Permission,
 } from '../../../shared/src/permissions';
 import { Errors } from '../lib/errors';
 import type { Scope } from './scope';
@@ -10,13 +10,14 @@ import type { Scope } from './scope';
  * Permissions the API enforces for one user.
  *  ADMIN  -> everything
  *  CLIENT -> nothing (clients never receive internal permissions, whatever is stored on the row)
- *  TEAM   -> the administrator's saved list (unknown keys and admin-only keys dropped) or the defaults
+ *  TEAM   -> the administrator's saved list (unknown keys and admin-only keys dropped), or the job role's preset,
+ *            or the general defaults
  */
-export function effectivePermissions(user: { role: Role; permissions: string | null | undefined }): Set<Permission> {
+export function effectivePermissions(user: { role: Role; permissions: string | null | undefined; jobRole?: JobRole | null }): Set<Permission> {
   if (user.role === 'ADMIN') return new Set(ALL_PERMISSIONS);
   if (user.role === 'CLIENT') return new Set();
   const stored = parsePermissions(user.permissions);
-  const list = stored ?? DEFAULT_TEAM_PERMISSIONS;
+  const list = stored ?? defaultPermissionsFor(user.jobRole);
   return new Set(list.filter((p) => !ADMIN_ONLY_PERMISSIONS.includes(p)));
 }
 

@@ -1,4 +1,4 @@
-import type { Role } from '../../shared/src/enums';
+import type { JobRole, Role } from '../../shared/src/enums';
 import type { Scope } from './authz/scope';
 
 export interface AuthUser {
@@ -9,6 +9,7 @@ export interface AuthUser {
   clientId: string | null;
   avatar: string | null;
   locale: string;
+  jobRole: JobRole | null;
   sessionId: string;
 }
 

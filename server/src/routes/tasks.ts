@@ -165,13 +165,13 @@ function rangeFilter(query: Request['query'], fromKey: string, toKey: string) {
 /** Free-text search: title, description, assignee, client, project, campaign and tags. */
 export const taskSearch = (q: string): Prisma.TaskWhereInput => ({
   OR: [
-    { title: { contains: q } },
-    { description: { contains: q } },
-    { client: { is: { companyName: { contains: q } } } },
-    { project: { is: { name: { contains: q } } } },
-    { campaign: { is: { name: { contains: q } } } },
-    { assignees: { some: { user: { name: { contains: q } } } } },
-    { tagLinks: { some: { tag: { name: { contains: q } } } } },
+    { title: { contains: q, mode: 'insensitive' as const } },
+    { description: { contains: q, mode: 'insensitive' as const } },
+    { client: { is: { companyName: { contains: q, mode: 'insensitive' as const } } } },
+    { project: { is: { name: { contains: q, mode: 'insensitive' as const } } } },
+    { campaign: { is: { name: { contains: q, mode: 'insensitive' as const } } } },
+    { assignees: { some: { user: { name: { contains: q, mode: 'insensitive' as const } } } } },
+    { tagLinks: { some: { tag: { name: { contains: q, mode: 'insensitive' as const } } } } },
   ],
 });
 
@@ -252,12 +252,13 @@ async function pageTasks(where: Prisma.TaskWhereInput, p: Paging, sort: Sort, di
     const order = dir === 'desc' ? [...STATUS_ORDER].reverse() : STATUS_ORDER;
     return pageBuckets(order.map((status) => w({ status })), [{ position: 'asc' }, ...tie], p);
   }
-  // SQLite sorts NULL first when ascending, which would bury dated tasks under undated ones: dated first, undated last
-  if ((sort === 'dueDate' || sort === 'startDate') && dir === 'asc') {
-    return pageBuckets([w({ [sort]: { not: null } }), w({ [sort]: null })], [{ [sort]: 'asc' } as Prisma.TaskOrderByWithRelationInput, ...tie], p);
-  }
+  // tasks without a date always go last, whichever way dates are sorted
+  const nullable = sort === 'dueDate' || sort === 'startDate';
   const orderBy: Prisma.TaskOrderByWithRelationInput[] =
-    sort === 'title' ? [{ title: dir }, ...tie] : sort === 'position' ? [{ position: dir }, { id: 'asc' }] : [{ [sort]: dir } as Prisma.TaskOrderByWithRelationInput, { id: 'asc' }];
+    sort === 'title' ? [{ title: dir }, ...tie]
+    : sort === 'position' ? [{ position: dir }, { id: 'asc' }]
+    : nullable ? [{ [sort]: { sort: dir, nulls: 'last' } } as Prisma.TaskOrderByWithRelationInput, ...tie]
+    : [{ [sort]: dir } as Prisma.TaskOrderByWithRelationInput, { id: 'asc' }];
   const [total, rows] = await Promise.all([prisma.task.count({ where }), prisma.task.findMany({ where, include: taskInclude, orderBy, skip: p.skip, take: p.take })]);
   return { total, rows };
 }
@@ -890,7 +891,7 @@ tasksRouter.get(
 /** Staff users who can see the task (mentions may only reach people who are allowed to read it). */
 async function usersWhoCanSee(taskId: string, ids: string[]): Promise<string[]> {
   if (ids.length === 0) return [];
-  const users = await prisma.user.findMany({ where: { id: { in: ids }, status: 'ACTIVE', role: { in: ['ADMIN', 'TEAM'] } }, select: { id: true, role: true, clientId: true, permissions: true } });
+  const users = await prisma.user.findMany({ where: { id: { in: ids }, status: 'ACTIVE', role: { in: ['ADMIN', 'TEAM'] } }, select: { id: true, role: true, clientId: true, permissions: true, jobRole: true } });
   const ok: string[] = [];
   for (const u of users) {
     const s = await loadScope(u);

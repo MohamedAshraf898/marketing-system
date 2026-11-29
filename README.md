@@ -2,7 +2,9 @@
 
 A complete **Agency Management & Client Operations Platform** for a digital marketing agency: CRM, projects, tasks, a content calendar with visual creative proofing, client onboarding, contracts, invoices, time tracking, team workload, reporting/analytics and a client portal — all in one self-hosted app. Your team runs the whole client lifecycle (lead → onboarding → projects/campaigns → content → approval → reporting → invoicing); your clients log in to a private portal to review work, **approve or request changes**, send requests, and see their own performance numbers, files, contracts and invoices.
 
-- **Free and self-hosted.** No paid SaaS, no external database, no third-party auth, no Stripe/payments. SQLite + local file storage.
+- **Runs on Supabase + Cloudflare** (Postgres + Storage on Supabase, the app on Cloudflare Workers), see [DEPLOY-SUPABASE-CLOUDFLARE.md](DEPLOY-SUPABASE-CLOUDFLARE.md). Locally it needs nothing but Node: a local Postgres starts by itself.
+- **Meta automation**: Facebook / Instagram ads, Page and Instagram stats are pulled every few hours into the dashboards and the client portal.
+- **A screen per job role**: operations manager (team performance), account manager, designer, video editor, web developer, content creator, accountant (expenses, salaries, ad budgets, profit per client).
 - **English and Arabic** (full right-to-left layout). Each user picks their language; it is saved on their account.
 - **Three roles — Admin, Team, Client** — plus **granular permissions** for Team members (see §5), enforced on the server for every request, never just in the UI.
 
@@ -10,9 +12,10 @@ A complete **Agency Management & Client Operations Platform** for a digital mark
 |---|---|
 | Frontend | React 19, TypeScript, Vite, Tailwind CSS v4, Recharts, Lucide icons |
 | Backend | Node 20+, Express, TypeScript (run with `tsx`, no build step), Zod validation |
-| Database | SQLite through Prisma (libSQL driver adapter) |
+| Database | PostgreSQL through Prisma (`pg` driver adapter); Supabase in production |
 | Auth | Email + password (bcrypt), random session token in an HTTP-only cookie |
-| Files | Local disk behind a storage interface (S3-ready) |
+| Files | Local disk in development, Supabase Storage (S3 API) in production |
+| Hosting | Cloudflare Workers (static assets + API, hourly Cron Trigger) |
 
 ---
 
@@ -22,9 +25,8 @@ You need **Node.js 20 or newer**. Then:
 
 ```bash
 npm install
-npx prisma migrate dev     # creates prisma/dev.db and applies the schema
-npm run seed               # demo data + demo logins (development only)
-npm run dev                # API on :4000, web app on :5173
+npm run setup              # .env, local Postgres (port 5433, data in .pgdata/), tables, demo data + demo logins
+npm run dev                # local Postgres + API on :4000 + web app on :5173
 ```
 
 Open **http://localhost:5173**.
@@ -67,7 +69,7 @@ Re-seed from scratch at any time: `npm run seed -- --reset`.
 
 ```bash
 # 1. set SEED_ADMIN_EMAIL, SEED_ADMIN_NAME, SEED_ADMIN_PASSWORD in .env
-npx prisma migrate deploy
+npm run db:deploy
 npm run seed:admin
 ```
 
@@ -243,11 +245,11 @@ og-system/
 │     ├─ storage/     StorageProvider + LocalStorage (+ S3 placeholder), upload validation
 │     ├─ integrations/ interfaces for Meta/Google/TikTok Ads, GA, WhatsApp, Email, Slack (not implemented)
 │     ├─ seed/        demo data (seed.ts + one seeder per feature area) and admin seed
-│     └─ test/        vitest suites (316 tests)
+│     └─ test/        vitest suites (392 tests)
 ├─ prisma/            schema.prisma + migrations/
 ├─ shared/            enums and permission catalog shared by API and web
 ├─ uploads/           uploaded files (git-ignored, never served statically)
-├─ backups/           SQLite backups (git-ignored)
+├─ backups/           database dumps from npm run db:backup (git-ignored)
 └─ scripts/           setup.mjs, backup-db.mjs
 ```
 
@@ -257,57 +259,22 @@ API overview (all under `/api`, JSON): `POST /auth/login`, `POST /auth/logout`, 
 
 ## 9. Backups
 
-The whole system is **one SQLite file plus the `uploads/` folder**.
+In production, Supabase backs up the database (Project → Database → Backups; daily backups on the Pro plan) and keeps the files in Storage.
+For an extra copy of your own:
 
 ```bash
-npm run db:backup          # consistent snapshot -> backups/og-system-<timestamp>.db (safe while the app runs)
-cp -r uploads backups/uploads-$(date +%F)     # files (or rsync it somewhere else)
+npm run db:backup          # pg_dump of DIRECT_URL / DATABASE_URL -> backups/famolya-<timestamp>.sql (needs the PostgreSQL client tools)
 ```
 
-Restore: stop the app, copy a snapshot over `prisma/dev.db` (or whatever `DATABASE_URL` points to), restore `uploads/`, start the app. Automate with cron, e.g. daily at 03:00:
-`0 3 * * * cd /srv/og-system && npm run db:backup && rsync -a backups/ user@backup-host:og-backups/`.
+Restore into an empty database with `psql "<connection string>" -f backups/famolya-<timestamp>.sql`.
 
 ---
 
-## 10. Deploying later
+## 10. Deploying
 
-> **Want it online quickly?** See [DEPLOY-RAILWAY.md](DEPLOY-RAILWAY.md) for a host with a persistent disk (Dockerfile, volume and variables are already included), or [DEPLOY-SNAPDEPLOY.md](DEPLOY-SNAPDEPLOY.md) for a host with an **ephemeral** filesystem, which pairs the same image with a free hosted database (Turso) and free object storage (Cloudflare R2) so data survives restarts.
+See **[DEPLOY-SUPABASE-CLOUDFLARE.md](DEPLOY-SUPABASE-CLOUDFLARE.md)**: Supabase for the database and files, Cloudflare Workers for the app and the hourly jobs (including the Meta sync).
 
-One Node process serves both the API and the built web app, so a small VPS (1 GB RAM) is enough.
-
-```bash
-git clone <your repo> && cd og-system
-npm ci
-cp .env.example .env        # then edit - see below
-npx prisma migrate deploy   # apply migrations (never `migrate dev` in production)
-npm run seed:admin          # create the first admin from .env
-npm run build               # builds client/dist
-npm start                   # NODE_ENV=production, serves API + web on $PORT
-```
-
-Production `.env` checklist:
-
-- `SESSION_SECRET` - new 48-byte random value (never reuse the development one)
-- `COOKIE_SECURE=true` and serve over **HTTPS** (Caddy or Nginx in front of `localhost:4000`, both give free Let's Encrypt certificates)
-- `CLIENT_ORIGIN=https://your-domain.com`
-- `DATABASE_URL="file:/var/lib/og-system/app.db"` and `UPLOAD_DIR=/var/lib/og-system/uploads` (absolute paths outside the code folder, on a disk you back up)
-- Remove the `SEED_DEMO_PASSWORD`, and do **not** run `npm run seed` (it refuses in production anyway)
-
-Keep it running with **pm2** (`pm2 start npm --name og-system -- start`) or a **systemd** service. Minimal Caddy example:
-
-```
-your-domain.com {
-  reverse_proxy localhost:4000
-}
-```
-
-Updating: `git pull && npm ci && npx prisma migrate deploy && npm run build`, then restart. **Updating from a pre-agency-management install:** this release adds many new tables (projects, tasks, content calendar, contracts, invoices, time entries, onboarding, …) via one new migration — `npx prisma migrate deploy` applies it automatically and does **not** touch any existing client, campaign, deliverable, approval, request, report or file data. New Team members default to a standard permission set (§5); grant the money/finance and delete permissions to whoever needs them from **Users → Permissions**.
-
-**Moving to object storage (S3, R2, MinIO, …):** set `STORAGE_DRIVER=s3` plus `S3_BUCKET`, `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` (see `.env.example`) - already implemented in `server/src/storage/S3Storage.ts`. The database stores opaque keys only, so nothing else changes. Useful on any host whose local disk doesn't persist (see DEPLOY-SNAPDEPLOY.md).
-
-**Moving to a remote database (Turso, or any other hosted libSQL):** set `DATABASE_URL` to the `libsql://...` URL and `DATABASE_AUTH_TOKEN` to its token (see `.env.example`) - no schema or code changes needed, since the app already speaks the libSQL protocol. Migrations are applied automatically on every start whether the database is a local file or remote (see DEPLOY-SNAPDEPLOY.md).
-
-**Moving to PostgreSQL:** change `provider` in `prisma/schema.prisma`, use the Prisma Postgres setup, run a fresh migration. (Enums are native there.)
+The Dockerfile still works on any Docker host: give it `DATABASE_URL` (Postgres) and, for files, either a volume at `/data` or the `S3_*` settings.
 
 ---
 
@@ -315,21 +282,23 @@ Updating: `git pull && npm ci && npx prisma migrate deploy && npm run build`, th
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | API (:4000) + web app (:5173) with hot reload |
+| `npm run dev` | local Postgres + API (:4000) + web app (:5173) with hot reload |
 | `npm run build` / `npm start` | production build / production server |
-| `npm run setup` | first-time setup (`.env`, migrations, demo data) |
+| `npm run setup` | first-time setup (`.env`, local Postgres, migrations, demo data) |
+| `npm run deploy` | build the web app and deploy to Cloudflare Workers |
 | `npm run seed` / `seed -- --reset` | demo data (dev only) |
 | `npm run seed:admin` | create or recover the admin from `.env` |
-| `npm test` | 316 API tests (authorization, isolation, approvals, uploads, agency-management features…) |
+| `npm test` | 392 API tests (authorization, isolation, approvals, uploads, agency-management features…) |
 | `npm run typecheck` | TypeScript check of server and client |
-| `npm run db:backup` | timestamped SQLite snapshot |
+| `npm run db:backup` | `pg_dump` to `backups/` |
 | `npm run db:studio` | browse the database (Prisma Studio) |
-| `npm run db:migrate` | `prisma migrate dev` after you edit `schema.prisma` |
-| `npm run db:deploy:remote` | apply migrations to a remote database (`DATABASE_URL=libsql://...`) - used automatically by `scripts/start-prod.sh` when `DATABASE_URL` is remote |
+| `npm run db:start` | start only the local Postgres (port 5433) |
+| `npm run db:new-migration -- <name>` | write the migration SQL after you edit `schema.prisma` |
+| `npm run db:migrate` / `db:deploy` | apply pending migrations to `DIRECT_URL` (else `DATABASE_URL`) |
 
 ## 12. Notes and limits
 
-- **Integrations** (Meta Ads, Google Ads, TikTok Ads, Google Analytics, WhatsApp, email, Slack) are defined as TypeScript interfaces with a no-op registry in `server/src/integrations/`. Nothing is connected yet; report numbers are entered by staff.
+- **Meta** (Facebook / Instagram ads, Page and Instagram stats) syncs automatically once connected in **Meta → Setup**. Other integrations (Google Ads, TikTok Ads, Google Analytics, WhatsApp, email, Slack) are still interfaces in `server/src/integrations/`; their report numbers are entered by staff.
 - **Email is not sent** - notifications are in-app (bell + notifications page). The `EmailProvider` interface is ready for an SMTP implementation.
 - **Reports aggregate in memory** (capped at 20,000 rows per query), which is plenty for an agency-sized dataset. If you outgrow it, move the sums into SQL.
 - **PDF export** is a print-optimized page (`/reports/print`) plus the browser's own "Print → Save as PDF" — no server-side PDF library, so it needs no extra dependency and always matches what's on screen. CSV export is available everywhere a table can be exported.
@@ -342,4 +311,4 @@ Updating: `git pull && npm ci && npx prisma migrate deploy && npm run build`, th
 - **Password with `#` not working in `.env`** - wrap it in quotes: `SEED_ADMIN_PASSWORD="Admin#12345"`.
 - **Login works but you are logged out on refresh in production** - you are on plain HTTP with `COOKIE_SECURE=true`. Use HTTPS (or `COOKIE_SECURE=false` on a private network only).
 - **Port already in use** - change `PORT` in `.env` (and `CLIENT_ORIGIN`/the Vite proxy target in `client/vite.config.ts` in development).
-- **Start over** - stop the app, delete `prisma/dev.db*` and `uploads/*`, then `npx prisma migrate dev && npm run seed`.
+- **Start over** - `npm run seed -- --reset` (wipes and reloads the demo data), or stop the app, delete `.pgdata/` and `uploads/*`, then `npm run setup`.

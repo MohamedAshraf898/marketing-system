@@ -1,7 +1,7 @@
 import type {
   ClientType, OnboardingStatus,
   ApprovalDecision, CampaignStatus, ClientStatus, DeliverableStatus, DeliverableType, Objective, Platform,
-  RequestPriority, RequestStatus, RequestType, Role, UserStatus,
+  RequestPriority, RequestStatus, RequestType, Role, UserStatus, JobRole,
 } from '@shared/enums';
 
 export interface Meta { page: number; pageSize: number; total: number; totalPages: number }
@@ -10,6 +10,8 @@ export interface Paged<T> { items: T[]; meta: Meta }
 export interface Me {
   id: string; name: string; email: string; role: Role; clientId: string | null; avatar: string | null; locale: 'en' | 'ar';
   jobTitle?: string | null;
+  /** TEAM only: what the person does (picks their home screen and menu) */
+  jobRole?: JobRole | null;
   /** effective permissions (ADMIN: all, TEAM: role defaults or the saved list, CLIENT: none). The API enforces them; the UI only hides buttons. */
   permissions: string[];
   client: { id: string; name: string; companyName: string; status: ClientStatus; hasLogo: boolean } | null;
@@ -34,6 +36,7 @@ export interface Client {
 
 export interface UserRow {
   id: string; name: string; email: string; role: Role; clientId: string | null; status: UserStatus; locale: string; lastLoginAt: string | null; createdAt: string;
+  jobRole?: JobRole | null; jobTitle?: string | null; monthlySalary?: number | null;
   client: ClientLite | null;
   clients?: ClientLite[];
   campaigns?: Array<{ id: string; name: string; client: ClientLite }>;

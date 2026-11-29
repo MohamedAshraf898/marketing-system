@@ -1,55 +1,30 @@
-// Copies the SQLite database (and optionally uploads) into ./backups with a timestamp.
-// Usage: npm run db:backup
+// Dumps the PostgreSQL database into ./backups/<timestamp>.sql with pg_dump (install the PostgreSQL client tools first).
+// Usage: npm run db:backup        (uses DIRECT_URL, else DATABASE_URL, from the environment or .env)
+// Supabase also keeps daily backups for you: Project > Database > Backups.
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const envFile = path.join(root, '.env');
-let url = process.env.DATABASE_URL;
-if (!url && fs.existsSync(envFile)) {
-  const m = fs.readFileSync(envFile, 'utf8').match(/^DATABASE_URL\s*=\s*"?([^"\n]+)"?/m);
-  if (m) url = m[1];
-}
-url = url || 'file:./dev.db';
+const fromEnvFile = (key) => {
+  const file = path.join(root, '.env');
+  if (!fs.existsSync(file)) return undefined;
+  return fs.readFileSync(file, 'utf8').match(new RegExp(`^${key}\\s*=\\s*"?([^"\\n]+)"?`, 'm'))?.[1];
+};
+const url = process.env.DIRECT_URL || fromEnvFile('DIRECT_URL') || process.env.DATABASE_URL || fromEnvFile('DATABASE_URL')
+  || 'postgresql://postgres:postgres@127.0.0.1:5433/postgres';
 
-// A remote libSQL database (e.g. Turso) has no local file to VACUUM INTO, and it has its own,
-// better backup story (point-in-time recovery / branching) - point at that instead of guessing.
-if (/^(libsql|https?):\/\//i.test(url)) {
-  console.log('DATABASE_URL points at a remote database (not a local file), so there is nothing here to copy.');
-  console.log('Use your database host\'s own backup/export feature instead - for Turso: `turso db shows <name>`');
-  console.log('and `turso db export`, or point-in-time-recovery / branching from the Turso dashboard/CLI.');
-  const driver = (process.env.STORAGE_DRIVER || 'local').toLowerCase();
-  if (driver === 's3') {
-    console.log('Uploaded files are in your S3-compatible bucket (STORAGE_DRIVER=s3) - back that up via its own tools.');
-  } else {
-    const uploads = process.env.UPLOAD_DIR ? path.resolve(root, process.env.UPLOAD_DIR) : path.join(root, 'uploads');
-    console.log('Uploaded files still live on local disk - copy it too:  ' + uploads);
-  }
-  process.exit(0);
-}
-
-const rel = url.replace(/^file:/, '');
-const dbPath = path.isAbsolute(rel) ? rel : path.resolve(root, 'prisma', rel);
-if (!fs.existsSync(dbPath)) {
-  console.error(`Database file not found: ${dbPath}`);
+const dir = path.join(root, 'backups');
+fs.mkdirSync(dir, { recursive: true });
+const out = path.join(dir, `famolya-${new Date().toISOString().replace(/[:.]/g, '-')}.sql`);
+const r = spawnSync('pg_dump', ['--no-owner', '--no-privileges', '--schema=public', '--file', out, url], { stdio: 'inherit' });
+if (r.error) {
+  console.error('pg_dump was not found. Install the PostgreSQL client tools (macOS: brew install libpq) and try again.');
   process.exit(1);
 }
-const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-const dir = process.env.BACKUP_DIR ? path.resolve(process.env.BACKUP_DIR) : path.join(root, 'backups');
-fs.mkdirSync(dir, { recursive: true });
-const target = path.join(dir, `og-system-${stamp}.db`);
-
-// VACUUM INTO produces a consistent snapshot even while the server is running.
-const { createClient } = await import('@libsql/client');
-const client = createClient({ url: `file:${dbPath}` });
-await client.execute(`VACUUM INTO '${target.replace(/'/g, "''")}'`);
-client.close();
-console.log(`Database backed up to ${target}`);
-const driver = (process.env.STORAGE_DRIVER || 'local').toLowerCase();
-if (driver === 's3') {
-  console.log('Uploaded files are in your S3-compatible bucket (STORAGE_DRIVER=s3) - back that up via its own tools.');
-} else {
-  const uploads = process.env.UPLOAD_DIR ? path.resolve(root, process.env.UPLOAD_DIR) : path.join(root, 'uploads');
-  console.log('Uploaded files live in the uploads folder - copy it too:  ' + uploads);
+if (r.status !== 0) process.exit(r.status ?? 1);
+console.log(`Backup written to ${path.relative(root, out)}`);
+if ((process.env.STORAGE_DRIVER || fromEnvFile('STORAGE_DRIVER') || 'local').toLowerCase() === 's3') {
+  console.log('Uploaded files live in your storage bucket (Supabase Storage) - back that up with its own tools.');
 }

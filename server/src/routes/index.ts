@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { authRouter, meRouter } from '../auth/routes';
+import { accountingRouter } from './accounting';
 import { activityRouter } from './activity';
 import { analyticsRouter } from './analytics';
 import { approvalsRouter } from './approvals';
@@ -19,8 +20,10 @@ import { filesRouter } from './files';
 import { clientNotesRouter, internalNotesRouter } from './internalNotes';
 import { invoicesRouter } from './invoices';
 import { leaveRouter } from './leave';
+import { metaRouter } from './meta';
 import { notificationsRouter } from './notifications';
 import { clientOnboardingRouter, onboardingRouter } from './onboarding';
+import { performanceRouter } from './performance';
 import { permissionsRouter } from './permissions';
 import { projectsRouter } from './projects';
 import { reportsRouter } from './reports';
@@ -76,6 +79,9 @@ api.use('/deliverables', deliverablesRouter);
 api.use('/approvals', approvalsRouter);
 api.use('/requests', requestsRouter);
 api.use('/files', filesRouter);
+api.use('/meta', metaRouter);
+api.use('/accounting', accountingRouter);
+api.use('/team-performance', performanceRouter);
 
 // attendance
 api.use('/attendance', attendanceRouter);

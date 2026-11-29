@@ -185,9 +185,9 @@ clientsRouter.get(
       status ? { status } : undefined,
       clientType ? { clientType } : undefined,
       accountManagerId ? { accountManagerId } : undefined,
-      industry ? { industry: { contains: industry } } : undefined,
-      tag ? { tags: { contains: JSON.stringify(tag) } } : undefined,
-      q ? { OR: [{ name: { contains: q } }, { companyName: { contains: q } }, { email: { contains: q } }, { industry: { contains: q } }] } : undefined,
+      industry ? { industry: { contains: industry, mode: 'insensitive' as const } } : undefined,
+      tag ? { tags: { contains: JSON.stringify(tag), mode: 'insensitive' as const } } : undefined,
+      q ? { OR: [{ name: { contains: q, mode: 'insensitive' as const } }, { companyName: { contains: q, mode: 'insensitive' as const } }, { email: { contains: q, mode: 'insensitive' as const } }, { industry: { contains: q, mode: 'insensitive' as const } }] } : undefined,
     );
     const [total, rows] = await Promise.all([
       prisma.client.count({ where }),

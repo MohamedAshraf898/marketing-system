@@ -444,7 +444,7 @@ taskTagsRouter.get(
   asyncHandler(async (req, res) => {
     const q = qs(req.query, 'q');
     const rows = await prisma.taskTag.findMany({
-      where: q ? { name: { contains: q } } : {},
+      where: q ? { name: { contains: q, mode: 'insensitive' as const } } : {},
       orderBy: { name: 'asc' },
       take: 200,
       select: { id: true, name: true, color: true, _count: { select: { links: true } } },

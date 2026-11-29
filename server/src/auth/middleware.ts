@@ -29,9 +29,10 @@ export const authenticate = asyncHandler(async (req, _res, next) => {
     clientId: u.clientId,
     avatar: u.avatar,
     locale: u.locale,
+    jobRole: u.jobRole,
     sessionId: session.id,
   };
-  req.scope = await loadScope({ ...req.user, permissions: u.permissions });
+  req.scope = await loadScope({ ...req.user, permissions: u.permissions, jobRole: u.jobRole });
   next();
 });
 

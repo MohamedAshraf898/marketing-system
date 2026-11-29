@@ -101,7 +101,7 @@ deliverablesRouter.get(
       campaignId ? { campaignId } : undefined,
       clientId ? { clientId } : undefined,
       projectId ? (isClient(scope) ? { projectId, project: { is: { visibleToClient: true } } } : { projectId }) : undefined,
-      q ? { OR: [{ name: { contains: q } }, { description: { contains: q } }] } : undefined,
+      q ? { OR: [{ name: { contains: q, mode: 'insensitive' as const } }, { description: { contains: q, mode: 'insensitive' as const } }] } : undefined,
     );
     const [total, rows] = await Promise.all([
       prisma.deliverable.count({ where }),

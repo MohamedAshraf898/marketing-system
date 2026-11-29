@@ -163,7 +163,7 @@ onboardingRouter.get(
       { OR: [{ status: 'ONBOARDING' }, { onboardingItems: { some: unfinished } }] },
       assigneeId ? { onboardingItems: { some: { ...unfinished, assignedToId: assigneeId } } } : undefined,
       onlyOverdue ? { onboardingItems: { some: { ...unfinished, dueDate: { lt: today } } } } : undefined,
-      q ? { OR: [{ companyName: { contains: q } }, { name: { contains: q } }] } : undefined,
+      q ? { OR: [{ companyName: { contains: q, mode: 'insensitive' as const } }, { name: { contains: q, mode: 'insensitive' as const } }] } : undefined,
     );
     const itemScope = staffClientWhere(scope);
     const [total, rows, myOpen, overdueAll] = await Promise.all([
