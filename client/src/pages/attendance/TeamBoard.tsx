@@ -128,7 +128,7 @@ function NewRecordModal({ members, onClose }: { members: AttendanceMember[]; onC
     const blank: AttendanceRecord = {
       id: null, userId: m.id, user: { id: m.id, name: m.name, avatar: m.avatar, jobTitle: m.jobTitle }, date, checkInAt: null, checkOutAt: null, remote: false, status: 'PRESENT',
       statusLocked: false, breakMinutes: 0, workedMinutes: 0, expectedMinutes: 0, lateMinutes: 0, earlyLeaveMinutes: 0, overtimeMinutes: 0, open: false, onBreak: false,
-      missingCheckout: false, presence: 'NOT_CHECKED_IN', notes: null, isManual: false, correctedBy: null, correctedAt: null, leaveRequestId: null, breaks: [], schedule: m.schedule,
+      missingCheckout: false, presence: 'NOT_CHECKED_IN', notes: null, isManual: false, correctedBy: null, correctedAt: null, leaveRequestId: null, lateExcused: false, lateAppeal: null, breaks: [], schedule: m.schedule,
     };
     return <CorrectionModal record={blank} onClose={onClose} />;
   }

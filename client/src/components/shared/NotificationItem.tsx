@@ -1,4 +1,4 @@
-import { AtSign, CalendarCheck2, CheckCircle2, Eye, GitBranch, MessageSquare, Palmtree, PencilLine, Send, UserPlus, LifeBuoy, RefreshCw, Bell, Workflow, AlarmClock, type LucideIcon } from 'lucide-react';
+import { AtSign, CalendarCheck2, CheckCircle2, Eye, GitBranch, MessageSquare, Palmtree, PencilLine, Send, UserPlus, LifeBuoy, RefreshCw, Bell, Workflow, AlarmClock, Scale, type LucideIcon } from 'lucide-react';
 import type { NotificationRow } from '@/api/types';
 import { useI18n, type TKey } from '@/i18n';
 import { cx } from '@/components/ui/cx';
@@ -25,6 +25,9 @@ const ICONS: Record<string, { icon: LucideIcon; tone: string }> = {
   LEAVE_APPROVED: { icon: Palmtree, tone: 'bg-emerald-50 text-emerald-700' },
   LEAVE_REJECTED: { icon: Palmtree, tone: 'bg-rose-50 text-rose-700' },
   ATTENDANCE_CORRECTED: { icon: CalendarCheck2, tone: 'bg-amber-50 text-amber-700' },
+  LATE_APPEAL_SUBMITTED: { icon: Scale, tone: 'bg-violet-50 text-violet-700' },
+  LATE_APPEAL_APPROVED: { icon: Scale, tone: 'bg-emerald-50 text-emerald-700' },
+  LATE_APPEAL_REJECTED: { icon: Scale, tone: 'bg-rose-50 text-rose-700' },
 };
 
 /** Where a notification leads. `?open=<id>` opens the item's details panel on list pages. */
@@ -44,6 +47,7 @@ export const notificationLink = (n: Pick<NotificationRow, 'entity' | 'entityId'>
     case 'report': return '/reports';
     case 'leave': return '/attendance?tab=leave';
     case 'attendance': return '/attendance';
+    case 'late_appeal': return '/attendance?tab=appeals';
     default: return null;
   }
 };

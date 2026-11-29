@@ -11,6 +11,7 @@ import { insightsAr } from './p2/insights.ar';
 import { adminAr } from './p2/admin.ar';
 import { phase3Ar } from './p2/phase3.ar';
 import { phase4Ar } from './p2/phase4.ar';
+import { appealsAr } from './p2/appeals.ar';
 export const ar: Record<TKey, string> = {
   ...coreAr,
   ...crmAr,
@@ -22,6 +23,7 @@ export const ar: Record<TKey, string> = {
   ...adminAr,
   ...phase3Ar,
   ...phase4Ar,
+  ...appealsAr,
 
   'app.name': 'فاموليا',
 

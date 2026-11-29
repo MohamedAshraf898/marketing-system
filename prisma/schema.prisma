@@ -457,14 +457,16 @@ model User {
   invoicesCreated     Invoice[]         @relation("InvoiceCreator")
 
   // ── phase 3 ──
-  attendances     Attendance[]   @relation("AttendanceUser")
-  attendanceFixes Attendance[]   @relation("AttendanceCorrector")
-  leaveRequests   LeaveRequest[] @relation("LeaveRequester")
-  leaveReviews    LeaveRequest[] @relation("LeaveReviewer")
-  taskAssignments TaskAssignee[]
-  tasksReviewing  Task[]         @relation("TaskReviewer")
-  expensesCreated Expense[]      @relation("ExpenseCreator")
-  expensesFor     Expense[]      @relation("ExpenseMember")
+  attendances       Attendance[]   @relation("AttendanceUser")
+  attendanceFixes   Attendance[]   @relation("AttendanceCorrector")
+  leaveRequests     LeaveRequest[] @relation("LeaveRequester")
+  leaveReviews      LeaveRequest[] @relation("LeaveReviewer")
+  lateAppeals       LateAppeal[]   @relation("LateAppealer")
+  lateAppealReviews LateAppeal[]   @relation("LateAppealReviewer")
+  taskAssignments   TaskAssignee[]
+  tasksReviewing    Task[]         @relation("TaskReviewer")
+  expensesCreated   Expense[]      @relation("ExpenseCreator")
+  expensesFor       Expense[]      @relation("ExpenseMember")
 
   @@index([role])
   @@index([clientId])
@@ -1218,6 +1220,7 @@ model Attendance {
   correctedById     String?
   correctedAt       DateTime?
   leaveRequestId    String?
+  lateExcused       Boolean          @default(false) // lateness forgiven after an approved appeal (تظلم)
   createdAt         DateTime         @default(now())
   updatedAt         DateTime         @updatedAt
 
@@ -1226,6 +1229,7 @@ model Attendance {
   correctedBy  User?             @relation("AttendanceCorrector", fields: [correctedById], references: [id], onDelete: SetNull)
   leaveRequest LeaveRequest?     @relation(fields: [leaveRequestId], references: [id], onDelete: SetNull)
   breaks       AttendanceBreak[]
+  lateAppeal   LateAppeal?
 
   @@unique([userId, date])
   @@index([date, status])
@@ -1242,6 +1246,28 @@ model AttendanceBreak {
   attendance Attendance @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
 
   @@index([attendanceId, startAt])
+}
+
+/// A team member's appeal (تظلم) against being marked late on one day. Approval excuses the lateness.
+model LateAppeal {
+  id              String      @id @default(cuid())
+  attendanceId    String      @unique // one appeal per late day
+  userId          String
+  lateMinutes     Int // how late the day was when the appeal was made
+  reason          String
+  status          LeaveStatus @default(PENDING)
+  reviewedById    String?
+  reviewedAt      DateTime?
+  rejectionReason String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  attendance Attendance @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
+  user       User       @relation("LateAppealer", fields: [userId], references: [id], onDelete: Cascade)
+  reviewedBy User?      @relation("LateAppealReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
 }
 
 model Holiday {

@@ -13,6 +13,7 @@ export interface AttendanceRecord {
   breakMinutes: number; workedMinutes: number; expectedMinutes: number; lateMinutes: number; earlyLeaveMinutes: number; overtimeMinutes: number;
   open: boolean; onBreak: boolean; missingCheckout: boolean; presence: PresenceState; notes: string | null; isManual: boolean;
   correctedBy: { id: string; name: string } | null; correctedAt: string | null; leaveRequestId: string | null;
+  lateExcused: boolean; lateAppeal: { id: string; status: LeaveStatus } | null;
   breaks: Array<{ id: string; startAt: string; endAt: string | null }>; schedule: ScheduleRef;
   // calendar only
   future?: boolean; holidayName?: string | null;
@@ -55,5 +56,12 @@ export interface LeaveRow {
   rejectionReason: string | null; createdAt: string; permissions: { canDecide: boolean; canCancel: boolean };
 }
 export interface LeaveResponse { items: LeaveRow[]; meta: Meta; pendingCount: number | null }
+
+export interface LateAppealRow {
+  id: string; attendanceId: string; userId: string; user: { id: string; name: string; avatar: string | null; jobTitle: string | null }; status: LeaveStatus;
+  date: string; checkInAt: string | null; lateMinutes: number; reason: string; reviewedBy: { id: string; name: string } | null; reviewedAt: string | null;
+  rejectionReason: string | null; createdAt: string; permissions: { canDecide: boolean; canWithdraw: boolean };
+}
+export interface LateAppealResponse { items: LateAppealRow[]; meta: Meta; pendingCount: number | null }
 
 export interface Holiday { id: string; date: string; name: string }

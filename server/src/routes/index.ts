@@ -20,6 +20,7 @@ import { filesRouter } from './files';
 import { clientNotesRouter, internalNotesRouter } from './internalNotes';
 import { invoicesRouter } from './invoices';
 import { leaveRouter } from './leave';
+import { lateAppealsRouter } from './lateAppeals';
 import { metaRouter } from './meta';
 import { notificationsRouter } from './notifications';
 import { clientOnboardingRouter, onboardingRouter } from './onboarding';
@@ -86,6 +87,7 @@ api.use('/team-performance', performanceRouter);
 // attendance
 api.use('/attendance', attendanceRouter);
 api.use('/leave', leaveRouter);
+api.use('/late-appeals', lateAppealsRouter);
 api.use('/work-schedules', workSchedulesRouter);
 api.use('/holidays', holidaysRouter);
 

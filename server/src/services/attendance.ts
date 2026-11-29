@@ -89,6 +89,8 @@ export interface DayInput {
   holiday: boolean;
   /** an administrator's fixed status (statusLocked) */
   lockedStatus?: AttendanceStatus | null;
+  /** an approved appeal (تظلم) forgave the lateness: no late minutes, never LATE */
+  lateExcused?: boolean;
 }
 
 export interface DayResult {
@@ -140,7 +142,7 @@ export function computeDay(input: DayInput, s: Schedule, now = new Date()): DayR
   const counts = workDay && !input.holiday;
   const start = zonedToUtc(input.dateKey, s.startMin, s.timezone).getTime();
   const end = zonedToUtc(input.dateKey, s.endMin, s.timezone).getTime();
-  const lateMinutes = counts && inMs > start + s.graceMinutes * 60_000 ? Math.floor((inMs - start) / 60_000) : 0;
+  const lateMinutes = counts && !input.lateExcused && inMs > start + s.graceMinutes * 60_000 ? Math.floor((inMs - start) / 60_000) : 0;
   const earlyLeaveMinutes = counts && input.checkOutAt && input.checkOutAt.getTime() < end ? Math.floor((end - input.checkOutAt.getTime()) / 60_000) : 0;
   const overtimeMinutes = planned > 0 ? Math.max(0, workedMinutes - planned) : workedMinutes;
 
@@ -225,6 +227,7 @@ export const attendanceInclude = {
   breaks: { orderBy: { startAt: 'asc' } },
   user: { select: { id: true, name: true, avatar: true, jobTitle: true, workScheduleId: true } },
   correctedBy: { select: { id: true, name: true } },
+  lateAppeal: { select: { id: true, status: true } },
 } satisfies Prisma.AttendanceInclude;
 
 export type AttendanceRow = Prisma.AttendanceGetPayload<{ include: typeof attendanceInclude }>;
@@ -241,7 +244,7 @@ export async function recompute(db: Db, id: string, now = new Date()): Promise<v
     {
       dateKey: key, checkInAt: row.checkInAt, checkOutAt: row.checkOutAt, remote: row.remote, breaks: row.breaks,
       onLeave: !!row.leaveRequestId || !!leaveOn(leaves, row.userId, key), holiday: holidays.has(key),
-      lockedStatus: row.statusLocked ? row.status : null,
+      lockedStatus: row.statusLocked ? row.status : null, lateExcused: row.lateExcused,
     },
     s,
     now,
@@ -259,7 +262,7 @@ export async function recompute(db: Db, id: string, now = new Date()): Promise<v
 export function attendanceDto(row: AttendanceRow, s: Schedule, holiday: boolean, now = new Date()) {
   const key = keyOf(row.date);
   const live = computeDay(
-    { dateKey: key, checkInAt: row.checkInAt, checkOutAt: row.checkOutAt, remote: row.remote, breaks: row.breaks, onLeave: !!row.leaveRequestId, holiday, lockedStatus: row.statusLocked ? row.status : null },
+    { dateKey: key, checkInAt: row.checkInAt, checkOutAt: row.checkOutAt, remote: row.remote, breaks: row.breaks, onLeave: !!row.leaveRequestId, holiday, lockedStatus: row.statusLocked ? row.status : null, lateExcused: row.lateExcused },
     s,
     now,
   );
@@ -289,6 +292,8 @@ export function attendanceDto(row: AttendanceRow, s: Schedule, holiday: boolean,
     correctedBy: row.correctedBy,
     correctedAt: row.correctedAt?.toISOString() ?? null,
     leaveRequestId: row.leaveRequestId,
+    lateExcused: row.lateExcused,
+    lateAppeal: row.lateAppeal ? { id: row.lateAppeal.id, status: row.lateAppeal.status } : null,
     breaks: row.breaks.map((b) => ({ id: b.id, startAt: b.startAt.toISOString(), endAt: b.endAt?.toISOString() ?? null })),
     schedule: { id: s.id, name: s.name, timezone: s.timezone, startTime: hm(s.startMin), endTime: hm(s.endMin) },
   };
@@ -304,7 +309,7 @@ export function virtualDto(m: Pick<Member, 'id' | 'name' | 'avatar' | 'jobTitle'
     checkInAt: null, checkOutAt: null, remote: false, status: r.status, statusLocked: false,
     breakMinutes: 0, workedMinutes: 0, expectedMinutes: r.expectedMinutes, lateMinutes: 0, earlyLeaveMinutes: 0, overtimeMinutes: 0,
     open: false, onBreak: false, missingCheckout: false, presence: presenceOf(r, false, s, key, now),
-    notes: null, isManual: false, correctedBy: null, correctedAt: null, leaveRequestId: leave?.id ?? null, breaks: [],
+    notes: null, isManual: false, correctedBy: null, correctedAt: null, leaveRequestId: leave?.id ?? null, lateExcused: false, lateAppeal: null, breaks: [],
     schedule: { id: s.id, name: s.name, timezone: s.timezone, startTime: hm(s.startMin), endTime: hm(s.endMin) },
   };
 }

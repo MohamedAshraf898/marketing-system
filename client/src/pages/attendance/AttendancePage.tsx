@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CalendarCheck2, Clock3, Hourglass, TimerReset } from 'lucide-react';
+import { CalendarCheck2, Clock3, Hourglass, Scale, TimerReset } from 'lucide-react';
 import { useApi } from '@/api/hooks';
 import type { AttendanceRecord, MyHistory } from '@/api/types.attendance';
 import { useAuth } from '@/auth/AuthContext';
@@ -14,12 +14,13 @@ import { Pagination } from '@/components/ui/Pagination';
 import { StatCard } from '@/components/ui/StatCard';
 import { Tabs } from '@/components/ui/Tabs';
 import { CheckInCard, localKey, RecordDrawer, useClockTime, useMinutes } from '@/components/attendance/attendanceUi';
+import { AppealModal, AppealsTab } from './AppealsTab';
 import { AttendanceCalendar } from './AttendanceCalendar';
 import { AttendanceSettings } from './AttendanceSettings';
 import { LeaveTab } from './LeaveTab';
 import { TeamBoard } from './TeamBoard';
 
-type Tab = 'me' | 'team' | 'calendar' | 'leave' | 'settings';
+type Tab = 'me' | 'team' | 'calendar' | 'leave' | 'appeals' | 'settings';
 
 
 function MyAttendance() {
@@ -31,6 +32,7 @@ function MyAttendance() {
   const [to, setTo] = useState(localKey(now));
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState<AttendanceRecord | null>(null);
+  const [appealing, setAppealing] = useState<AttendanceRecord | null>(null);
   const q = useApi<MyHistory>('/attendance/me', { from, to, page, pageSize: 31 });
 
   return (
@@ -67,7 +69,7 @@ function MyAttendance() {
                 { key: 'out', header: t('att.checkOut'), cell: (r) => <span className="tabular">{clock(r.checkOutAt)}{r.missingCheckout ? ' ⚠' : ''}</span> },
                 { key: 'worked', header: t('att.worked'), cell: (r) => <span className="tabular">{mins(r.workedMinutes)}</span> },
                 { key: 'break', header: t('att.break'), hideOnTablet: true, cell: (r) => <span className="tabular">{mins(r.breakMinutes)}</span> },
-                { key: 'late', header: t('att.late'), hideOnTablet: true, cell: (r) => (r.lateMinutes ? <span className="tabular text-amber-700">{mins(r.lateMinutes)}</span> : '—') },
+                { key: 'late', header: t('att.late'), cell: (r) => <LateCell r={r} onAppeal={setAppealing} /> },
                 { key: 'ot', header: t('att.overtime'), hideOnTablet: true, cell: (r) => (r.overtimeMinutes ? <span className="tabular text-emerald-700">{mins(r.overtimeMinutes)}</span> : '—') },
               ]}
             />
@@ -76,7 +78,30 @@ function MyAttendance() {
         )}
       </div>
       <RecordDrawer id={open?.id ?? null} virtual={open && !open.id ? open : null} onClose={() => setOpen(null)} />
+      {appealing && <AppealModal day={appealing} onClose={() => setAppealing(null)} />}
     </div>
+  );
+}
+
+/** Late minutes of one of my days, with the تظلم button (or the appeal's state / "excused"). */
+function LateCell({ r, onAppeal }: { r: AttendanceRecord; onAppeal: (r: AttendanceRecord) => void }) {
+  const { t } = useI18n();
+  const mins = useMinutes();
+  if (r.lateExcused) return <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200">{t('appeal.excused')}</span>;
+  if (!r.lateMinutes) return <>—</>;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <span className="tabular text-amber-700">{mins(r.lateMinutes)}</span>
+      {r.lateAppeal ? <StatusBadge group="leaveStatus" value={r.lateAppeal.status} /> : r.id && (
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); onAppeal(r); }}
+          className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700 ring-1 ring-violet-200 transition hover:bg-violet-100"
+        >
+          <Scale className="size-3" />{t('appeal.appeal')}
+        </button>
+      )}
+    </span>
   );
 }
 
@@ -90,6 +115,7 @@ export function AttendancePage() {
     { id: 'team', label: t('att.tab.team'), show: can('attendance.view_all') },
     { id: 'calendar', label: t('att.tab.calendar'), show: can('attendance.track') || can('attendance.view_all') },
     { id: 'leave', label: t('att.tab.leave'), show: can('attendance.track') || can('leave.approve') },
+    { id: 'appeals', label: t('att.tab.appeals'), show: can('attendance.track') || can('leave.approve') },
     { id: 'settings', label: t('att.tab.settings'), show: can('attendance.manage') },
   ];
   const visible = tabs.filter((x) => x.show);
@@ -104,6 +130,7 @@ export function AttendancePage() {
       {tab === 'team' && <TeamBoard />}
       {tab === 'calendar' && <AttendanceCalendar />}
       {tab === 'leave' && <LeaveTab />}
+      {tab === 'appeals' && <AppealsTab />}
       {tab === 'settings' && <AttendanceSettings />}
     </div>
   );
