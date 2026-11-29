@@ -7,13 +7,14 @@ export const phase4En = {
   'nav.meta': 'Meta (FB & IG)', 'nav.accounting': 'Accounting', 'nav.performance': 'Performance',
 
   // ── job roles ──
-  'jobRole.label': 'Job role', 'jobRole.hint': 'Decides their home screen, menu and default permissions.',
+  'jobRole.label': 'Job roles', 'jobRole.hint': 'Pick one or more. The first one picked is the main role (home screen and phone bar); the menu and default permissions combine all of them.', 'jobRole.main': 'Main',
   'jobRole.OPERATIONS_MANAGER': 'Operations manager', 'jobRole.ACCOUNT_MANAGER': 'Account manager', 'jobRole.WEB_DEVELOPER': 'Web developer',
-  'jobRole.DESIGNER': 'Designer', 'jobRole.CONTENT_CREATOR': 'Content creator', 'jobRole.ACCOUNTANT': 'Accountant', 'jobRole.VIDEO_EDITOR': 'Video editor',
+  'jobRole.DESIGNER': 'Designer', 'jobRole.CONTENT_CREATOR': 'Content creator', 'jobRole.ACCOUNTANT': 'Accountant', 'jobRole.VIDEO_EDITOR': 'Video editor', 'jobRole.MEDIA_BUYER': 'Media buyer',
   'jobRole.desc.OPERATIONS_MANAGER': 'Team performance, workload, attendance', 'jobRole.desc.ACCOUNT_MANAGER': 'Clients, campaigns, Meta, approvals',
   'jobRole.desc.WEB_DEVELOPER': 'Tasks, requests, files', 'jobRole.desc.DESIGNER': 'Tasks, designs, approvals',
   'jobRole.desc.CONTENT_CREATOR': 'Content calendar, posts, Meta stats', 'jobRole.desc.ACCOUNTANT': 'Invoices, expenses, budgets, profit',
   'jobRole.desc.VIDEO_EDITOR': 'Tasks, videos, approvals',
+  'jobRole.desc.MEDIA_BUYER': 'Ad campaigns, Meta results, ad budgets',
   'user.jobTitle': 'Job title', 'user.monthlySalary': 'Monthly salary', 'user.monthlySalaryHint': 'Private. Used for salaries and team cost per client.',
 
   // ── home ──
@@ -22,6 +23,7 @@ export const phase4En = {
   'dash.roleSubtitle.WEB_DEVELOPER': 'Your tasks and requests', 'dash.roleSubtitle.DESIGNER': 'Your designs and what needs review',
   'dash.roleSubtitle.CONTENT_CREATOR': 'Your content calendar and how posts perform', 'dash.roleSubtitle.ACCOUNTANT': 'Money in, money out, budgets',
   'dash.roleSubtitle.VIDEO_EDITOR': 'Your videos and what needs review',
+  'dash.roleSubtitle.MEDIA_BUYER': 'Your ad campaigns, spend and results',
 
   // ── Meta ──
   'meta.title': 'Meta - Facebook & Instagram', 'meta.subtitle': 'Ads, Page and Instagram results, pulled from Meta automatically.',

@@ -891,7 +891,7 @@ tasksRouter.get(
 /** Staff users who can see the task (mentions may only reach people who are allowed to read it). */
 async function usersWhoCanSee(taskId: string, ids: string[]): Promise<string[]> {
   if (ids.length === 0) return [];
-  const users = await prisma.user.findMany({ where: { id: { in: ids }, status: 'ACTIVE', role: { in: ['ADMIN', 'TEAM'] } }, select: { id: true, role: true, clientId: true, permissions: true, jobRole: true } });
+  const users = await prisma.user.findMany({ where: { id: { in: ids }, status: 'ACTIVE', role: { in: ['ADMIN', 'TEAM'] } }, select: { id: true, role: true, clientId: true, permissions: true, jobRole: true, jobRoles: true } });
   const ok: string[] = [];
   for (const u of users) {
     const s = await loadScope(u);

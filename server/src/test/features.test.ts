@@ -319,7 +319,7 @@ describe('schema hygiene', () => {
       const fields = body
         .split('\n')
         .map((l) => l.trim().match(/^(\w+)\s+(\w+)(\?|\[\])?/))
-        .filter((m): m is RegExpMatchArray => !!m && scalars.has(m[2]) && m[3] !== '[]' && !m[0].startsWith('@@'))
+        .filter((m): m is RegExpMatchArray => !!m && scalars.has(m[2]) && !m[0].startsWith('@@')) // scalar / enum lists are columns too; relation lists are not scalars
         .map((m) => m[1]);
       const cols = (
         await prisma.$queryRaw<{ column_name: string }[]>`SELECT column_name::text AS column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ${model}`

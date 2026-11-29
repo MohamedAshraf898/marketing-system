@@ -29,7 +29,7 @@ type View = 'list' | 'board' | 'calendar' | 'timeline';
 const VIEW_KEY = 'og.tasks.view';
 const VIEWS: View[] = ['list', 'board', 'calendar', 'timeline'];
 // first view per job role, before the person picks one: makers work on a board, content on a calendar, managers on a list
-const ROLE_VIEW: Record<string, View> = { DESIGNER: 'board', VIDEO_EDITOR: 'board', WEB_DEVELOPER: 'board', CONTENT_CREATOR: 'calendar', ACCOUNT_MANAGER: 'list', OPERATIONS_MANAGER: 'board' };
+const ROLE_VIEW: Record<string, View> = { DESIGNER: 'board', VIDEO_EDITOR: 'board', MEDIA_BUYER: 'list', WEB_DEVELOPER: 'board', CONTENT_CREATOR: 'calendar', ACCOUNT_MANAGER: 'list', OPERATIONS_MANAGER: 'board' };
 const savedView = (): View | null => {
   try { const v = localStorage.getItem(VIEW_KEY) as View | null; return v && VIEWS.includes(v) ? v : null; } catch { return null; }
 };

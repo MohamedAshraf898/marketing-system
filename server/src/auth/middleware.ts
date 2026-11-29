@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import type { Role } from '../../../shared/src/enums';
+import { jobRolesOf } from '../../../shared/src/permissions';
 import { config } from '../config';
 import { Errors } from '../lib/errors';
 import { asyncHandler } from '../lib/http';
@@ -30,9 +31,10 @@ export const authenticate = asyncHandler(async (req, _res, next) => {
     avatar: u.avatar,
     locale: u.locale,
     jobRole: u.jobRole,
+    jobRoles: jobRolesOf(u),
     sessionId: session.id,
   };
-  req.scope = await loadScope({ ...req.user, permissions: u.permissions, jobRole: u.jobRole });
+  req.scope = await loadScope({ ...req.user, permissions: u.permissions });
   next();
 });
 

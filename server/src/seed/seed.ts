@@ -114,6 +114,7 @@ async function main() {
     ['Youssef Nabil (DEMO)', 'web@demo.local', 'WEB_DEVELOPER', 2400],
     ['Hana Samir (DEMO)', 'content@demo.local', 'CONTENT_CREATOR', 1500],
     ['Ziad Fathy (DEMO)', 'video@demo.local', 'VIDEO_EDITOR', 1600],
+    ['Mostafa Adel (DEMO)', 'media@demo.local', 'MEDIA_BUYER', 1900],
   ] as const).map(([name, email, jobRole, monthlySalary]) => prisma.user.create({ data: { name, email, role: 'TEAM', jobRole, monthlySalary, passwordHash: demoHash } })));
   await prisma.clientAssignment.createMany({ data: roleUsers.slice(2).flatMap((u) => [{ userId: u.id, clientId: lumen.id }, { userId: u.id, clientId: ufuq.id }]) });
   // Omar also helps on ONE Lumen campaign, without seeing the rest of Lumen's work

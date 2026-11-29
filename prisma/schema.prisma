@@ -52,6 +52,7 @@ enum JobRole {
   CONTENT_CREATOR
   ACCOUNTANT
   VIDEO_EDITOR
+  MEDIA_BUYER
 }
 
 enum SocialChannel {
@@ -418,7 +419,8 @@ model User {
   jobTitle            String?
   permissions         String? // JSON array of granted permission keys (TEAM). null = role defaults. ADMIN always has all.
   weeklyCapacityHours Int      @default(40)
-  jobRole             JobRole? // TEAM only
+  jobRole             JobRole? // TEAM only: the main job role (always jobRoles[0])
+  jobRoles            JobRole[] @default([]) // TEAM only: every job role the member has, main one first
   monthlySalary       Float? // accounting: used for team cost per client (staff-only, never shown to clients)
 
   // ── phase 3 ──

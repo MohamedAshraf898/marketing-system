@@ -6,6 +6,7 @@
 import { Router } from 'express';
 import { authenticate } from '../auth/middleware';
 import { requirePerm } from '../authz/permissions';
+import { jobRolesOf } from '../../../shared/src/permissions';
 import { prisma } from '../db';
 import { isDateOnly, parseDateOnly, endOfDayUtc } from '../lib/dates';
 import { Errors } from '../lib/errors';
@@ -32,8 +33,8 @@ performanceRouter.get(
     const jobRole = qs(req.query, 'jobRole');
 
     const people = await prisma.user.findMany({
-      where: { role: 'TEAM', status: 'ACTIVE', ...(jobRole ? { jobRole: jobRole as never } : {}) },
-      select: { id: true, name: true, avatar: true, jobRole: true, jobTitle: true, weeklyCapacityHours: true },
+      where: { role: 'TEAM', status: 'ACTIVE', ...(jobRole ? { OR: [{ jobRoles: { has: jobRole as never } }, { jobRole: jobRole as never }] } : {}) },
+      select: { id: true, name: true, avatar: true, jobRole: true, jobRoles: true, jobTitle: true, weeklyCapacityHours: true },
       orderBy: { name: 'asc' },
     });
     const ids = people.map((p) => p.id);
@@ -80,7 +81,7 @@ performanceRouter.get(
       if (changesRate !== null && dec.length >= 3 && changesRate > RULES.changesAbove) flags.push('revisions');
 
       return {
-        user: { id: p.id, name: p.name, avatar: p.avatar, jobRole: p.jobRole, jobTitle: p.jobTitle },
+        user: { id: p.id, name: p.name, avatar: p.avatar, jobRole: p.jobRole, jobRoles: jobRolesOf(p), jobTitle: p.jobTitle },
         completed: done.length, onTimeRate, open: open.length, overdue,
         hours, capacity, utilization,
         workedDays: att.filter((a) => a.workedMinutes > 0).length, lateDays, absentDays,

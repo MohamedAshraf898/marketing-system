@@ -12,6 +12,8 @@ export interface Me {
   jobTitle?: string | null;
   /** TEAM only: what the person does (picks their home screen and menu) */
   jobRole?: JobRole | null;
+  /** TEAM only: every job role, main one first (menus and default permissions combine them) */
+  jobRoles?: JobRole[];
   /** effective permissions (ADMIN: all, TEAM: role defaults or the saved list, CLIENT: none). The API enforces them; the UI only hides buttons. */
   permissions: string[];
   client: { id: string; name: string; companyName: string; status: ClientStatus; hasLogo: boolean } | null;
@@ -36,7 +38,7 @@ export interface Client {
 
 export interface UserRow {
   id: string; name: string; email: string; role: Role; clientId: string | null; status: UserStatus; locale: string; lastLoginAt: string | null; createdAt: string;
-  jobRole?: JobRole | null; jobTitle?: string | null; monthlySalary?: number | null;
+  jobRole?: JobRole | null; jobRoles?: JobRole[]; jobTitle?: string | null; monthlySalary?: number | null;
   client: ClientLite | null;
   clients?: ClientLite[];
   campaigns?: Array<{ id: string; name: string; client: ClientLite }>;

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { JOB_ROLES, LOCALES, ROLES, USER_STATUSES } from '@shared/enums';
+import { JOB_ROLES, LOCALES, ROLES, USER_STATUSES, type JobRole } from '@shared/enums';
 import { api } from '@/api/client';
 import { useAction, useApi } from '@/api/hooks';
 import type { Campaign, Paged, UserRow } from '@/api/types';
@@ -19,7 +19,10 @@ export function UserFormModal({ open, onClose, user }: { open: boolean; onClose:
   const { clients } = useClientOptions(open);
   const campaignsQ = useApi<Paged<Campaign>>('/campaigns', { pageSize: 100 }, { enabled: open });
   const detail = useApi<{ item: UserRow }>(editing ? `/users/${user!.id}` : null, undefined, { enabled: open && editing });
-  const [f, setF] = useState({ name: user?.name ?? '', email: user?.email ?? '', password: '', role: (user?.role ?? 'TEAM') as Role, clientId: user?.clientId ?? '', status: user?.status ?? 'ACTIVE', locale: user?.locale ?? 'en', jobRole: user?.jobRole ?? '', jobTitle: user?.jobTitle ?? '', monthlySalary: user?.monthlySalary != null ? String(user.monthlySalary) : '' });
+  const [f, setF] = useState({ name: user?.name ?? '', email: user?.email ?? '', password: '', role: (user?.role ?? 'TEAM') as Role, clientId: user?.clientId ?? '', status: user?.status ?? 'ACTIVE', locale: user?.locale ?? 'en', jobTitle: user?.jobTitle ?? '', monthlySalary: user?.monthlySalary != null ? String(user.monthlySalary) : '' });
+  // job roles in the order they were picked: the first one is the main role
+  const [jobRoles, setJobRoles] = useState<JobRole[]>(() => (user?.jobRoles?.length ? user.jobRoles : user?.jobRole ? [user.jobRole] : []));
+  const toggleJobRole = (j: JobRole) => setJobRoles((l) => (l.includes(j) ? l.filter((x) => x !== j) : [...l, j]));
   const [clientIds, setClientIds] = useState<string[] | null>(null);
   const [campaignIds, setCampaignIds] = useState<string[] | null>(null);
   const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
@@ -34,7 +37,7 @@ export function UserFormModal({ open, onClose, user }: { open: boolean; onClose:
     f.role === 'CLIENT' ? {} : {
       jobTitle: f.jobTitle.trim() || null,
       monthlySalary: f.monthlySalary === '' ? null : Number(f.monthlySalary),
-      ...(f.role === 'TEAM' ? { jobRole: f.jobRole || null } : {}),
+      ...(f.role === 'TEAM' ? { jobRoles } : {}),
     };
 
   const save = useAction(
@@ -72,13 +75,16 @@ export function UserFormModal({ open, onClose, user }: { open: boolean; onClose:
         </Field>
         <Field label={t('user.role')} error={err('role')}>{(id) => <Select id={id} value={f.role} onChange={(e) => set('role', e.target.value)}>{ROLES.map((r) => <option key={r} value={r}>{label('role', r)}</option>)}</Select>}</Field>
         {f.role === 'TEAM' && (
-          <Field label={t('jobRole.label')} hint={t('jobRole.hint')} error={err('jobRole')} className="sm:col-span-2">
+          <Field label={t('jobRole.label')} hint={t('jobRole.hint')} error={err('jobRoles') || err('jobRole')} className="sm:col-span-2">
             {(id) => (
-              <div id={id} role="radiogroup" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <div id={id} role="group" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {JOB_ROLES.map((j) => (
-                  <button key={j} type="button" role="radio" aria-checked={f.jobRole === j} onClick={() => set('jobRole', f.jobRole === j ? '' : j)}
-                    className={`rounded-xl border px-3 py-2.5 text-start text-[13px] font-medium transition ${f.jobRole === j ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-line bg-white text-zinc-700 hover:border-line-strong'}`}>
-                    {label('jobRole', j)}
+                  <button key={j} type="button" role="checkbox" aria-checked={jobRoles.includes(j)} onClick={() => toggleJobRole(j)}
+                    className={`rounded-xl border px-3 py-2.5 text-start text-[13px] font-medium transition ${jobRoles.includes(j) ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-line bg-white text-zinc-700 hover:border-line-strong'}`}>
+                    <span className="flex items-center justify-between gap-2">
+                      {label('jobRole', j)}
+                      {jobRoles[0] === j && jobRoles.length > 1 && <span className="rounded-full bg-brand-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">{t('jobRole.main')}</span>}
+                    </span>
                     <span className="mt-0.5 block text-[11px] font-normal text-zinc-500">{t(`jobRole.desc.${j}` as never)}</span>
                   </button>
                 ))}

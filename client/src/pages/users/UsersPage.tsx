@@ -16,6 +16,7 @@ import { Pagination } from '@/components/ui/Pagination';
 import { Badge, StatusBadge } from '@/components/ui/Badge';
 import { UserFormModal } from '@/components/forms/UserFormModal';
 import { PermissionsDrawer } from './PermissionsDrawer';
+import { jobRolesOf } from '@/components/layout/nav';
 
 export function UsersPage() {
   const { t, fmt, label } = useI18n();
@@ -50,7 +51,7 @@ export function UsersPage() {
             leading={(u) => <Avatar name={u.name} />}
             columns={[
               { key: 'name', header: t('common.name'), primary: true, cell: (u) => <div><p className="font-medium text-zinc-900">{u.name}{u.id === me?.id && <span className="ms-2 text-xs font-normal text-zinc-400">({t('user.you')})</span>}</p><p dir="ltr" className="text-start text-xs font-normal text-zinc-500">{u.email}</p></div> },
-              { key: 'role', header: t('user.role'), cell: (u) => <span className="inline-flex flex-wrap items-center gap-1.5"><StatusBadge group="role" value={u.role} />{u.jobRole && <Badge tone="violet" dot={false}>{label('jobRole', u.jobRole)}</Badge>}</span> },
+              { key: 'role', header: t('user.role'), cell: (u) => <span className="inline-flex flex-wrap items-center gap-1.5"><StatusBadge group="role" value={u.role} />{jobRolesOf(u).map((j) => <Badge key={j} tone="violet" dot={false}>{label('jobRole', j)}</Badge>)}</span> },
               { key: 'client', header: t('client.title'), cell: (u) => (u.client ? u.client.companyName : <span className="text-zinc-400">—</span>) },
               {
                 key: 'perms', header: t('admin.perms.column'),

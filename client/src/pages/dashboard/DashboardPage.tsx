@@ -107,7 +107,7 @@ export function DashboardPage() {
           {can('deliverables.create') && <QuickAction icon={FilePlus2} label={t('deliverable.new')} onClick={() => setModal('deliverable')} />}
           {can('files.upload') && <QuickAction icon={Upload} label={t('file.upload')} onClick={() => setModal('upload')} />}
           <QuickAction icon={LifeBuoy} label={t('request.new')} onClick={() => setModal('request')} />
-          {can('reports.create') && user.jobRole !== 'ACCOUNTANT' && <QuickAction icon={BarChart3} label={t('report.new')} onClick={() => setModal('report')} />}
+          {can('reports.create') && !(user.jobRole === 'ACCOUNTANT' && (user.jobRoles?.length ?? 1) <= 1) && <QuickAction icon={BarChart3} label={t('report.new')} onClick={() => setModal('report')} />}
         </div>
       )}
 

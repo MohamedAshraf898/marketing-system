@@ -5,13 +5,14 @@ export const phase4Ar: Record<keyof typeof phase4En, string> = {
 
   'nav.meta': 'ميتا (فيسبوك وإنستجرام)', 'nav.accounting': 'الحسابات', 'nav.performance': 'الأداء',
 
-  'jobRole.label': 'الوظيفة', 'jobRole.hint': 'تحدد الشاشة الرئيسية والقائمة والصلاحيات الافتراضية.',
+  'jobRole.label': 'الوظائف', 'jobRole.hint': 'اختر وظيفة أو أكثر. أول وظيفة تختارها هي الأساسية (الشاشة الرئيسية وشريط الهاتف)، والقائمة والصلاحيات الافتراضية تجمع كل الوظائف.', 'jobRole.main': 'أساسية',
   'jobRole.OPERATIONS_MANAGER': 'مدير العمليات', 'jobRole.ACCOUNT_MANAGER': 'مدير حسابات العملاء', 'jobRole.WEB_DEVELOPER': 'مطور مواقع',
-  'jobRole.DESIGNER': 'مصمم', 'jobRole.CONTENT_CREATOR': 'صانع محتوى', 'jobRole.ACCOUNTANT': 'محاسب', 'jobRole.VIDEO_EDITOR': 'مونتير فيديو',
+  'jobRole.DESIGNER': 'مصمم', 'jobRole.CONTENT_CREATOR': 'صانع محتوى', 'jobRole.ACCOUNTANT': 'محاسب', 'jobRole.VIDEO_EDITOR': 'مونتير فيديو', 'jobRole.MEDIA_BUYER': 'ميديا باير',
   'jobRole.desc.OPERATIONS_MANAGER': 'أداء الفريق وضغط العمل والحضور', 'jobRole.desc.ACCOUNT_MANAGER': 'العملاء والحملات وميتا والموافقات',
   'jobRole.desc.WEB_DEVELOPER': 'المهام والطلبات والملفات', 'jobRole.desc.DESIGNER': 'المهام والتصميمات والموافقات',
   'jobRole.desc.CONTENT_CREATOR': 'تقويم المحتوى والمنشورات وإحصاءات ميتا', 'jobRole.desc.ACCOUNTANT': 'الفواتير والمصروفات والميزانيات والأرباح',
   'jobRole.desc.VIDEO_EDITOR': 'المهام والفيديوهات والموافقات',
+  'jobRole.desc.MEDIA_BUYER': 'الحملات الإعلانية ونتائج ميتا وميزانيات الإعلانات',
   'user.jobTitle': 'المسمى الوظيفي', 'user.monthlySalary': 'الراتب الشهري', 'user.monthlySalaryHint': 'خاص. يُستخدم للرواتب وتكلفة الفريق لكل عميل.',
 
   'dash.meta': 'ميتا - آخر 30 يومًا', 'dash.accounting': 'هذا الشهر', 'dash.performance': 'أداء الفريق - آخر 30 يومًا',
@@ -19,6 +20,7 @@ export const phase4Ar: Record<keyof typeof phase4En, string> = {
   'dash.roleSubtitle.WEB_DEVELOPER': 'مهامك وطلباتك', 'dash.roleSubtitle.DESIGNER': 'تصميماتك وما ينتظر المراجعة',
   'dash.roleSubtitle.CONTENT_CREATOR': 'تقويم المحتوى وأداء المنشورات', 'dash.roleSubtitle.ACCOUNTANT': 'الداخل والخارج والميزانيات',
   'dash.roleSubtitle.VIDEO_EDITOR': 'فيديوهاتك وما ينتظر المراجعة',
+  'dash.roleSubtitle.MEDIA_BUYER': 'حملاتك الإعلانية والصرف والنتائج',
 
   'meta.title': 'ميتا - فيسبوك وإنستجرام', 'meta.subtitle': 'نتائج الإعلانات والصفحة وإنستجرام، تُسحب من ميتا تلقائيًا.',
   'meta.subtitleClient': 'نتائج إعلاناتك وحساباتك على السوشيال ميديا، تُحدَّث تلقائيًا.',

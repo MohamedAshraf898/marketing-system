@@ -10,6 +10,7 @@ export interface AuthUser {
   avatar: string | null;
   locale: string;
   jobRole: JobRole | null;
+  jobRoles: JobRole[];
   sessionId: string;
 }
 

@@ -14,7 +14,7 @@ import { StatCard } from '@/components/ui/StatCard';
 import { ProgressBar } from '@/components/ui/Progress';
 
 interface PerfRow {
-  user: { id: string; name: string; avatar: string | null; jobRole: string | null; jobTitle: string | null };
+  user: { id: string; name: string; avatar: string | null; jobRole: string | null; jobRoles?: string[]; jobTitle: string | null };
   completed: number; onTimeRate: number | null; open: number; overdue: number;
   hours: number; capacity: number; utilization: number | null;
   workedDays: number; lateDays: number; absentDays: number; reviews: number; changesRate: number | null; flags: string[];
@@ -74,7 +74,7 @@ export function PerformancePage() {
                     <Avatar name={r.user.name} src={r.user.avatar} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium text-zinc-900">{r.user.name}</p>
-                      <p className="truncate text-xs text-zinc-500">{r.user.jobRole ? label('jobRole', r.user.jobRole) : r.user.jobTitle ?? t('role.TEAM')}</p>
+                      <p className="truncate text-xs text-zinc-500">{r.user.jobRoles?.length ? r.user.jobRoles.map((j) => label('jobRole', j)).join(' · ') : r.user.jobRole ? label('jobRole', r.user.jobRole) : r.user.jobTitle ?? t('role.TEAM')}</p>
                     </div>
                     {r.flags.length === 0 ? <Badge tone="green">{t('perf.onTrack')}</Badge> : <Badge tone="amber">{t('perf.flagCount', { n: r.flags.length })}</Badge>}
                   </div>

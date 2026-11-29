@@ -32,7 +32,7 @@ export async function staffRecipients(clientId: string, campaignId?: string | nu
 
 /** Active staff holding a permission (ADMIN always), e.g. everyone who may approve leave. */
 export async function permissionRecipients(perm: Permission): Promise<string[]> {
-  const users = await prisma.user.findMany({ where: { status: 'ACTIVE', role: { in: ['ADMIN', 'TEAM'] } }, select: { id: true, role: true, permissions: true, jobRole: true } });
+  const users = await prisma.user.findMany({ where: { status: 'ACTIVE', role: { in: ['ADMIN', 'TEAM'] } }, select: { id: true, role: true, permissions: true, jobRole: true, jobRoles: true } });
   return users.filter((u) => effectivePermissions(u).has(perm)).map((u) => u.id);
 }
 

@@ -77,7 +77,7 @@ export async function syncFileVisibility(where: { contractId: string } | { invoi
 export async function financeRecipients(clientId: string, perm: Permission): Promise<string[]> {
   const users = await prisma.user.findMany({
     where: { status: 'ACTIVE', OR: [{ role: 'ADMIN' }, { role: 'TEAM', clientAssignments: { some: { clientId } } }] },
-    select: { id: true, role: true, permissions: true, jobRole: true },
+    select: { id: true, role: true, permissions: true, jobRole: true, jobRoles: true },
   });
   return users.filter((u) => effectivePermissions(u).has(perm)).map((u) => u.id);
 }

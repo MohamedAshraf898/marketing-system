@@ -71,6 +71,11 @@ export const JOB_ROLE_PERMISSIONS: Record<JobRole, Permission[]> = {
   WEB_DEVELOPER: [...BASE, 'deliverables.create'],
   DESIGNER: [...BASE, 'content.view', 'deliverables.create'],
   VIDEO_EDITOR: [...BASE, 'content.view', 'deliverables.create'],
+  // runs the paid ads: campaigns, Meta results and ad budgets for the clients they are assigned to
+  MEDIA_BUYER: [
+    ...BASE, 'campaigns.view', 'campaigns.create', 'campaigns.edit', 'meta.view', 'meta.manage', 'budgets.manage',
+    'reports.view', 'reports.create', 'reports.export', 'content.view', 'deliverables.create',
+  ],
   CONTENT_CREATOR: [...BASE, 'campaigns.view', 'content.view', 'content.manage', 'deliverables.create', 'reports.view', 'meta.view'],
   ACCOUNTANT: [
     'clients.view', 'projects.view', 'tasks.view', 'tasks.create', 'time.track', 'attendance.track', 'files.upload',
@@ -85,8 +90,15 @@ export const JOB_ROLE_PERMISSIONS: Record<JobRole, Permission[]> = {
  */
 export const ADMIN_ONLY_PERMISSIONS: Permission[] = ['audit_logs.view'];
 
-/** Default list for a TEAM member: their job role's preset, or the general defaults. */
-export const defaultPermissionsFor = (jobRole: JobRole | null | undefined): Permission[] =>
-  jobRole ? JOB_ROLE_PERMISSIONS[jobRole] : DEFAULT_TEAM_PERMISSIONS;
+/** Job roles of a TEAM member: the list when set, else the single (older) main role. */
+export const jobRolesOf = (u: { jobRole?: JobRole | null; jobRoles?: readonly JobRole[] | null }): JobRole[] =>
+  u.jobRoles && u.jobRoles.length ? [...new Set(u.jobRoles)] : u.jobRole ? [u.jobRole] : [];
+
+/** Default list for a TEAM member: everything their job roles' presets allow together, or the general defaults. */
+export const defaultPermissionsFor = (jobRoles: JobRole | readonly JobRole[] | null | undefined): Permission[] => {
+  const list = jobRoles == null ? [] : typeof jobRoles === 'string' ? [jobRoles] : [...jobRoles];
+  if (!list.length) return DEFAULT_TEAM_PERMISSIONS;
+  return [...new Set(list.flatMap((j) => JOB_ROLE_PERMISSIONS[j]))];
+};
 
 export const isPermission = (v: unknown): v is Permission => typeof v === 'string' && (ALL_PERMISSIONS as string[]).includes(v);

@@ -1,0 +1,3 @@
+-- AlterEnum
+ALTER TYPE "JobRole" ADD VALUE 'MEDIA_BUYER';
+

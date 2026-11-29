@@ -75,6 +75,11 @@ const JOB_MENUS: Record<JobRole, NavSection[]> = {
     { items: [dashboard, myTasks, tasks, content, calendar, meta, deliverables, approvals, files] },
     { title: 'nav.section.team', items: [attendance, time] },
   ],
+  MEDIA_BUYER: [
+    { items: [dashboard, campaigns, meta, reports, accounting, deliverables, approvals, content] },
+    { title: 'nav.section.tasks', items: [myTasks, tasks] },
+    { title: 'nav.section.team', items: [attendance, time] },
+  ],
   ACCOUNTANT: [
     { items: [dashboard, accounting, invoices, contracts, clients, meta, reports] },
     { title: 'nav.section.tasks', items: [myTasks, tasks] },
@@ -82,13 +87,34 @@ const JOB_MENUS: Record<JobRole, NavSection[]> = {
   ],
 };
 
+/** A team member's job roles, main one first (older accounts only have the single `jobRole`). */
+export const jobRolesOf = (u: { jobRole?: JobRole | null; jobRoles?: JobRole[] | null }): JobRole[] =>
+  u.jobRoles && u.jobRoles.length ? u.jobRoles : u.jobRole ? [u.jobRole] : [];
+
+/** One menu for several job roles: sections with the same title are joined (in the main role's order), each page once. */
+function mergedJobMenu(roles: JobRole[]): NavSection[] {
+  if (roles.length === 1) return JOB_MENUS[roles[0]];
+  const byKey = new Map<string, NavSection>();
+  const seen = new Set<string>();
+  for (const r of roles) {
+    JOB_MENUS[r].forEach((sec, i) => {
+      // titled sections join by title; untitled ones are either the top block or a trailing "more" block
+      const key = sec.title ?? (i === 0 ? 'top' : 'more');
+      if (!byKey.has(key)) byKey.set(key, { ...sec, items: [] });
+      const target = byKey.get(key)!;
+      for (const item of sec.items) if (!seen.has(item.to)) { seen.add(item.to); target.items.push(item); }
+    });
+  }
+  return [...byKey.values()].filter((s) => s.items.length > 0);
+}
+
 /** Sidebar sections for a role; `can` filters staff items by permission. */
-export function navSections(role: Role, can: (perm: string) => boolean, jobRole?: JobRole | null): NavSection[] {
+export function navSections(role: Role, can: (perm: string) => boolean, jobRoles: JobRole[] = []): NavSection[] {
   const sections: NavSection[] =
     role === 'CLIENT'
       ? [{ items: [dashboard, clientMeta, projects, clientTasks, campaigns, content, approvals, requests, calendar, reports, files, contracts, invoices] }]
-      : role === 'TEAM' && jobRole
-        ? JOB_MENUS[jobRole]
+      : role === 'TEAM' && jobRoles.length
+        ? mergedJobMenu(jobRoles)
         : [
             { items: [dashboard, clients, projects, campaigns, meta, content, deliverables, approvals, requests, calendar, reports, files] },
             { title: 'nav.section.tasks', items: [myTasks, tasks, teamTasks] },
@@ -109,6 +135,7 @@ export const JOB_BOTTOM: Record<JobRole, string[]> = {
   WEB_DEVELOPER: ['/', '/my-tasks', '/requests', '/attendance'],
   DESIGNER: ['/', '/my-tasks', '/content', '/approvals'],
   VIDEO_EDITOR: ['/', '/my-tasks', '/content', '/approvals'],
+  MEDIA_BUYER: ['/', '/campaigns', '/meta', '/reports'],
   CONTENT_CREATOR: ['/', '/my-tasks', '/content', '/meta'],
   ACCOUNTANT: ['/', '/accounting', '/invoices', '/contracts'],
 };

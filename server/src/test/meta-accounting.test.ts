@@ -85,6 +85,39 @@ describe('job roles', () => {
     expect((await teamA.patch(`/api/users/${w.teamC.id}`).send({ jobRole: 'DESIGNER' })).status).toBe(403);
   });
 
+  it('a team member can have several job roles: permissions add up, the first is the main one', async () => {
+    const res = await admin.patch(`/api/users/${w.teamC.id}`).send({ jobRoles: ['DESIGNER', 'ACCOUNTANT', 'DESIGNER'] });
+    expect(res.status).toBe(200);
+    expect(res.body.item).toMatchObject({ jobRole: 'DESIGNER', jobRoles: ['DESIGNER', 'ACCOUNTANT'] });
+    const both = new Set([...JOB_ROLE_PERMISSIONS.DESIGNER, ...JOB_ROLE_PERMISSIONS.ACCOUNTANT]);
+    expect([...res.body.item.permissions].sort()).toEqual([...both].sort());
+
+    // the member's own session sees the combined permissions, and the accountant role opens every client's invoices
+    const teamC = await loginAs('teamc@t.test');
+    const me = (await teamC.get('/api/me')).body;
+    expect((me.user ?? me.item ?? me).jobRoles).toEqual(['DESIGNER', 'ACCOUNTANT']);
+    expect((await teamC.get('/api/invoices')).status).toBe(200);
+
+    // the performance filter finds a member by any of their roles
+    const hash = await hashPassword(PASSWORD);
+    await prisma.user.create({ data: { name: 'Ops2', email: 'ops2@t.test', role: 'TEAM', jobRole: 'OPERATIONS_MANAGER', jobRoles: ['OPERATIONS_MANAGER'], passwordHash: hash } });
+    const ops = await loginAs('ops2@t.test');
+    const perf = await ops.get('/api/team-performance?jobRole=ACCOUNTANT');
+    expect(perf.body.items.map((i: any) => i.user.id)).toContain(w.teamC.id);
+
+    // media buyers run the ads: campaigns, Meta and ad budgets, but no invoices or profit
+    const mb = await admin.patch(`/api/users/${w.teamC.id}`).send({ jobRoles: ['MEDIA_BUYER'] });
+    expect(mb.body.item.jobRole).toBe('MEDIA_BUYER');
+    expect(mb.body.item.permissions).toEqual(expect.arrayContaining(['campaigns.create', 'campaigns.edit', 'meta.manage', 'budgets.manage']));
+    expect(mb.body.item.permissions).not.toContain('invoices.view');
+    expect(mb.body.item.permissions).not.toContain('profit.view');
+
+    // the older single jobRole field still works; an empty list removes every role
+    expect((await admin.patch(`/api/users/${w.teamC.id}`).send({ jobRole: 'WEB_DEVELOPER' })).body.item).toMatchObject({ jobRole: 'WEB_DEVELOPER', jobRoles: ['WEB_DEVELOPER'] });
+    expect((await admin.patch(`/api/users/${w.teamC.id}`).send({ jobRoles: [] })).body.item).toMatchObject({ jobRole: null, jobRoles: [] });
+    expect((await admin.patch(`/api/users/${w.teamC.id}`).send({ jobRoles: ['PILOT'] })).status).toBe(400);
+  });
+
   it('accountants see the invoices of every client, designers none', async () => {
     await prisma.invoice.create({ data: { clientId: w.clientB.id, invoiceNumber: 'INV-T-1', issueDate: new Date(), dueDate: new Date(), amount: 100, total: 100, status: 'SENT' } });
     expect((await accountant.get('/api/invoices')).body.items.length).toBeGreaterThan(0);

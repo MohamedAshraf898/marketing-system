@@ -2,6 +2,7 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { LOCALES } from '../../../shared/src/enums';
+import { jobRolesOf } from '../../../shared/src/permissions';
 import { config } from '../config';
 import { prisma } from '../db';
 import { Errors } from '../lib/errors';
@@ -35,15 +36,16 @@ async function publicUser(userId: string) {
   const u = await prisma.user.findUniqueOrThrow({
     where: { id: userId },
     select: {
-      id: true, name: true, email: true, role: true, clientId: true, avatar: true, locale: true, lastLoginAt: true, jobTitle: true, permissions: true, jobRole: true,
+      id: true, name: true, email: true, role: true, clientId: true, avatar: true, locale: true, lastLoginAt: true, jobTitle: true, permissions: true, jobRole: true, jobRoles: true,
       client: { select: { id: true, name: true, companyName: true, logo: true, status: true } },
     },
   });
-  const { client, permissions, ...rest } = u;
+  const { client, permissions, jobRoles, ...rest } = u;
   return {
     ...rest,
+    jobRoles: jobRolesOf({ jobRole: u.jobRole, jobRoles }),
     // effective permissions (the web app only uses them to hide buttons; the API enforces them)
-    permissions: [...effectivePermissions({ role: u.role, permissions, jobRole: u.jobRole })],
+    permissions: [...effectivePermissions({ role: u.role, permissions, jobRole: u.jobRole, jobRoles })],
     client: client ? { id: client.id, name: client.name, companyName: client.companyName, status: client.status, hasLogo: !!client.logo } : null,
   };
 }
