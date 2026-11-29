@@ -59,6 +59,17 @@ export const config = {
     minHoursBetweenSyncs: Number(env.META_SYNC_EVERY_HOURS ?? 6),
     batch: Number(env.META_SYNC_BATCH ?? 3),
   },
+  shopify: {
+    apiVersion: env.SHOPIFY_API_VERSION ?? '2026-10',
+    // days re-read on every sync (orders get refunded / cancelled later) and read the first time a store is connected
+    // (Shopify only returns the last 60 days of orders unless the app also has read_all_orders)
+    refreshDays: Number(env.SHOPIFY_REFRESH_DAYS ?? 14),
+    backfillDays: Number(env.SHOPIFY_BACKFILL_DAYS ?? 60),
+    minHoursBetweenSyncs: Number(env.SHOPIFY_SYNC_EVERY_HOURS ?? 3),
+    batch: Number(env.SHOPIFY_SYNC_BATCH ?? 3),
+    // upper bound per sync so one run stays inside the Worker's limits; the rest is picked up by the next runs
+    maxOrdersPerSync: Number(env.SHOPIFY_MAX_ORDERS_PER_SYNC ?? 2500),
+  },
   s3: {
     bucket: env.S3_BUCKET ?? '',
     endpoint: env.S3_ENDPOINT ?? '',

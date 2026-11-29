@@ -22,6 +22,7 @@ import { invoicesRouter } from './invoices';
 import { leaveRouter } from './leave';
 import { lateAppealsRouter } from './lateAppeals';
 import { metaRouter } from './meta';
+import { shopifyRouter } from './shopify';
 import { notificationsRouter } from './notifications';
 import { clientOnboardingRouter, onboardingRouter } from './onboarding';
 import { performanceRouter } from './performance';
@@ -81,6 +82,7 @@ api.use('/approvals', approvalsRouter);
 api.use('/requests', requestsRouter);
 api.use('/files', filesRouter);
 api.use('/meta', metaRouter);
+api.use('/shopify', shopifyRouter);
 api.use('/accounting', accountingRouter);
 api.use('/team-performance', performanceRouter);
 

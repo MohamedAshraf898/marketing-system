@@ -1,6 +1,6 @@
 import {
   BarChart3, Building2, CalendarDays, CheckCircle2, ClipboardCheck, ClipboardList, Clock, FileSignature, FolderKanban, FolderOpen, Gauge, LayoutDashboard, LifeBuoy, Megaphone,
-  Palette, Receipt, ScrollText, UserCog, Users, CalendarRange, CalendarCheck2, ListTodo, UsersRound, Radar, FileBarChart, Activity, Calculator, TrendingUp, type LucideIcon,
+  Palette, Receipt, ScrollText, UserCog, Users, CalendarRange, CalendarCheck2, ListTodo, UsersRound, Radar, FileBarChart, Activity, Calculator, TrendingUp, ShoppingBag, type LucideIcon,
 } from 'lucide-react';
 import type { JobRole, Role } from '@shared/enums';
 import type { TKey } from '@/i18n';
@@ -37,6 +37,8 @@ const clientTasks = I('/tasks', ClipboardList, 'nav.tasks');
 const users = I('/users', UserCog, 'nav.users', { roles: ['ADMIN'] });
 const meta = I('/meta', Activity, 'nav.meta', { perm: 'meta.view' });
 const clientMeta = I('/meta', Activity, 'nav.meta');
+const shopify = I('/shopify', ShoppingBag, 'nav.shopify', { perm: 'shopify.view' });
+const clientShopify = I('/shopify', ShoppingBag, 'nav.shopify');
 const performance = I('/performance', TrendingUp, 'nav.performance', { perm: 'performance.view' });
 const accounting = I('/accounting', Calculator, 'nav.accounting', { anyPerm: ['profit.view', 'expenses.view', 'budgets.manage'] });
 export const auditNav = I('/audit-log', ScrollText, 'nav.auditLog', { roles: ['ADMIN'] });
@@ -51,10 +53,10 @@ const JOB_MENUS: Record<JobRole, NavSection[]> = {
     { items: [dashboard, performance, teamOverview, teamTasks, workload, projects, clients] },
     { title: 'nav.section.tasks', items: [myTasks, tasks] },
     { title: 'nav.section.team', items: [attendance, time, teamReports, onboarding] },
-    { items: [meta, approvals, requests, calendar] },
+    { items: [meta, shopify, approvals, requests, calendar] },
   ],
   ACCOUNT_MANAGER: [
-    { items: [dashboard, clients, projects, campaigns, meta, content, approvals, requests, reports] },
+    { items: [dashboard, clients, projects, campaigns, meta, shopify, content, approvals, requests, reports] },
     { title: 'nav.section.tasks', items: [myTasks, tasks, teamTasks] },
     { title: 'nav.section.team', items: [workload, attendance, time] },
     { title: 'nav.section.finance', items: [accounting, contracts, invoices] },
@@ -76,12 +78,12 @@ const JOB_MENUS: Record<JobRole, NavSection[]> = {
     { title: 'nav.section.team', items: [attendance, time] },
   ],
   MEDIA_BUYER: [
-    { items: [dashboard, campaigns, meta, reports, accounting, deliverables, approvals, content] },
+    { items: [dashboard, campaigns, meta, shopify, reports, accounting, deliverables, approvals, content] },
     { title: 'nav.section.tasks', items: [myTasks, tasks] },
     { title: 'nav.section.team', items: [attendance, time] },
   ],
   ACCOUNTANT: [
-    { items: [dashboard, accounting, invoices, contracts, clients, meta, reports] },
+    { items: [dashboard, accounting, invoices, contracts, clients, meta, shopify, reports] },
     { title: 'nav.section.tasks', items: [myTasks, tasks] },
     { title: 'nav.section.team', items: [attendance, time, teamReports] },
   ],
@@ -112,11 +114,11 @@ function mergedJobMenu(roles: JobRole[]): NavSection[] {
 export function navSections(role: Role, can: (perm: string) => boolean, jobRoles: JobRole[] = []): NavSection[] {
   const sections: NavSection[] =
     role === 'CLIENT'
-      ? [{ items: [dashboard, clientMeta, projects, clientTasks, campaigns, content, approvals, requests, calendar, reports, files, contracts, invoices] }]
+      ? [{ items: [dashboard, clientMeta, clientShopify, projects, clientTasks, campaigns, content, approvals, requests, calendar, reports, files, contracts, invoices] }]
       : role === 'TEAM' && jobRoles.length
         ? mergedJobMenu(jobRoles)
         : [
-            { items: [dashboard, clients, projects, campaigns, meta, content, deliverables, approvals, requests, calendar, reports, files] },
+            { items: [dashboard, clients, projects, campaigns, meta, shopify, content, deliverables, approvals, requests, calendar, reports, files] },
             { title: 'nav.section.tasks', items: [myTasks, tasks, teamTasks] },
             { title: 'nav.section.team', items: [performance, teamOverview, attendance, time, workload, teamReports, onboarding] },
             { title: 'nav.section.finance', items: [accounting, contracts, invoices] },

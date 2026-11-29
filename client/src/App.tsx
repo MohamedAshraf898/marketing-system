@@ -40,6 +40,7 @@ import { TeamReportsPage } from './pages/team/TeamReportsPage';
 import { TimePage } from './pages/time/TimePage';
 import { WorkloadPage } from './pages/workload/WorkloadPage';
 import { MetaPage } from './pages/meta/MetaPage';
+import { ShopifyPage } from './pages/shopify/ShopifyPage';
 import { AccountingPage } from './pages/accounting/AccountingPage';
 import { PerformancePage } from './pages/team/PerformancePage';
 import { UsersPage } from './pages/users/UsersPage';
@@ -109,6 +110,7 @@ export function App() {
         <Route path="workload" element={<Needs perm="workload.view"><WorkloadPage /></Needs>} />
         <Route path="performance" element={<Needs perm="performance.view"><PerformancePage /></Needs>} />
         <Route path="meta" element={<StaffOrClient perm="meta.view"><MetaPage /></StaffOrClient>} />
+        <Route path="shopify" element={<StaffOrClient perm="shopify.view"><ShopifyPage /></StaffOrClient>} />
         <Route path="accounting" element={<NeedsAny perms={['profit.view', 'expenses.view', 'budgets.manage']}><AccountingPage /></NeedsAny>} />
         <Route path="content" element={<ContentPage />} />
         <Route path="calendar" element={<CalendarPage />} />

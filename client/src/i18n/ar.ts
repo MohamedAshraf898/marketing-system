@@ -12,6 +12,7 @@ import { adminAr } from './p2/admin.ar';
 import { phase3Ar } from './p2/phase3.ar';
 import { phase4Ar } from './p2/phase4.ar';
 import { appealsAr } from './p2/appeals.ar';
+import { shopifyAr } from './p2/shopify.ar';
 export const ar: Record<TKey, string> = {
   ...coreAr,
   ...crmAr,
@@ -24,6 +25,7 @@ export const ar: Record<TKey, string> = {
   ...phase3Ar,
   ...phase4Ar,
   ...appealsAr,
+  ...shopifyAr,
 
   'app.name': 'فاموليا',
 

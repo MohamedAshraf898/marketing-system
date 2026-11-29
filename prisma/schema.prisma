@@ -352,6 +352,10 @@ model Client {
   timeEntries      TimeEntry[]
   spaces           Space[]
   metaLink         MetaLink?
+  shopifyStore     ShopifyStore?
+  shopifyDaily     ShopifyDaily[]
+  shopifyProducts  ShopifyProductDaily[]
+  shopifyOrders    ShopifyOrder[]
   socialDaily      SocialDaily[]
   socialPosts      SocialPost[]
   expenses         Expense[]
@@ -1600,4 +1604,86 @@ model AdBudget {
   client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
 
   @@unique([clientId, month])
+}
+
+// ─────────────────────────── Shopify (one store per client) ───────────────────────────
+
+// How the system reads a client's store. Either a permanent Admin API token (older custom apps, "shpat_…") or the
+// Client ID + secret of an app the store owner created in Shopify's Dev Dashboard (a 24-hour token is fetched with the
+// client credentials grant and cached). Secrets are encrypted at rest (lib/secretBox). Only read access is needed.
+model ShopifyStore {
+  id             String    @id @default(cuid())
+  clientId       String    @unique
+  shopDomain     String // "brand.myshopify.com"
+  shopName       String?
+  currency       String? // the store's currency, e.g. "EGP"
+  timezone       String? // IANA zone; days are counted in the store's own time
+  authType       String // "token" | "client_credentials"
+  appClientId    String? // client_credentials only (not secret)
+  secretEnc      String // the Admin API token, or the app's client secret
+  tokenEnc       String? // cached short-lived token (client_credentials)
+  tokenExpiresAt DateTime?
+  secretHint     String // last 4 characters, for the settings screen
+  scopes         String? // comma separated, as Shopify reported them
+  connectedById  String?
+  lastSyncAt     DateTime?
+  lastSyncError  String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+}
+
+// Sales per store day (in the store's time zone). Cancelled and test orders are left out of orders / revenue.
+model ShopifyDaily {
+  id        String   @id @default(cuid())
+  clientId  String
+  date      DateTime // the store's calendar day, stored as UTC midnight
+  orders    Int      @default(0)
+  revenue   Float    @default(0) // order totals (after discounts, with shipping and tax), store currency
+  discounts Float    @default(0)
+  refunds   Float    @default(0)
+  itemsSold Int      @default(0)
+  cancelled Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([clientId, date])
+  @@index([clientId, date])
+}
+
+// Units and sales per product title per store day (for "top products").
+model ShopifyProductDaily {
+  id       String   @id @default(cuid())
+  clientId String
+  date     DateTime
+  title    String
+  quantity Int      @default(0)
+  revenue  Float    @default(0)
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([clientId, date, title])
+  @@index([clientId, date])
+}
+
+// Recent orders (no customer details are read or stored).
+model ShopifyOrder {
+  id              String   @id @default(cuid())
+  clientId        String
+  externalId      String // Shopify GID
+  name            String // "#1001"
+  placedAt        DateTime
+  total           Float
+  refunded        Float    @default(0)
+  items           Int      @default(0)
+  financialStatus String?
+  cancelled       Boolean  @default(false)
+  updatedAt       DateTime @updatedAt
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([clientId, externalId])
+  @@index([clientId, placedAt])
 }
