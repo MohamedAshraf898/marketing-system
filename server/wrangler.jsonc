@@ -1,6 +1,7 @@
 {
   "$schema": "../node_modules/wrangler/config-schema.json",
   "name": "famolya",
+  "account_id": "d4219b87f92a0d52b434b6d3e64cda14",
   "main": "src/worker.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
@@ -13,7 +14,9 @@
   },
   // Database through Hyperdrive (warm connections to Supabase kept at the edge; query cache disabled, so reads are
   // never stale). The Worker uses its connection string instead of DATABASE_URL.
-  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "c6291bd583fc4ec0ae245135ebcecde1" }],
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "3ba00b2b1abe49db8cb372327d7a0873" }],
+  // Own address (DNS record and certificate are created automatically).
+  "routes": [{ "pattern": "system.ogoperation.com", "custom_domain": true }],
   // Hourly: housekeeping + Meta sync (each run syncs a few clients; see META_SYNC_BATCH).
   "triggers": { "crons": ["17 * * * *"] },
   "observability": { "enabled": true },
