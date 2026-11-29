@@ -124,11 +124,12 @@ export function AppShell() {
             <IconButton label={t('shell.openMenu')} className="lg:hidden" onClick={() => setDrawer(true)}>
               <Menu className="size-5" />
             </IconButton>
-            <div className="flex items-center gap-2.5 lg:hidden">
+            <div className="flex shrink-0 items-center gap-2.5 lg:hidden">
               <LogoMark className="size-8" />
-              <Wordmark />
+              {/* the name is hidden on narrow phones so the top bar fits (it used to push every page 18px wider than the screen) */}
+              <span className="hidden min-[420px]:inline"><Wordmark /></span>
             </div>
-            <div className="flex flex-1 items-center justify-end gap-2 sm:justify-between">
+            <div className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:justify-between">
               <GlobalSearch />
               <TimerWidget />
             </div>
