@@ -254,12 +254,16 @@ async function syncPage(clientId: string, pageId: string, pageToken: string, sin
     });
     days++;
   }
-  const posts = await graphGet<{ data: any[] }>(`${pageId}/posts`, pageToken, {
-    fields: 'id,message,created_time,permalink_url,full_picture,shares,reactions.summary(true).limit(0),comments.summary(true).limit(0)', limit: 15,
-  }).catch((err) => {
-    if (err instanceof MetaApiError && err.isAuth) throw err;
-    return { data: [] };
-  });
+  // Like/comment counts need Meta's pages_read_user_content permission (or Page Public Content Access). Without it Meta
+  // answers with error #10: still list the posts, just without those counts, and keep the rest of the sync going.
+  const postFields = 'id,message,created_time,permalink_url,full_picture,shares';
+  const loadPosts = (fields: string) => graphGet<{ data: any[] }>(`${pageId}/posts`, pageToken, { fields, limit: 15 });
+  const posts = await loadPosts(`${postFields},reactions.summary(true).limit(0),comments.summary(true).limit(0)`)
+    .catch((err) => {
+      if (err instanceof MetaApiError && err.code === 10) return loadPosts(postFields).catch(() => ({ data: [] }));
+      if (err instanceof MetaApiError && err.isAuth) throw err;
+      return { data: [] };
+    });
   for (const p of posts.data ?? []) {
     const likes = int(p.reactions?.summary?.total_count);
     const comments = int(p.comments?.summary?.total_count);
