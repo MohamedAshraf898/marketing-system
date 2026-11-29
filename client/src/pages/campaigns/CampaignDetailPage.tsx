@@ -16,6 +16,7 @@ import { Tabs } from '@/components/ui/Tabs';
 import { StatusBadge } from '@/components/ui/Badge';
 import { BudgetBar } from '@/components/shared/Media';
 import { MetricTiles } from '@/components/shared/Metrics';
+import { CreativesPanel } from '@/components/panels/CreativesPanel';
 import { DeliverablesPanel } from '@/components/panels/DeliverablesPanel';
 import { FilesPanel } from '@/components/panels/FilesPanel';
 import { ReportsPanel } from '@/components/panels/LazyReportsPanel';
@@ -26,8 +27,8 @@ import { ReportFormModal } from '@/components/forms/ReportFormModal';
 import { RequestFormModal } from '@/components/forms/RequestFormModal';
 import { UploadFileModal } from '@/components/forms/UploadFileModal';
 
-type Tab = 'overview' | 'deliverables' | 'reports' | 'files' | 'requests';
-const TABS: Tab[] = ['overview', 'deliverables', 'reports', 'files', 'requests'];
+type Tab = 'overview' | 'creatives' | 'deliverables' | 'reports' | 'files' | 'requests';
+const TABS: Tab[] = ['overview', 'creatives', 'deliverables', 'reports', 'files', 'requests'];
 type Modal = 'edit' | 'delete' | 'deliverable' | 'report' | 'upload' | 'request' | null;
 
 function Info({ label, children }: { label: string; children: React.ReactNode }) {
@@ -94,6 +95,7 @@ export function CampaignDetailPage() {
         className="mb-6"
         tabs={[
           { id: 'overview', label: t('campaign.tabOverview') },
+          ...(c.platform === 'META' ? [{ id: 'creatives' as const, label: t('creative.tab') }] : []),
           { id: 'deliverables', label: t('nav.deliverables'), count: counts?.deliverables },
           { id: 'reports', label: t('nav.reports'), count: counts?.reports },
           { id: 'files', label: t('nav.files'), count: counts?.files },
@@ -133,6 +135,7 @@ export function CampaignDetailPage() {
         </div>
       )}
 
+      {tab === 'creatives' && c.platform === 'META' && <CreativesPanel campaignId={id} />}
       {tab === 'deliverables' && <DeliverablesPanel campaignId={id} toolbar={staff && <Button variant="brand" icon={<Plus className="size-4" />} onClick={() => setModal('deliverable')}>{t('deliverable.new')}</Button>} />}
       {tab === 'reports' && <ReportsPanel campaignId={id} toolbar={staff && <Button variant="brand" icon={<Plus className="size-4" />} onClick={() => setModal('report')}>{t('report.new')}</Button>} />}
       {tab === 'files' && <FilesPanel campaignId={id} toolbar={staff && <Button variant="brand" icon={<Upload className="size-4" />} onClick={() => setModal('upload')}>{t('file.upload')}</Button>} />}

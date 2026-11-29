@@ -45,3 +45,11 @@ export interface ProfitData {
   items: ProfitRow[];
 }
 export interface TrendPoint { month: string; revenue: number; collected: number; expenses: number; net: number }
+
+/** One ad of a Meta campaign with its results in the chosen period. */
+export interface AdCreativeRow {
+  id: string; name: string; status: string | null; format: string | null; image: string | null;
+  headline: string | null; body: string | null; callToAction: string | null;
+  results: { spend: number; reach: number; impressions: number; clicks: number; ctr: number; cpc: number; cpm: number; conversions: number; conversionValue: number; roas: number };
+}
+export interface AdCreativesResponse { range: { from: string; to: string; days: number }; items: AdCreativeRow[] }

@@ -334,6 +334,7 @@ model Client {
 
   users            User[]
   campaigns        Campaign[]
+  adCreatives      AdCreative[]
   deliverables     Deliverable[]
   approvals        Approval[]
   requests         Request[]
@@ -548,6 +549,7 @@ model Campaign {
   reports      Report[]
   files        File[]
   assignments  CampaignAssignment[]
+  adCreatives  AdCreative[]
 
   @@unique([platform, campaignExternalId])
   @@index([clientId])
@@ -1690,4 +1692,44 @@ model ShopifyOrder {
 
   @@unique([clientId, externalId])
   @@index([clientId, placedAt])
+}
+
+// One ad (its creative) of a Meta campaign, with its daily results: shown on the campaign page.
+model AdCreative {
+  id           String   @id @default(cuid())
+  clientId     String
+  campaignId   String
+  externalId   String // the ad's id inside Meta
+  name         String
+  status       String? // Meta's effective_status
+  format       String? // IMAGE, VIDEO, CAROUSEL ...
+  thumbnailUrl String?
+  imageUrl     String?
+  headline     String?
+  body         String?
+  callToAction String?
+  syncedAt     DateTime @default(now())
+
+  client   Client            @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  campaign Campaign          @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  daily    AdCreativeDaily[]
+
+  @@unique([clientId, externalId])
+  @@index([campaignId])
+}
+
+model AdCreativeDaily {
+  id              String   @id @default(cuid())
+  adId            String
+  date            DateTime
+  spend           Float    @default(0)
+  reach           Int      @default(0)
+  impressions     Int      @default(0)
+  clicks          Int      @default(0)
+  conversions     Int      @default(0)
+  conversionValue Float    @default(0)
+
+  ad AdCreative @relation(fields: [adId], references: [id], onDelete: Cascade)
+
+  @@unique([adId, date])
 }

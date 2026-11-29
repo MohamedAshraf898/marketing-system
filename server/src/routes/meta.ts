@@ -8,6 +8,7 @@ import { prisma } from '../db';
 import { MetaApiError } from '../integrations/meta/graph';
 import { ctxOf } from '../lib/context';
 import { ApiError, Errors } from '../lib/errors';
+import { resolveRange } from '../lib/dates';
 import { asyncHandler, idParam, parse, qs } from '../lib/http';
 import { audit } from '../services/audit';
 import * as meta from '../services/meta';
@@ -163,10 +164,9 @@ metaRouter.get(
     const scope = req.scope!;
     const clientId = scope.role === 'CLIENT' ? scope.clientId! : qs(req.query, 'clientId');
     if (clientId) await assertClientVisible(scope, clientId);
-    const days = Math.min(Math.max(Number(qs(req.query, 'days') ?? 30) || 30, 1), 365);
-    const to = new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00.000Z');
-    const from = new Date(to.getTime() - (days - 1) * DAY);
-    const prevFrom = new Date(from.getTime() - days * DAY);
+    const range = resolveRange({ from: qs(req.query, 'from'), to: qs(req.query, 'to'), days: qs(req.query, 'days') }, new Date());
+    if (!range) throw Errors.validation({ from: 'invalid_range' });
+    const { from, to, days, prevFrom } = range;
     const clientFilter: { clientId?: string | { in: string[] } } =
       clientId ? { clientId } : scope.role === 'ADMIN' ? {} : { clientId: { in: scope.visibleClientIds } };
 
@@ -241,5 +241,31 @@ metaRouter.get(
         errors: scope.role === 'CLIENT' ? 0 : links.filter((l) => l.lastSyncError).length,
       },
     });
+  }),
+);
+
+// ── creatives of one campaign with their results in a period (staff and the client who owns the campaign) ──
+
+metaRouter.get(
+  '/campaigns/:campaignId/creatives',
+  requirePermOrClient('meta.view'),
+  asyncHandler(async (req, res) => {
+    const scope = req.scope!;
+    const campaignId = idParam(req, 'campaignId');
+    const campaign = await prisma.campaign.findFirst({ where: { id: campaignId, client: clientWhere(scope) }, select: { id: true, clientId: true } });
+    if (!campaign) throw Errors.notFound();
+    const range = resolveRange({ from: qs(req.query, 'from'), to: qs(req.query, 'to'), days: qs(req.query, 'days') }, new Date());
+    if (!range) throw Errors.validation({ from: 'invalid_range' });
+    const ads = await prisma.adCreative.findMany({
+      where: { campaignId },
+      include: { daily: { where: { date: { gte: range.from, lte: range.to } }, select: { spend: true, reach: true, impressions: true, clicks: true, conversions: true, conversionValue: true } } },
+    });
+    const items = ads
+      .map((a) => ({
+        id: a.id, name: a.name, status: a.status, format: a.format, image: a.imageUrl ?? a.thumbnailUrl, headline: a.headline, body: a.body, callToAction: a.callToAction,
+        results: summarize(a.daily),
+      }))
+      .sort((x, y) => y.results.spend - x.results.spend);
+    res.json({ range: { from: range.from.toISOString().slice(0, 10), to: range.to.toISOString().slice(0, 10), days: range.days }, items });
   }),
 );

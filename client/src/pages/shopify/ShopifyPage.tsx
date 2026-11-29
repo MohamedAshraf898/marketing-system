@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { AlertTriangle, Ban, Package, Percent, Receipt, RefreshCw, RotateCcw, ShoppingBag, ShoppingCart, TrendingUp, Wallet } from 'lucide-react';
 import { api } from '@/api/client';
 import { useAction, useApi } from '@/api/hooks';
@@ -11,12 +11,12 @@ import { Card, CardHeader } from '@/components/ui/Card';
 import { EmptyState, ErrorState, SkeletonCards } from '@/components/ui/Feedback';
 import { Select } from '@/components/ui/Form';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { Segmented, Tabs } from '@/components/ui/Tabs';
+import { Tabs } from '@/components/ui/Tabs';
 import { useClientOptions } from '@/components/shared/options';
 import { Delta, TrendChart } from '@/components/shared/TrendChart';
+import { RangePicker, useRange } from '@/components/shared/RangePicker';
+import { useMoneyIn } from '@/lib/money';
 import { ShopifySetup } from './ShopifySetup';
-
-type Range = '7' | '30' | '90';
 
 /** Store sales from each client's Shopify, filled by the sync. Staff pick a client (or all); clients see their own store. */
 export function ShopifyPage() {
@@ -34,29 +34,17 @@ export function ShopifyPage() {
   );
 }
 
-/** Money in the store's own currency (not the app's), Latin digits like the rest of the app's money. */
-function useStoreMoney(currency: string | null) {
-  const { locale } = useI18n();
-  return useMemo(() => {
-    const iso = (s: string) => (locale === 'ar' ? `⁦${s}⁩` : s);
-    if (!currency) return (n: number) => iso(new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(n));
-    const f0 = new Intl.NumberFormat('en-US', { style: 'currency', currency, currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0 });
-    const f2 = new Intl.NumberFormat('en-US', { style: 'currency', currency, currencyDisplay: 'narrowSymbol', maximumFractionDigits: 2 });
-    return (n: number) => iso((Math.abs(n) >= 1000 ? f0 : f2).format(n));
-  }, [currency, locale]);
-}
-
 function ShopifyResults({ onSetup }: { onSetup?: () => void }) {
   const { user, can } = useAuth();
   const { t, fmt } = useI18n();
   const isClient = user?.role === 'CLIENT';
-  const [range, setRange] = useState<Range>('30');
+  const range = useRange();
   const [clientId, setClientId] = useState('');
   const { clients } = useClientOptions(!isClient);
-  const q = useApi<ShopifyOverview>('/shopify/overview', { days: Number(range), clientId: clientId || undefined });
+  const q = useApi<ShopifyOverview>('/shopify/overview', { ...range.params, clientId: clientId || undefined });
   const sync = useAction(() => api.post('/shopify/sync', { clientId }), { success: t('shopify.synced') });
   const d = q.data;
-  const money = useStoreMoney(d?.currency ?? null);
+  const money = useMoneyIn(d?.currency ?? null);
   const store = clientId && d?.stores.length === 1 ? d.stores[0] : null;
   const lastSync = d?.stores.map((s) => s.lastSyncAt).filter(Boolean).sort().at(-1) ?? null;
   const errors = d?.stores.filter((s) => s.hasError).length ?? 0;
@@ -69,7 +57,7 @@ function ShopifyResults({ onSetup }: { onSetup?: () => void }) {
           {clients.map((c) => <option key={c.id} value={c.id}>{c.companyName}</option>)}
         </Select>
       )}
-      <Segmented options={(['7', '30', '90'] as Range[]).map((id) => ({ id, label: t('perf.lastDays', { n: id }) }))} value={range} onChange={setRange} />
+      <RangePicker range={range} />
       <span className="ms-auto text-xs text-zinc-500">
         {lastSync ? t('shopify.lastSync', { when: fmt.relative(lastSync) }) : d?.stores.length ? t('shopify.neverSynced') : null}
         {errors > 0 && <Badge tone="amber" className="ms-2">{isClient ? t('shopify.syncProblem') : t('shopify.syncErrors', { n: errors })}</Badge>}

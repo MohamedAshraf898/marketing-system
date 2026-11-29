@@ -43,6 +43,8 @@ export const shopifyAr: Record<keyof typeof shopifyEn, string> = {
   'admin.permGroup.shopify': 'شوبيفاي', 'admin.perm.shopify.view': 'عرض مبيعات المتاجر', 'admin.perm.shopify.manage': 'ربط المتاجر والمزامنة',
   'integrations.tab': 'الربط', 'integrations.meta': 'ميتا (فيسبوك وإنستجرام)', 'integrations.shopify': 'متجر شوبيفاي',
   'integrations.viewResults': 'عرض النتائج', 'integrations.setUpMeta': 'إعداد ميتا',
+  'range.custom': 'مخصص',
+  'creative.tab': 'الإعلانات', 'creative.empty': 'مفيش إعلانات لسه', 'creative.emptyHint': 'الإعلانات ونتايجها بتظهر هنا بعد المزامنة الجاية مع ميتا.', 'creative.active': 'شغّال', 'creative.paused': 'واقف', 'creative.best': 'أعلى عائد',
   'meta.own.title': 'وصول ميتا الخاص بالعميل', 'meta.own.hint': 'اختياري. الصق توكن من حساب Meta Business الخاص بالعميل علشان يُستخدم للعميل ده بس، بدل ربط الوكالة.',
   'meta.own.using': 'بيستخدم توكن العميل: {name} ••••{hint}', 'meta.own.add': 'إضافة توكن خاص', 'meta.own.replace': 'استبدال', 'meta.own.remove': 'حذف التوكن الخاص', 'meta.own.save': 'حفظ التوكن',
   'meta.own.saved': 'تم حفظ توكن العميل - اختار حساباته تحت', 'meta.own.removed': 'تم الحذف - العميل رجع يستخدم ربط الوكالة',

@@ -7,6 +7,7 @@ import { prisma } from '../db';
 import { ShopifyApiError } from '../integrations/shopify/admin';
 import { ctxOf } from '../lib/context';
 import { ApiError, Errors } from '../lib/errors';
+import { resolveRange } from '../lib/dates';
 import { asyncHandler, idParam, parse, qs } from '../lib/http';
 import { audit } from '../services/audit';
 import * as shopify from '../services/shopify';
@@ -100,16 +101,15 @@ shopifyRouter.get(
     const scope = req.scope!;
     const clientId = scope.role === 'CLIENT' ? scope.clientId! : qs(req.query, 'clientId');
     if (clientId) await assertClientVisible(scope, clientId);
-    const days = Math.min(Math.max(Number(qs(req.query, 'days') ?? 30) || 30, 1), 365);
     const clientFilter: { clientId?: string | { in: string[] } } =
       clientId ? { clientId } : scope.role === 'ADMIN' ? {} : { clientId: { in: scope.visibleClientIds } };
 
     const stores = await prisma.shopifyStore.findMany({ where: clientFilter, select: { clientId: true, shopName: true, currency: true, timezone: true, lastSyncAt: true, lastSyncError: true, client: { select: { companyName: true } } } });
     // "today" in the store's time zone when there is one store, else UTC
     const tz = stores.length === 1 ? stores[0].timezone : null;
-    const to = new Date(`${shopify.storeDay(new Date(), tz)}T00:00:00.000Z`);
-    const from = new Date(to.getTime() - (days - 1) * DAY);
-    const prevFrom = new Date(from.getTime() - days * DAY);
+    const range = resolveRange({ from: qs(req.query, 'from'), to: qs(req.query, 'to'), days: qs(req.query, 'days') }, new Date(`${shopify.storeDay(new Date(), tz)}T12:00:00.000Z`));
+    if (!range) throw Errors.validation({ from: 'invalid_range' });
+    const { from, to, days, prevFrom } = range;
 
     const [current, previous, products, orders, metaLinks] = await Promise.all([
       prisma.shopifyDaily.findMany({ where: { ...clientFilter, date: { gte: from, lte: to } }, orderBy: { date: 'asc' } }),

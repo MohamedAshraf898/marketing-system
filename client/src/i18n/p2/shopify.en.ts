@@ -41,6 +41,8 @@ export const shopifyEn = {
   'admin.permGroup.shopify': 'Shopify', 'admin.perm.shopify.view': 'View store sales', 'admin.perm.shopify.manage': 'Connect stores and sync',
   'integrations.tab': 'Integrations', 'integrations.meta': 'Meta (Facebook & Instagram)', 'integrations.shopify': 'Shopify store',
   'integrations.viewResults': 'View results', 'integrations.setUpMeta': 'Set up Meta',
+  'range.custom': 'Custom',
+  'creative.tab': 'Creatives', 'creative.empty': 'No creatives yet', 'creative.emptyHint': 'Ads and their results appear here after the next Meta sync.', 'creative.active': 'Running', 'creative.paused': 'Not running', 'creative.best': 'Best ROAS',
   'meta.own.title': "This client's own Meta access", 'meta.own.hint': 'Optional. Paste a token from the client\'s own Meta Business account to use it for this client only, instead of the agency connection.',
   'meta.own.using': "Using the client's own token: {name} ••••{hint}", 'meta.own.add': 'Add own token', 'meta.own.replace': 'Replace', 'meta.own.remove': 'Remove own token', 'meta.own.save': 'Save token',
   'meta.own.saved': "Client's token saved - pick their accounts below", 'meta.own.removed': "Removed - this client uses the agency connection again",

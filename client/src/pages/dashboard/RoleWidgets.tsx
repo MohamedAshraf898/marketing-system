@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { useApi } from '@/api/hooks';
 import type { MetaOverview, ProfitData } from '@/api/types.phase4';
 import { useAuth } from '@/auth/AuthContext';
+import { META_CURRENCY, useMoneyIn } from '@/lib/money';
 import { useI18n } from '@/i18n';
 import { Card } from '@/components/ui/Card';
 import { Skeleton } from '@/components/ui/Feedback';
@@ -31,13 +32,14 @@ const Stat = ({ label, value, tone }: { label: string; value: string; tone?: str
 
 export function MetaSnapshot() {
   const { t, fmt } = useI18n();
+  const money = useMoneyIn(META_CURRENCY);
   const q = useApi<MetaOverview>('/meta/overview', { days: 30 });
   const d = q.data;
   return (
     <Snapshot icon={Activity} title={t('dash.meta')} to="/meta" loading={q.isLoading}>
       {!d || d.sync.linkedClients === 0 ? <p className="text-sm text-zinc-500">{t('meta.notLinked')}</p> : (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <Stat label={t('metric.spend')} value={fmt.money(d.ads.totals.spend, { compact: true })} />
+          <Stat label={t('metric.spend')} value={money(d.ads.totals.spend, { compact: true })} />
           <Stat label={t('meta.results')} value={fmt.number(d.ads.totals.conversions)} />
           <Stat label={t('metric.roas')} value={d.ads.totals.roas ? `${d.ads.totals.roas.toFixed(1)}x` : '—'} />
           <Stat label={t('meta.followers')} value={fmt.compact((d.instagram?.followers ?? 0) + (d.facebook?.followers ?? 0))} />

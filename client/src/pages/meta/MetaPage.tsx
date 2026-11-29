@@ -11,13 +11,13 @@ import { Card, CardHeader } from '@/components/ui/Card';
 import { EmptyState, ErrorState, SkeletonCards } from '@/components/ui/Feedback';
 import { Select } from '@/components/ui/Form';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { Segmented, Tabs } from '@/components/ui/Tabs';
+import { Tabs } from '@/components/ui/Tabs';
 import { StatusBadge } from '@/components/ui/Badge';
 import { useClientOptions } from '@/components/shared/options';
 import { Delta, TrendChart } from '@/components/shared/TrendChart';
+import { RangePicker, useRange } from '@/components/shared/RangePicker';
+import { META_CURRENCY, useMoneyIn } from '@/lib/money';
 import { MetaSetup } from './MetaSetup';
-
-type Range = '7' | '30' | '90';
 
 /** Meta (Facebook + Instagram) results, filled automatically by the sync. Staff pick a client (or all); clients see their own. */
 export function MetaPage() {
@@ -39,10 +39,11 @@ function MetaResults() {
   const { user, can } = useAuth();
   const { t, fmt } = useI18n();
   const isClient = user?.role === 'CLIENT';
-  const [range, setRange] = useState<Range>('30');
+  const range = useRange();
+  const money = useMoneyIn(META_CURRENCY);
   const [clientId, setClientId] = useState('');
   const { clients } = useClientOptions(!isClient);
-  const q = useApi<MetaOverview>('/meta/overview', { days: Number(range), clientId: clientId || undefined });
+  const q = useApi<MetaOverview>('/meta/overview', { ...range.params, clientId: clientId || undefined });
   const sync = useAction(() => api.post('/meta/sync', { clientId }), { success: t('meta.synced') });
   const d = q.data;
 
@@ -54,7 +55,7 @@ function MetaResults() {
           {clients.map((c) => <option key={c.id} value={c.id}>{c.companyName}</option>)}
         </Select>
       )}
-      <Segmented options={(['7', '30', '90'] as Range[]).map((id) => ({ id, label: t('perf.lastDays', { n: id }) }))} value={range} onChange={setRange} />
+      <RangePicker range={range} />
       <span className="ms-auto text-xs text-zinc-500">
         {d?.sync.lastSyncAt ? t('meta.lastSync', { when: fmt.relative(d.sync.lastSyncAt) }) : t('meta.neverSynced')}
         {!isClient && d && d.sync.errors > 0 && <Badge tone="amber" className="ms-2">{t('meta.syncErrors', { n: d.sync.errors })}</Badge>}
@@ -74,9 +75,9 @@ function MetaResults() {
   const costPerResult = a.conversions > 0 ? a.spend / a.conversions : 0;
   const prevCpr = p.conversions > 0 ? p.spend / p.conversions : 0;
   const kpis = [
-    { label: t('metric.spend'), value: fmt.money(a.spend), icon: Wallet, delta: <Delta now={a.spend} before={p.spend} /> },
+    { label: t('metric.spend'), value: money(a.spend), icon: Wallet, delta: <Delta now={a.spend} before={p.spend} /> },
     { label: t('meta.results'), value: fmt.number(a.conversions), icon: ShoppingBag, delta: <Delta now={a.conversions} before={p.conversions} /> },
-    { label: t('meta.costPerResult'), value: costPerResult ? fmt.money(costPerResult) : '—', icon: Target, delta: <Delta now={costPerResult} before={prevCpr} invert /> },
+    { label: t('meta.costPerResult'), value: costPerResult ? money(costPerResult) : '—', icon: Target, delta: <Delta now={costPerResult} before={prevCpr} invert /> },
     { label: t('metric.roas'), value: a.roas ? `${a.roas.toFixed(2)}x` : '—', icon: TrendingUp, delta: <Delta now={a.roas} before={p.roas} /> },
     { label: t('metric.clicks'), value: fmt.number(a.clicks), icon: MousePointerClick, delta: <Delta now={a.clicks} before={p.clicks} /> },
     { label: t('metric.ctr'), value: `${a.ctr.toFixed(2)}%`, icon: Eye, delta: <Delta now={a.ctr} before={p.ctr} /> },
@@ -101,7 +102,7 @@ function MetaResults() {
           <CardHeader title={t('meta.spendAndResults')} className="!p-0" />
           <div className="mt-4">
             {d.ads.series.length === 0 ? <p className="py-16 text-center text-sm text-zinc-500">{t('meta.noAds')}</p>
-              : <TrendChart data={d.ads.series} xKey="date" series={[{ key: 'spend', name: t('metric.spend') }]} format={(n) => fmt.money(n)} height={230} />}
+              : <TrendChart data={d.ads.series} xKey="date" series={[{ key: 'spend', name: t('metric.spend') }]} format={(n) => money(n)} height={230} />}
           </div>
         </Card>
         <Card className="overflow-hidden">
@@ -114,7 +115,7 @@ function MetaResults() {
                   <p className="min-w-0 flex-1 truncate text-sm font-medium text-zinc-900">{c.name}</p>
                   {c.status && <StatusBadge group="campaignStatus" value={c.status} />}
                 </div>
-                <p className="mt-1 text-xs tabular text-zinc-500">{fmt.money(c.spend)} · {fmt.number(c.conversions)} {t('meta.results').toLowerCase()} · {c.roas ? `${c.roas.toFixed(2)}x` : '—'} ROAS</p>
+                <p className="mt-1 text-xs tabular text-zinc-500">{money(c.spend)} · {fmt.number(c.conversions)} {t('meta.results').toLowerCase()} · {c.roas ? `${c.roas.toFixed(2)}x` : '—'} ROAS</p>
               </div>
             ))}
           </div>

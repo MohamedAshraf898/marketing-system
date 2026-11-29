@@ -32,7 +32,17 @@ function fakeGraph(url: string): unknown {
       { id: 'c_1', name: 'Spring Sale', objective: 'OUTCOME_SALES', effective_status: 'ACTIVE', daily_budget: '5000' },
       { id: 'c_2', name: 'Leads', objective: 'OUTCOME_LEADS', effective_status: 'PAUSED', lifetime_budget: '100000' },
     ] };
-    case 'act_111/insights': return { data: [
+    case 'act_111/ads': return { data: [
+      { id: 'ad_1', name: 'Video A', campaign_id: 'c_1', effective_status: 'ACTIVE', creative: { thumbnail_url: 'https://cdn.example/a.jpg', object_type: 'VIDEO', title: 'Spring is here', body: '30% off', call_to_action_type: 'SHOP_NOW' } },
+      { id: 'ad_2', name: 'Image B', campaign_id: 'c_1', effective_status: 'PAUSED', creative: { image_url: 'https://cdn.example/b.jpg', object_type: 'PHOTO' } },
+    ] };
+    case 'act_111/insights': if (u.searchParams.get('level') === 'ad') return { data: [
+      { ad_id: 'ad_1', date_start: daysAgo(1), spend: '30', reach: '600', impressions: '1000', clicks: '50', inline_link_clicks: '40', actions: [{ action_type: 'omni_purchase', value: '2' }], action_values: [{ action_type: 'omni_purchase', value: '150' }] },
+      { ad_id: 'ad_2', date_start: today, spend: '20.5', reach: '300', impressions: '800', clicks: '30', inline_link_clicks: '20' },
+    ] };
+    // campaign level (below)
+    // eslint-disable-next-line no-fallthrough
+    return { data: [
       { campaign_id: 'c_1', date_start: daysAgo(1), spend: '40.5', reach: '900', impressions: '1500', clicks: '80', inline_link_clicks: '60', actions: [{ action_type: 'omni_purchase', value: '3' }, { action_type: 'lead', value: '9' }], action_values: [{ action_type: 'omni_purchase', value: '210' }] },
       { campaign_id: 'c_1', date_start: today, spend: '10', reach: '200', impressions: '300', clicks: '10', inline_link_clicks: '8' },
       { campaign_id: 'c_2', date_start: today, spend: '20', reach: '400', impressions: '500', clicks: '25', actions: [{ action_type: 'lead', value: '4' }] },
@@ -167,6 +177,28 @@ describe('Meta automation', () => {
     const reel = await prisma.socialPost.findFirstOrThrow({ where: { externalId: 'm_1' } });
     expect(reel).toMatchObject({ mediaType: 'REEL', reach: 800, views: 1200, saves: 7, likes: 40 });
     expect(calls).toContain('page_1/insights');
+
+    // creatives: every ad with its image and its own results, ranked by spend, for any period
+    const ads = await admin.get(`/api/meta/campaigns/${spring.id}/creatives`).query({ days: 30 });
+    expect(ads.status).toBe(200);
+    expect(ads.body.items.map((a: any) => [a.name, a.image, a.format, a.results.spend, a.results.conversions])).toEqual([
+      ['Video A', 'https://cdn.example/a.jpg', 'VIDEO', 30, 2],
+      ['Image B', 'https://cdn.example/b.jpg', 'PHOTO', 20.5, 0],
+    ]);
+    expect(ads.body.items[0]).toMatchObject({ headline: 'Spring is here', callToAction: 'SHOP_NOW' });
+    expect(ads.body.items[0].results.roas).toBe(5);
+    // a custom range: only yesterday
+    const one = await admin.get(`/api/meta/campaigns/${spring.id}/creatives`).query({ from: daysAgo(1), to: daysAgo(1) });
+    expect(one.body.items.map((a: any) => [a.name, a.results.spend])).toEqual([['Video A', 30], ['Image B', 0]]);
+    expect((await admin.get(`/api/meta/campaigns/${spring.id}/creatives`).query({ from: 'nope', to: today })).status).toBe(400);
+    // the overview takes a custom range too (and refuses a backwards or over-long one)
+    const ov = await admin.get('/api/meta/overview').query({ clientId: w.clientA.id, from: daysAgo(1), to: daysAgo(1) });
+    expect(ov.body.range).toMatchObject({ from: daysAgo(1), to: daysAgo(1), days: 1 });
+    expect(ov.body.ads.totals.spend).toBe(40.5);
+    expect((await admin.get('/api/meta/overview').query({ from: today, to: daysAgo(3) })).status).toBe(400);
+    expect((await admin.get('/api/meta/overview').query({ from: '2020-01-01', to: today })).status).toBe(400);
+    // the client who owns the campaign sees them; another client's campaign is not found
+    expect((await alice.get(`/api/meta/campaigns/${spring.id}/creatives`)).status).toBe(200);
   });
 
   it('syncing again changes nothing (upserts only)', async () => {

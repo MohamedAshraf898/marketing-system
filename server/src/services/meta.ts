@@ -210,6 +210,58 @@ async function syncAds(clientId: string, adAccountId: string, token: string, sin
   return { campaigns: campaigns.length, reportRows: rows.length };
 }
 
+/** The ads (creatives) of the account with their daily results, so a campaign page can show each creative and how it performs. */
+async function syncCreatives(clientId: string, adAccountId: string, token: string, since: Date, until: Date) {
+  const campaigns = await prisma.campaign.findMany({ where: { clientId, platform: 'META', campaignExternalId: { not: null } }, select: { id: true, campaignExternalId: true } });
+  const campaignByExternal = new Map(campaigns.map((c) => [String(c.campaignExternalId), c.id]));
+  const ads = await graphAll<any>(`${adAccountId}/ads`, token, {
+    fields: 'id,name,campaign_id,effective_status,creative{thumbnail_url,image_url,object_type,title,body,call_to_action_type}', limit: 200,
+  }, 2000);
+  const idByExternal = new Map<string, string>();
+  for (const a of ads) {
+    const campaignId = campaignByExternal.get(String(a.campaign_id));
+    if (!campaignId) continue;
+    const c = a.creative ?? {};
+    const fields = {
+      campaignId,
+      name: String(a.name ?? a.id).slice(0, 200),
+      status: a.effective_status ? String(a.effective_status) : null,
+      format: c.object_type ? String(c.object_type) : null,
+      thumbnailUrl: c.thumbnail_url ? String(c.thumbnail_url) : null,
+      imageUrl: c.image_url ? String(c.image_url) : null,
+      headline: c.title ? String(c.title).slice(0, 300) : null,
+      body: c.body ? String(c.body).slice(0, 2000) : null,
+      callToAction: c.call_to_action_type ? String(c.call_to_action_type) : null,
+      syncedAt: new Date(),
+    };
+    const row = await prisma.adCreative.upsert({
+      where: { clientId_externalId: { clientId, externalId: String(a.id) } },
+      create: { clientId, externalId: String(a.id), ...fields },
+      update: fields,
+      select: { id: true },
+    });
+    idByExternal.set(String(a.id), row.id);
+  }
+  const rows = await graphAll<any>(`${adAccountId}/insights`, token, {
+    level: 'ad', time_increment: 1, limit: 500,
+    time_range: JSON.stringify({ since: ymd(since), until: ymd(until) }),
+    fields: 'ad_id,date_start,spend,reach,impressions,clicks,inline_link_clicks,actions,action_values',
+  }, 20000);
+  let daily = 0;
+  for (const r of rows) {
+    const adId = idByExternal.get(String(r.ad_id));
+    if (!adId) continue;
+    const data = {
+      spend: num(r.spend), reach: int(r.reach), impressions: int(r.impressions),
+      clicks: int(r.inline_link_clicks ?? r.clicks), ...pickConversions(r.actions, r.action_values),
+    };
+    const date = utcDay(String(r.date_start));
+    await prisma.adCreativeDaily.upsert({ where: { adId_date: { adId, date } }, create: { adId, date, ...data }, update: data });
+    daily++;
+  }
+  return { ads: idByExternal.size, days: daily };
+}
+
 // ───────────────────────── Facebook Page ─────────────────────────
 
 /** Meta renames Page metrics from time to time: the first name that works wins. */
@@ -363,6 +415,7 @@ export async function checkBudget(clientId: string, now = new Date()) {
 export interface ClientSyncResult {
   clientId: string;
   ads?: { campaigns: number; reportRows: number };
+  creatives?: { ads: number; days: number };
   facebook?: { days: number; posts: number };
   instagram?: { days: number; posts: number };
   errors: string[];
@@ -388,7 +441,11 @@ export async function syncClient(clientId: string, opts: { days?: number; now?: 
     }
   };
   try {
-    if (link.adAccountId) r.ads = await step('ads', () => syncAds(clientId, link.adAccountId!, token, since, until));
+    if (link.adAccountId) {
+      r.ads = await step('ads', () => syncAds(clientId, link.adAccountId!, token, since, until));
+      // creatives are an extra: a problem here must not hide the campaign numbers
+      if (r.ads) r.creatives = await step('creatives', () => syncCreatives(clientId, link.adAccountId!, token, since, until));
+    }
     if (link.pageId) {
       const pageToken = link.pageTokenEnc ? open(link.pageTokenEnc) : token;
       r.facebook = await step('facebook', () => syncPage(clientId, link.pageId!, pageToken, since, until));
