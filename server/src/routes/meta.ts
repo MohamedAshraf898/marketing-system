@@ -145,7 +145,8 @@ metaRouter.post(
     const body = parse(z.object({ clientId: z.string().optional(), days: z.number().int().min(1).max(90).optional() }).strict(), req.body ?? {});
     if (body.clientId) {
       await assertClientVisible(req.scope!, body.clientId);
-      return res.json({ items: [await wrap(meta.syncClient(body.clientId, { days: body.days }))] });
+      // a manual sync of one client also re-reads the last 90 days of campaign results, so earlier gaps are filled
+      return res.json({ items: [await wrap(meta.syncClient(body.clientId, { days: body.days, adsDays: 90 }))] });
     }
     if (req.user!.role !== 'ADMIN') throw Errors.forbidden();
     const links = await prisma.metaLink.findMany({ select: { clientId: true }, take: 25, orderBy: { lastSyncAt: { sort: 'asc', nulls: 'first' } } });

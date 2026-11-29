@@ -421,7 +421,8 @@ export interface ClientSyncResult {
   errors: string[];
 }
 
-export async function syncClient(clientId: string, opts: { days?: number; now?: Date } = {}): Promise<ClientSyncResult> {
+/** `adsDays`: how far back to re-read campaign and creative results (a manual sync backfills them; Page and Instagram keep `days`). */
+export async function syncClient(clientId: string, opts: { days?: number; adsDays?: number; now?: Date } = {}): Promise<ClientSyncResult> {
   const link = await prisma.metaLink.findUnique({ where: { clientId } });
   const token = link?.tokenEnc ? open(link.tokenEnc) : await getToken();
   if (!token) throw new MetaApiError('Connect Meta first: the agency connection or this client\'s own token.', 400);
@@ -430,6 +431,7 @@ export async function syncClient(clientId: string, opts: { days?: number; now?: 
   const until = utcDay((opts.now ?? new Date()).toISOString());
   const days = opts.days ?? (link.lastSyncAt ? config.meta.refreshDays : config.meta.backfillDays);
   const since = new Date(until.getTime() - (Math.max(1, days) - 1) * DAY);
+  const adsSince = opts.adsDays ? new Date(until.getTime() - (Math.max(days, opts.adsDays) - 1) * DAY) : since;
   const r: ClientSyncResult = { clientId, errors: [] };
   const step = async <T>(name: string, fn: () => Promise<T>) => {
     try {
@@ -442,9 +444,9 @@ export async function syncClient(clientId: string, opts: { days?: number; now?: 
   };
   try {
     if (link.adAccountId) {
-      r.ads = await step('ads', () => syncAds(clientId, link.adAccountId!, token, since, until));
+      r.ads = await step('ads', () => syncAds(clientId, link.adAccountId!, token, adsSince, until));
       // creatives are an extra: a problem here must not hide the campaign numbers
-      if (r.ads) r.creatives = await step('creatives', () => syncCreatives(clientId, link.adAccountId!, token, since, until));
+      if (r.ads) r.creatives = await step('creatives', () => syncCreatives(clientId, link.adAccountId!, token, adsSince, until));
     }
     if (link.pageId) {
       const pageToken = link.pageTokenEnc ? open(link.pageTokenEnc) : token;

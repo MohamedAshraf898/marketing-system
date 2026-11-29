@@ -15,10 +15,12 @@ const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString
 
 /** A tiny fake of the Graph API endpoints the sync uses. */
 const calls: string[] = [];
+const adRanges: string[] = [];
 function fakeGraph(url: string): unknown {
   const u = new URL(url);
   const path = u.pathname.replace(/^\/v[\d.]+\//, '');
   calls.push(path);
+  if (path === 'act_111/insights' && u.searchParams.get('level') === 'campaign') adRanges.push(String(u.searchParams.get('time_range')));
   const token = u.searchParams.get('access_token');
   tokensSeen.push(String(token));
   if (token !== TOKEN && token !== 'PAGE-TOKEN' && token !== CLIENT_TOKEN) return { __status: 400, error: { message: 'Invalid OAuth access token.', code: 190 } };
@@ -199,6 +201,15 @@ describe('Meta automation', () => {
     expect((await admin.get('/api/meta/overview').query({ from: '2020-01-01', to: today })).status).toBe(400);
     // the client who owns the campaign sees them; another client's campaign is not found
     expect((await alice.get(`/api/meta/campaigns/${spring.id}/creatives`)).status).toBe(200);
+  });
+
+  it('a manual sync of one client re-reads 90 days of campaign results; the scheduled one only the last week', async () => {
+    adRanges.length = 0;
+    expect((await admin.post('/api/meta/sync').send({ clientId: w.clientA.id })).status).toBe(200);
+    expect(JSON.parse(adRanges[0]).since).toBe(daysAgo(89));
+    adRanges.length = 0;
+    await syncClient(w.clientA.id);
+    expect(JSON.parse(adRanges[0]).since).toBe(daysAgo(6));
   });
 
   it('syncing again changes nothing (upserts only)', async () => {
