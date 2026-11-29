@@ -1,6 +1,3 @@
--- CreateSchema
-CREATE SCHEMA IF NOT EXISTS "public";
-
 -- CreateEnum
 CREATE TYPE "ClientStatus" AS ENUM ('LEAD', 'PROSPECT', 'ONBOARDING', 'ACTIVE', 'PAUSED', 'CHURNED', 'ARCHIVED');
 

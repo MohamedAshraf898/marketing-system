@@ -8,8 +8,9 @@ Each service does one job:
 | Uploaded files | **Supabase** Storage (S3-compatible) | deliverables, attachments, logos |
 | Web app + API | **Cloudflare Workers** (static assets + the Express API) | nothing; it holds no data |
 | Hourly jobs | **Cloudflare** Cron Trigger (`17 * * * *`) | housekeeping, reminders, the Meta sync |
+| Database connections | **Cloudflare Hyperdrive** (free) | keeps warm connections to Supabase near the Worker |
 
-You need a Supabase project (the Free plan is fine to start; Pro adds daily backups) and the **Cloudflare Workers Paid plan** ($5/month). The free Workers plan allows only 10 ms of CPU per request, and logins alone use more than that (password hashing).
+Both free plans work: a Supabase Free project and Cloudflare **Workers Free**. Supabase Pro adds daily backups; Workers Paid ($5/month) adds headroom (see *Free plan limits* below).
 
 Everything below runs from your computer, in the project folder.
 
@@ -91,6 +92,14 @@ cd server && npx wrangler secret put S3_SECRET_ACCESS_KEY
 - `SESSION_SECRET` and `META_TOKEN_KEY`: two different random strings. Make each with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`. Keep `META_TOKEN_KEY` fixed: changing it means pasting the Meta token again.
 - `DATABASE_URL`: the **Transaction pooler** string (port 6543).
 
+Create the Hyperdrive connection (use the **Session pooler** string, port 5432) and put the id it prints into `hyperdrive` in [server/wrangler.jsonc](server/wrangler.jsonc):
+
+```bash
+cd server && npx wrangler hyperdrive create famolya-db --caching-disabled --connection-string="<Session pooler string>"
+```
+
+Keep `--caching-disabled`: with caching on, a page could show data from before your last change.
+
 Then build and deploy:
 
 ```bash
@@ -135,9 +144,23 @@ After pulling new code: run `npm run db:deploy` (with `DIRECT_URL` set as in ste
 
 `npm run setup` once, then `npm run dev`. A local Postgres starts by itself on port 5433, with its data in `.pgdata/`. After changing `prisma/schema.prisma`, run `npm run db:new-migration -- <name>` to write the migration SQL.
 
+## Free plan limits
+
+Measured on the live Worker (Workers Free + Hyperdrive):
+
+| Request | CPU |
+| --- | --- |
+| Normal page data | 11-16 ms |
+| Login (password check) | 35-50 ms |
+| First request on a fresh Worker instance | 100-230 ms |
+
+Workers Free nominally allows 10 ms of CPU per request; Cloudflare has let these through so far, but it can start rejecting
+requests that keep going over (error 1102). If that happens, switch to Workers Paid: no code changes, just the plan.
+Other free limits: 100,000 requests a day (Workers) and 100,000 database queries a day (Hyperdrive).
+
 ## Troubleshooting
 
-- **"Exceeded CPU time limit"**: the Worker is on the Free plan. Switch to Workers Paid.
+- **"Exceeded CPU time limit" / error 1102**: the Free plan's CPU allowance ran out on a heavy request. Switch to Workers Paid ($5/month).
 - **Logs**: run `cd server && npx wrangler tail` while you use the app, or open Cloudflare dashboard → famolya → Logs.
 - **Meta shows "Missing permissions"**: generate the token again and tick every permission in step 4.
 - **Too many database connections**: keep `DB_POOL_MAX` at `1` (the default in wrangler.jsonc) and make sure `DATABASE_URL` uses port **6543**.

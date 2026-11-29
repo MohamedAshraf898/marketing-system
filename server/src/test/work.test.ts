@@ -543,7 +543,7 @@ describe('tasks: update rules, status flow, completedAt, audit', () => {
 
     expect(await prisma.auditLog.count({ where: { action: 'TASK_STATUS_CHANGED', entityId: id } })).toBe(5);
     expect(await prisma.auditLog.count({ where: { action: 'TASK_COMPLETED', entityId: id } })).toBe(1);
-    const rows = await prisma.auditLog.findMany({ where: { entityId: id, entity: 'task' } });
+    const rows = await prisma.auditLog.findMany({ where: { entityId: id, entity: 'task' }, orderBy: { createdAt: 'asc' } });
     expect(rows.every((r) => r.clientVisible === false && r.clientId === w.clientA.id)).toBe(true);
     const meta = JSON.parse(rows.find((r) => r.action === 'TASK_STATUS_CHANGED')!.metadata!);
     expect(meta).toMatchObject({ title: 'Transitions', from: 'TODO', to: 'IN_PROGRESS' });

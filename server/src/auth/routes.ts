@@ -10,7 +10,7 @@ import { ctxOf } from '../lib/context';
 import { audit } from '../services/audit';
 import { effectivePermissions } from '../authz/permissions';
 import { authenticate } from './middleware';
-import { DUMMY_HASH, hashPassword, passwordProblem, verifyPassword } from './password';
+import { DUMMY_HASH, hashPassword, needsRehash, passwordProblem, verifyPassword } from './password';
 import { clearSessionCookie, createSession, deleteSessionByToken, deleteUserSessions } from './sessions';
 
 export const authRouter = Router();
@@ -56,14 +56,16 @@ authRouter.post(
   asyncHandler(async (req, res) => {
     const { email, password } = parse(loginSchema, req.body);
     const user = await prisma.user.findUnique({ where: { email }, include: { client: { select: { status: true } } } });
-    // always run bcrypt so timing does not reveal whether the email exists
+    // always run the password check so timing does not reveal whether the email exists
     const ok = await verifyPassword(password, user?.passwordHash ?? DUMMY_HASH);
     if (!user || !ok) throw Errors.invalidCredentials();
     if (user.status !== 'ACTIVE') throw Errors.accountDisabled();
     if (user.role === 'CLIENT' && (!user.clientId || user.client?.status === 'ARCHIVED')) throw Errors.accountDisabled();
 
     await createSession(req, res, user.id);
-    await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+    // upgrade older hashes (bcrypt, fewer iterations) now that the password is known to be right
+    const passwordHash = needsRehash(user.passwordHash) ? await hashPassword(password) : undefined;
+    await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date(), ...(passwordHash ? { passwordHash } : {}) } });
     await audit({ user, ip: req.ip ?? null }, 'USER_LOGIN', 'user', user.id, { role: user.role });
     res.json({ user: await publicUser(user.id), config: appConfig() });
   }),

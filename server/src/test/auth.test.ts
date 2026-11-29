@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs';
 import request from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { prisma } from '../db';
@@ -15,6 +16,17 @@ describe('authentication', () => {
       expect(res.status, path).toBe(401);
       expect(res.body.error.code).toBe('UNAUTHENTICATED');
     }
+  });
+
+  it('hashes passwords with PBKDF2 and upgrades an older bcrypt hash at the next login', async () => {
+    const stored = await prisma.user.findUniqueOrThrow({ where: { email: 'teamb@t.test' } });
+    expect(stored.passwordHash.startsWith('pbkdf2-sha256$')).toBe(true);
+    await prisma.user.update({ where: { id: stored.id }, data: { passwordHash: await bcrypt.hash(PASSWORD, 4) } });
+    expect((await request(app).post('/api/auth/login').send({ email: 'teamb@t.test', password: 'wrong-password-1' })).status).toBe(401);
+    expect((await request(app).post('/api/auth/login').send({ email: 'teamb@t.test', password: PASSWORD })).status).toBe(200);
+    const upgraded = (await prisma.user.findUniqueOrThrow({ where: { id: stored.id } })).passwordHash;
+    expect(upgraded.startsWith('pbkdf2-sha256$')).toBe(true);
+    expect((await request(app).post('/api/auth/login').send({ email: 'teamb@t.test', password: PASSWORD })).status).toBe(200);
   });
 
   it('logs in with valid credentials and sets an HttpOnly session cookie', async () => {
