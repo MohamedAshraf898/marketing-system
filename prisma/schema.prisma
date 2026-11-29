@@ -1509,6 +1509,10 @@ model MetaLink {
   instagramId   String? // Instagram business account id
   instagramName String?
   currency      String? // ad account currency
+  // the client's own Meta token (optional): used for this client only, instead of the agency connection
+  tokenEnc      String?
+  tokenHint     String?
+  tokenUserName String?
   lastSyncAt    DateTime?
   lastSyncError String?
   createdAt     DateTime  @default(now())

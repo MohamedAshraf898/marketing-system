@@ -12,7 +12,7 @@ export interface MetaAssets {
 }
 export interface MetaLinkRow {
   clientId: string; companyName: string;
-  link: { adAccountId: string | null; adAccountName: string | null; pageId: string | null; pageName: string | null; instagramId: string | null; instagramName: string | null; currency: string | null; lastSyncAt: string | null; lastSyncError: string | null } | null;
+  link: { adAccountId: string | null; adAccountName: string | null; pageId: string | null; pageName: string | null; instagramId: string | null; instagramName: string | null; currency: string | null; lastSyncAt: string | null; lastSyncError: string | null; ownToken?: boolean; tokenHint?: string | null; tokenUserName?: string | null } | null;
 }
 export interface AdTotals { spend: number; reach: number; impressions: number; clicks: number; conversions: number; conversionValue: number; ctr: number; cpc: number; cpm: number; roas: number }
 export interface SocialSummary {

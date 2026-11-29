@@ -75,7 +75,7 @@ export function ShopifySetup() {
 
 type Method = 'app' | 'token';
 
-function ConnectModal({ row, onClose }: { row: ShopifyStoreRow; onClose: () => void }) {
+export function ConnectModal({ row, onClose }: { row: ShopifyStoreRow; onClose: () => void }) {
   const { t } = useI18n();
   const [method, setMethod] = useState<Method>(row.store?.authType === 'token' ? 'token' : 'app');
   const [shopDomain, setShopDomain] = useState(row.store?.shopDomain ?? '');

@@ -41,4 +41,12 @@ export const shopifyAr: Record<keyof typeof shopifyEn, string> = {
   'shopify.privacyNote': 'بيتحفظ مشفّر ومش بيظهر تاني. آخر 4 حروف بس هي اللي بتبان.',
   'auditAction.SHOPIFY_CONNECTED': 'ربط متجر شوبيفاي', 'auditAction.SHOPIFY_DISCONNECTED': 'فصل متجر شوبيفاي', 'auditAction.SHOPIFY_SYNCED': 'مزامنة متجر شوبيفاي',
   'admin.permGroup.shopify': 'شوبيفاي', 'admin.perm.shopify.view': 'عرض مبيعات المتاجر', 'admin.perm.shopify.manage': 'ربط المتاجر والمزامنة',
+  'integrations.tab': 'الربط', 'integrations.meta': 'ميتا (فيسبوك وإنستجرام)', 'integrations.shopify': 'متجر شوبيفاي',
+  'integrations.viewResults': 'عرض النتائج', 'integrations.setUpMeta': 'إعداد ميتا',
+  'meta.own.title': 'وصول ميتا الخاص بالعميل', 'meta.own.hint': 'اختياري. الصق توكن من حساب Meta Business الخاص بالعميل علشان يُستخدم للعميل ده بس، بدل ربط الوكالة.',
+  'meta.own.using': 'بيستخدم توكن العميل: {name} ••••{hint}', 'meta.own.add': 'إضافة توكن خاص', 'meta.own.replace': 'استبدال', 'meta.own.remove': 'حذف التوكن الخاص', 'meta.own.save': 'حفظ التوكن',
+  'meta.own.saved': 'تم حفظ توكن العميل - اختار حساباته تحت', 'meta.own.removed': 'تم الحذف - العميل رجع يستخدم ربط الوكالة',
+  'meta.own.removeConfirm': 'حذف توكن ميتا الخاص بـ {client}؟ هيرجع لربط الوكالة ولازم تختار حساباته تاني.',
+  'meta.own.badge': 'توكن خاص: {name} ••••{hint}', 'meta.own.agencyBadge': 'ربط الوكالة', 'meta.own.noAccess': 'لا يوجد وصول لميتا بعد',
+  'meta.own.noAssets': 'لا يوجد وصول لميتا للعميل ده لسه. ضيف توكن العميل الخاص فوق، أو اربط توكن الوكالة من ميتا ← الإعداد.',
 };

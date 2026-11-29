@@ -57,8 +57,11 @@ metaRouter.delete(
 metaRouter.get(
   '/assets',
   requirePerm('meta.manage'),
-  asyncHandler(async (_req, res) => {
-    const token = await meta.getToken();
+  asyncHandler(async (req, res) => {
+    // ?clientId= lists what that client's own token can see (or the agency's when the client has none)
+    const clientId = qs(req.query, 'clientId');
+    if (clientId) await assertClientVisible(req.scope!, clientId);
+    const token = clientId ? await meta.tokenFor(clientId) : await meta.getToken();
     if (!token) throw Errors.badRequest('META_NOT_CONNECTED', 'Connect Meta first.');
     res.json({ item: await wrap(meta.listAssets(token)) });
   }),
@@ -73,10 +76,20 @@ metaRouter.get(
     const clients = await prisma.client.findMany({
       where: and(clientWhere(req.scope!), { status: { not: 'ARCHIVED' } }),
       orderBy: { companyName: 'asc' },
-      select: { id: true, companyName: true, metaLink: { select: { adAccountId: true, adAccountName: true, pageId: true, pageName: true, instagramId: true, instagramName: true, currency: true, lastSyncAt: true, lastSyncError: true } } },
+      select: { id: true, companyName: true, metaLink: { select: { adAccountId: true, adAccountName: true, pageId: true, pageName: true, instagramId: true, instagramName: true, currency: true, lastSyncAt: true, lastSyncError: true, tokenEnc: true, tokenHint: true, tokenUserName: true } } },
       take: 500,
     });
-    res.json({ items: clients.map((c) => ({ clientId: c.id, companyName: c.companyName, link: c.metaLink })) });
+    const agency = await prisma.metaConnection.findUnique({ where: { id: 'singleton' }, select: { id: true } });
+    res.json({
+      agencyConnected: !!agency,
+      items: clients.map((c) => {
+        const l = c.metaLink;
+        return {
+          clientId: c.id, companyName: c.companyName,
+          link: l && { ...l, tokenEnc: undefined, ownToken: !!l.tokenEnc },
+        };
+      }),
+    });
   }),
 );
 
@@ -93,6 +106,34 @@ metaRouter.put(
     // first sync right away so the dashboard is not empty (errors are stored on the link and shown in the UI)
     const sync = await meta.syncClient(clientId).catch((e) => ({ errors: [(e as Error).message] }));
     res.json({ item: { ...link, pageTokenEnc: undefined }, sync });
+  }),
+);
+
+// ── a client's own Meta token (instead of the agency connection) ──
+
+metaRouter.put(
+  '/clients/:clientId/token',
+  requirePerm('meta.manage'),
+  asyncHandler(async (req, res) => {
+    const clientId = idParam(req, 'clientId');
+    await assertClientVisible(req.scope!, clientId);
+    const { token } = parse(z.object({ token: z.string().trim().min(20).max(1000) }).strict(), req.body);
+    const ctx = ctxOf(req);
+    const link = await wrap(meta.connectClient(clientId, token));
+    await audit(ctx, 'META_CONNECTED', 'client', clientId, { as: link.tokenUserName, own: true }, { clientId });
+    res.json({ item: { tokenHint: link.tokenHint, tokenUserName: link.tokenUserName, ownToken: true } });
+  }),
+);
+
+metaRouter.delete(
+  '/clients/:clientId/token',
+  requirePerm('meta.manage'),
+  asyncHandler(async (req, res) => {
+    const clientId = idParam(req, 'clientId');
+    await assertClientVisible(req.scope!, clientId);
+    await meta.disconnectClient(clientId);
+    await audit(ctxOf(req), 'META_DISCONNECTED', 'client', clientId, { own: true }, { clientId });
+    res.json({ ok: true });
   }),
 );
 

@@ -20,7 +20,7 @@ export function MetaSetup() {
   return (
     <div className="space-y-6">
       {conn.isError ? <ErrorState onRetry={() => void conn.refetch()} /> : <ConnectionCard c={c} isAdmin={user?.role === 'ADMIN'} />}
-      {c?.connected && <LinksCard />}
+      <LinksCard />
     </div>
   );
 }
@@ -82,7 +82,7 @@ function ConnectionCard({ c, isAdmin }: { c?: MetaConnection; isAdmin: boolean }
 
 function LinksCard() {
   const { t, fmt } = useI18n();
-  const links = useApi<{ items: MetaLinkRow[] }>('/meta/links');
+  const links = useApi<{ items: MetaLinkRow[]; agencyConnected: boolean }>('/meta/links');
   const [editing, setEditing] = useState<MetaLinkRow | null>(null);
   return (
     <Card className="overflow-hidden">
@@ -94,6 +94,7 @@ function LinksCard() {
               <div className="min-w-0 flex-1">
                 <p className="font-medium text-zinc-900">{r.companyName}</p>
                 <div className="mt-1 flex flex-wrap gap-1.5">
+                  <MetaAccessBadge row={r} agency={!!links.data?.agencyConnected} />
                   {r.link?.adAccountName && <Badge tone="blue" dot={false}>{t('meta.adAccount')}: {r.link.adAccountName}</Badge>}
                   {r.link?.pageName && <Badge tone="blue" dot={false}>Facebook: {r.link.pageName}</Badge>}
                   {r.link?.instagramName && <Badge tone="orange" dot={false}>Instagram: @{r.link.instagramName}</Badge>}
@@ -112,9 +113,52 @@ function LinksCard() {
   );
 }
 
-function LinkModal({ row, onClose }: { row: MetaLinkRow; onClose: () => void }) {
+/** Which Meta access a client uses: their own token, the agency connection, or none yet. */
+export function MetaAccessBadge({ row, agency }: { row: MetaLinkRow; agency: boolean }) {
   const { t } = useI18n();
-  const assets = useApi<{ item: MetaAssets }>('/meta/assets');
+  if (row.link?.ownToken) return <Badge tone="violet" dot={false}>{t('meta.own.badge', { name: row.link.tokenUserName ?? '', hint: row.link.tokenHint ?? '' })}</Badge>;
+  return agency ? <Badge tone="neutral" dot={false}>{t('meta.own.agencyBadge')}</Badge> : <Badge tone="amber" dot={false}>{t('meta.own.noAccess')}</Badge>;
+}
+
+/** The client's own Meta token: add, replace or remove (then the agency connection is used again). */
+function OwnTokenSection({ row }: { row: MetaLinkRow }) {
+  const { t } = useI18n();
+  const own = !!row.link?.ownToken;
+  const [open, setOpen] = useState(false);
+  const [token, setToken] = useState('');
+  const [confirm, setConfirm] = useState(false);
+  const save = useAction(() => api.put(`/meta/clients/${row.clientId}/token`, { token: token.trim() }), { success: t('meta.own.saved'), onSuccess: () => { setToken(''); setOpen(false); } });
+  const remove = useAction(() => api.del(`/meta/clients/${row.clientId}/token`), { success: t('meta.own.removed'), onSuccess: () => setConfirm(false) });
+  return (
+    <div className="rounded-xl border border-line p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium text-zinc-900">{t('meta.own.title')}</p>
+          <p className="mt-0.5 text-xs text-zinc-500">{own ? t('meta.own.using', { name: row.link?.tokenUserName ?? '', hint: row.link?.tokenHint ?? '' }) : t('meta.own.hint')}</p>
+        </div>
+        {own && <Button size="sm" variant="ghost" icon={<Unplug className="size-4" />} onClick={() => setConfirm(true)}>{t('meta.own.remove')}</Button>}
+        {!open && <Button size="sm" variant="secondary" icon={<KeyRound className="size-4" />} onClick={() => setOpen(true)}>{own ? t('meta.own.replace') : t('meta.own.add')}</Button>}
+      </div>
+      {open && (
+        <form onSubmit={(e) => { e.preventDefault(); save.mutate(undefined); }} className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end">
+          <Field label={t('meta.token')} className="flex-1">
+            {(id) => <Input id={id} type="password" dir="ltr" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder="EAAG…" />}
+          </Field>
+          <Button type="submit" loading={save.isPending} disabled={token.trim().length < 20}>{t('meta.own.save')}</Button>
+        </form>
+      )}
+      <ConfirmDialog open={confirm} onClose={() => setConfirm(false)} onConfirm={() => remove.mutate(undefined)} loading={remove.isPending}
+        title={t('meta.own.remove')} message={t('meta.own.removeConfirm', { client: row.companyName })} confirmLabel={t('meta.own.remove')} />
+    </div>
+  );
+}
+
+export function LinkModal({ row, onClose }: { row: MetaLinkRow; onClose: () => void }) {
+  const { t } = useI18n();
+  const assets = useApi<{ item: MetaAssets }>('/meta/assets', { clientId: row.clientId });
+  // the row as it is now (the token section changes it while the window is open)
+  const links = useApi<{ items: MetaLinkRow[] }>('/meta/links');
+  const live = links.data?.items.find((r) => r.clientId === row.clientId) ?? row;
   const [f, setF] = useState({ adAccountId: row.link?.adAccountId ?? '', pageId: row.link?.pageId ?? '', instagramId: row.link?.instagramId ?? '' });
   const a = assets.data?.item;
   const igOptions = (a?.pages ?? []).flatMap((p) => (p.instagram ? [{ ...p.instagram, page: p.name }] : []));
@@ -129,8 +173,9 @@ function LinkModal({ row, onClose }: { row: MetaLinkRow; onClose: () => void }) 
   return (
     <Modal open onClose={onClose} title={t('meta.links.editTitle', { client: row.companyName })} description={t('meta.links.editHint')}
       footer={<><Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button><Button onClick={() => save.mutate(undefined)} loading={save.isPending}>{t('meta.links.saveAndSync')}</Button></>}>
-      {assets.isError ? <ErrorState onRetry={() => void assets.refetch()} /> : assets.isLoading ? <SkeletonRows rows={3} /> : (
-        <div className="grid gap-4">
+      <OwnTokenSection row={live} />
+      {assets.isError ? <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">{t('meta.own.noAssets')}</p> : assets.isLoading ? <SkeletonRows rows={3} /> : (
+        <div className="mt-4 grid gap-4">
           <Field label={t('meta.adAccount')}>{(id) => (
             <Select id={id} value={f.adAccountId} onChange={(e) => setF((s) => ({ ...s, adAccountId: e.target.value }))}>
               <option value="">{t('common.noneOption')}</option>

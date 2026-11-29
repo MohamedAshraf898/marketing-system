@@ -39,4 +39,12 @@ export const shopifyEn = {
   'shopify.privacyNote': 'Saved encrypted and never shown again. Only the last 4 characters are kept visible.',
   'auditAction.SHOPIFY_CONNECTED': 'Shopify store connected', 'auditAction.SHOPIFY_DISCONNECTED': 'Shopify store disconnected', 'auditAction.SHOPIFY_SYNCED': 'Shopify store synced',
   'admin.permGroup.shopify': 'Shopify', 'admin.perm.shopify.view': 'View store sales', 'admin.perm.shopify.manage': 'Connect stores and sync',
+  'integrations.tab': 'Integrations', 'integrations.meta': 'Meta (Facebook & Instagram)', 'integrations.shopify': 'Shopify store',
+  'integrations.viewResults': 'View results', 'integrations.setUpMeta': 'Set up Meta',
+  'meta.own.title': "This client's own Meta access", 'meta.own.hint': 'Optional. Paste a token from the client\'s own Meta Business account to use it for this client only, instead of the agency connection.',
+  'meta.own.using': "Using the client's own token: {name} ••••{hint}", 'meta.own.add': 'Add own token', 'meta.own.replace': 'Replace', 'meta.own.remove': 'Remove own token', 'meta.own.save': 'Save token',
+  'meta.own.saved': "Client's token saved - pick their accounts below", 'meta.own.removed': "Removed - this client uses the agency connection again",
+  'meta.own.removeConfirm': "Remove {client}'s own Meta token? They go back to the agency connection and their accounts need to be picked again.",
+  'meta.own.badge': 'Own token: {name} ••••{hint}', 'meta.own.agencyBadge': 'Agency connection', 'meta.own.noAccess': 'No Meta access yet',
+  'meta.own.noAssets': "No Meta access for this client yet. Add the client's own token above, or connect the agency token in Meta → Setup.",
 };

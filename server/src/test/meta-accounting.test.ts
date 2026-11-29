@@ -8,6 +8,8 @@ import { buildWorld, loginAs, PASSWORD, type Agent, type World } from './helpers
 import { hashPassword } from '../auth/password';
 
 const TOKEN = 'EAAG-system-user-token-1234567890-abcd';
+const CLIENT_TOKEN = 'EAAG-beta-own-token-0987654321-wxyz';
+const tokensSeen: string[] = [];
 const today = new Date().toISOString().slice(0, 10);
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
 
@@ -18,9 +20,10 @@ function fakeGraph(url: string): unknown {
   const path = u.pathname.replace(/^\/v[\d.]+\//, '');
   calls.push(path);
   const token = u.searchParams.get('access_token');
-  if (token !== TOKEN && token !== 'PAGE-TOKEN') return { __status: 400, error: { message: 'Invalid OAuth access token.', code: 190 } };
+  tokensSeen.push(String(token));
+  if (token !== TOKEN && token !== 'PAGE-TOKEN' && token !== CLIENT_TOKEN) return { __status: 400, error: { message: 'Invalid OAuth access token.', code: 190 } };
   switch (path) {
-    case 'me': return { id: '42', name: 'Agency System User' };
+    case 'me': return token === CLIENT_TOKEN ? { id: '77', name: 'Beta Owner' } : { id: '42', name: 'Agency System User' };
     case 'me/permissions': return { data: ['ads_read', 'pages_show_list', 'pages_read_engagement', 'read_insights', 'instagram_basic', 'instagram_manage_insights', 'business_management'].map((permission) => ({ permission, status: 'granted' })) };
     case 'me/adaccounts': return { data: [{ id: 'act_111', name: 'Alpha Ads', currency: 'USD', account_status: 1 }] };
     case 'me/accounts': return { data: [{ id: 'page_1', name: 'Alpha Page', instagram_business_account: { id: 'ig_1', username: 'alpha' } }] };
@@ -201,6 +204,46 @@ describe('Meta automation', () => {
     expect(r.errors.join()).toMatch(/Invalid OAuth/);
     expect((await prisma.metaLink.findUniqueOrThrow({ where: { clientId: w.clientA.id } })).lastSyncError).toMatch(/Invalid OAuth/);
     await prisma.metaConnection.update({ where: { id: 'singleton' }, data: { tokenEnc: row.tokenEnc } });
+  });
+
+  it('a client can have its own Meta token, used only for that client', async () => {
+    expect((await teamA.put(`/api/meta/clients/${w.clientB.id}/token`).send({ token: CLIENT_TOKEN })).status).not.toBe(200);
+    expect((await admin.put(`/api/meta/clients/${w.clientB.id}/token`).send({ token: 'not-a-valid-token-xxxxxxxxxxxx' })).status).toBe(400);
+    const res = await admin.put(`/api/meta/clients/${w.clientB.id}/token`).send({ token: CLIENT_TOKEN });
+    expect(res.status).toBe(200);
+    expect(res.body.item).toEqual({ tokenHint: 'wxyz', tokenUserName: 'Beta Owner', ownToken: true });
+    const stored = await prisma.metaLink.findUniqueOrThrow({ where: { clientId: w.clientB.id } });
+    expect(stored.tokenEnc).not.toContain(CLIENT_TOKEN);
+    expect(open(stored.tokenEnc!)).toBe(CLIENT_TOKEN);
+
+    // the account list and the sync for client B use B's token; client A still uses the agency token
+    tokensSeen.length = 0;
+    expect((await admin.get(`/api/meta/assets?clientId=${w.clientB.id}`)).body.item.adAccounts).toHaveLength(1);
+    const link = await admin.put(`/api/meta/links/${w.clientB.id}`).send({ adAccountId: 'act_111', pageId: null, instagramId: null });
+    expect(link.status).toBe(200);
+    expect(tokensSeen.every((t) => t === CLIENT_TOKEN)).toBe(true);
+    tokensSeen.length = 0;
+    await syncClient(w.clientA.id);
+    expect(tokensSeen).not.toContain(CLIENT_TOKEN);
+
+    const links = (await admin.get('/api/meta/links')).body;
+    const b = links.items.find((i: any) => i.clientId === w.clientB.id);
+    expect(b.link).toMatchObject({ ownToken: true, tokenHint: 'wxyz', tokenUserName: 'Beta Owner', adAccountId: 'act_111' });
+    expect(b.link.tokenEnc).toBeUndefined();
+    expect(JSON.stringify(links)).not.toContain(CLIENT_TOKEN);
+
+    // without the agency connection, clients with their own token keep syncing
+    const agency = await prisma.metaConnection.findUniqueOrThrow({ where: { id: 'singleton' } });
+    await prisma.metaConnection.delete({ where: { id: 'singleton' } });
+    await prisma.metaLink.updateMany({ data: { lastSyncAt: null } });
+    const results = await runScheduledMetaSync();
+    expect(results.map((r) => r.clientId)).toEqual([w.clientB.id]);
+    expect(results[0].errors).toEqual([]);
+    await prisma.metaConnection.create({ data: agency });
+
+    // removing the client's token takes it back to the agency connection; its accounts are picked again
+    expect((await admin.delete(`/api/meta/clients/${w.clientB.id}/token`)).status).toBe(200);
+    expect(await prisma.metaLink.findUniqueOrThrow({ where: { clientId: w.clientB.id } })).toMatchObject({ tokenEnc: null, adAccountId: null });
   });
 });
 

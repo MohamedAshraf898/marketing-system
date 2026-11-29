@@ -32,10 +32,11 @@ import { ContractsPanel } from '@/components/panels/ContractsPanel';
 import { OnboardingPanel } from '@/components/panels/OnboardingPanel';
 import { InternalNotesPanel } from '@/components/panels/InternalNotesPanel';
 import { ActivityFeed } from '@/components/panels/ActivityFeed';
+import { IntegrationsPanel } from '@/components/panels/IntegrationsPanel';
 
 type Tab =
   | 'overview' | 'contacts' | 'projects' | 'campaigns' | 'tasks' | 'deliverables' | 'requests'
-  | 'reports' | 'files' | 'invoices' | 'contracts' | 'onboarding' | 'notes' | 'activity';
+  | 'reports' | 'files' | 'invoices' | 'contracts' | 'onboarding' | 'notes' | 'integrations' | 'activity';
 
 function Info({ label, children, icon: Icon }: { label: string; children: React.ReactNode; icon?: React.ComponentType<{ className?: string }> }) {
   return (
@@ -160,6 +161,7 @@ export function ClientDetailPage() {
     ...(staff ? (['tasks'] as Tab[]) : []),
     'deliverables', 'requests', 'reports', 'files', 'invoices', 'contracts',
     ...(staff ? (['onboarding', 'notes'] as Tab[]) : []),
+    ...(staff && (can('meta.view') || can('shopify.view')) ? (['integrations'] as Tab[]) : []),
     'activity',
   ];
   const tab: Tab = TABS.includes(params.get('tab') as Tab) ? (params.get('tab') as Tab) : 'overview';
@@ -211,6 +213,7 @@ export function ClientDetailPage() {
           { id: 'contracts', label: t('crm.client.tabContracts') },
           ...(staff ? [{ id: 'onboarding' as Tab, label: t('crm.client.tabOnboarding') }] : []),
           ...(staff ? [{ id: 'notes' as Tab, label: t('crm.client.tabNotes') }] : []),
+          ...(staff && (can('meta.view') || can('shopify.view')) ? [{ id: 'integrations' as Tab, label: t('integrations.tab') }] : []),
           { id: 'activity', label: t('crm.client.tabActivity') },
         ]}
       />
@@ -234,6 +237,7 @@ export function ClientDetailPage() {
       {tab === 'contracts' && <ContractsPanel clientId={c.id} />}
       {tab === 'onboarding' && staff && <OnboardingPanel clientId={c.id} />}
       {tab === 'notes' && staff && <InternalNotesPanel clientId={c.id} />}
+      {tab === 'integrations' && staff && <IntegrationsPanel clientId={c.id} />}
       {tab === 'activity' && <ActivityFeed clientId={c.id} />}
 
       {editing && <ClientFormModal open onClose={() => setEditing(false)} client={c} />}

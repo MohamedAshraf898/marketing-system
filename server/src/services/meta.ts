@@ -34,6 +34,29 @@ export async function getToken(): Promise<string | null> {
   return c ? open(c.tokenEnc) : null;
 }
 
+/** The token for one client: their own if they have one, else the agency connection. */
+export async function tokenFor(clientId: string): Promise<string | null> {
+  const link = await prisma.metaLink.findUnique({ where: { clientId }, select: { tokenEnc: true } });
+  return link?.tokenEnc ? open(link.tokenEnc) : getToken();
+}
+
+/** Checks a client's own token with Meta and saves it (encrypted) on that client only. */
+export async function connectClient(clientId: string, token: string) {
+  const me = await graphGet<{ id: string; name?: string }>('me', token, { fields: 'id,name' });
+  const data = { tokenEnc: seal(token), tokenHint: token.slice(-4), tokenUserName: me.name ?? me.id, lastSyncError: null };
+  // the accounts picked with the previous token may not be visible to the new one: clear them so they are picked again
+  const reset = { adAccountId: null, adAccountName: null, currency: null, pageId: null, pageName: null, pageTokenEnc: null, instagramId: null, instagramName: null };
+  return prisma.metaLink.upsert({ where: { clientId }, create: { clientId, ...data }, update: { ...data, ...reset } });
+}
+
+/** Removes a client's own token; the client goes back to the agency connection (its accounts are picked again). */
+export async function disconnectClient(clientId: string) {
+  await prisma.metaLink.updateMany({
+    where: { clientId },
+    data: { tokenEnc: null, tokenHint: null, tokenUserName: null, adAccountId: null, adAccountName: null, currency: null, pageId: null, pageName: null, pageTokenEnc: null, instagramId: null, instagramName: null },
+  });
+}
+
 /** Validates the token with Meta, then stores it encrypted. Returns what the settings screen shows. */
 export async function connect(token: string, userId: string) {
   const me = await graphGet<{ id: string; name?: string }>('me', token, { fields: 'id,name' });
@@ -46,7 +69,8 @@ export async function connect(token: string, userId: string) {
 
 export async function disconnect() {
   await prisma.metaConnection.deleteMany({});
-  await prisma.metaLink.updateMany({ data: { pageTokenEnc: null } });
+  // clients with their own token keep working
+  await prisma.metaLink.updateMany({ where: { tokenEnc: null }, data: { pageTokenEnc: null } });
 }
 
 export async function connectionStatus() {
@@ -89,8 +113,8 @@ export async function listAssets(token: string): Promise<MetaAssets> {
 
 /** Links (or unlinks, with nulls) a client's Meta assets. The page token is fetched from Meta, never typed in. */
 export async function linkClient(clientId: string, input: { adAccountId: string | null; pageId: string | null; instagramId: string | null }) {
-  const token = await getToken();
-  if (!token) throw new MetaApiError('Connect Meta first (Settings → Meta).', 400);
+  const token = await tokenFor(clientId);
+  if (!token) throw new MetaApiError('Connect Meta first: the agency connection or this client\'s own token.', 400);
   const assets = await listAssets(token);
   const account = input.adAccountId ? assets.adAccounts.find((a) => a.id === input.adAccountId) : null;
   if (input.adAccountId && !account) throw new MetaApiError('This ad account is not shared with the connected Meta user.', 400);
@@ -341,9 +365,9 @@ export interface ClientSyncResult {
 }
 
 export async function syncClient(clientId: string, opts: { days?: number; now?: Date } = {}): Promise<ClientSyncResult> {
-  const token = await getToken();
-  if (!token) throw new MetaApiError('Connect Meta first (Settings → Meta).', 400);
   const link = await prisma.metaLink.findUnique({ where: { clientId } });
+  const token = link?.tokenEnc ? open(link.tokenEnc) : await getToken();
+  if (!token) throw new MetaApiError('Connect Meta first: the agency connection or this client\'s own token.', 400);
   if (!link) throw new MetaApiError('This client is not linked to any Meta account yet.', 400);
 
   const until = utcDay((opts.now ?? new Date()).toISOString());
@@ -385,7 +409,6 @@ let running = false;
 export async function runScheduledMetaSync(now = new Date()): Promise<ClientSyncResult[]> {
   if (running) return [];
   const conn = await prisma.metaConnection.findUnique({ where: { id: 'singleton' }, select: { id: true } });
-  if (!conn) return [];
   running = true;
   try {
     const due = new Date(now.getTime() - config.meta.minHoursBetweenSyncs * 3_600_000);
@@ -393,11 +416,13 @@ export async function runScheduledMetaSync(now = new Date()): Promise<ClientSync
       OR: [{ adAccountId: { not: null } }, { pageId: { not: null } }, { instagramId: { not: null } }],
       AND: [{ OR: [{ lastSyncAt: null }, { lastSyncAt: { lt: due } }] }],
       client: { status: { notIn: ['ARCHIVED', 'CHURNED'] } },
+      // without the agency connection, only clients with their own token can sync
+      ...(conn ? {} : { tokenEnc: { not: null } }),
     };
     const links = await prisma.metaLink.findMany({ where, orderBy: { lastSyncAt: { sort: 'asc', nulls: 'first' } }, take: config.meta.batch, select: { clientId: true } });
     const results: ClientSyncResult[] = [];
     for (const l of links) results.push(await syncClient(l.clientId, { now }).catch((err) => ({ clientId: l.clientId, errors: [(err as Error).message] })));
-    if (links.length) {
+    if (links.length && conn) {
       const failed = results.filter((x) => x.errors.length).length;
       await prisma.metaConnection.update({
         where: { id: 'singleton' },
