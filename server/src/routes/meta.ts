@@ -19,7 +19,7 @@ metaRouter.use(authenticate);
 const DAY = 86_400_000;
 const and = <T extends object>(...parts: Array<T | undefined>) => ({ AND: parts.filter(Boolean) }) as T;
 
-const toApi = (err: unknown) => (err instanceof MetaApiError ? new ApiError(err.isAuth ? 400 : 502, err.isAuth ? 'META_AUTH' : 'META_ERROR', err.message) : err);
+const toApi = (err: unknown) => (err instanceof MetaApiError ? new ApiError(err.isAuth || err.status === 400 ? 400 : 502, err.isAuth ? 'META_AUTH' : 'META_ERROR', err.message) : err);
 const wrap = <T>(p: Promise<T>) => p.catch((e) => Promise.reject(toApi(e)));
 
 async function assertClientVisible(scope: Scope, clientId: string) {
