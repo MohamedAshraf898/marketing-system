@@ -48,5 +48,6 @@ export const shopifyAr: Record<keyof typeof shopifyEn, string> = {
   'meta.own.saved': 'تم حفظ توكن العميل - اختار حساباته تحت', 'meta.own.removed': 'تم الحذف - العميل رجع يستخدم ربط الوكالة',
   'meta.own.removeConfirm': 'حذف توكن ميتا الخاص بـ {client}؟ هيرجع لربط الوكالة ولازم تختار حساباته تاني.',
   'meta.own.badge': 'توكن خاص: {name} ••••{hint}', 'meta.own.agencyBadge': 'ربط الوكالة', 'meta.own.noAccess': 'لا يوجد وصول لميتا بعد',
-  'meta.own.noAssets': 'لا يوجد وصول لميتا للعميل ده لسه. ضيف توكن العميل الخاص فوق، أو اربط توكن الوكالة من ميتا ← الإعداد.',
+  'meta.own.noAssets': 'مفيش وصول لميتا للعميل ده لسه، وده عادي: تقدر تضيف توكن العميل الخاص فوق وقت ما تحتاج ميتا ليه.',
+  'meta.own.noAssetsError': 'ميتا مرجعتش حسابات العميل ده. اتأكد إن التوكن اللي فوق توكن System user وبالصلاحيات الصح.',
 };

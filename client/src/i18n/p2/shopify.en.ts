@@ -46,5 +46,6 @@ export const shopifyEn = {
   'meta.own.saved': "Client's token saved - pick their accounts below", 'meta.own.removed': "Removed - this client uses the agency connection again",
   'meta.own.removeConfirm': "Remove {client}'s own Meta token? They go back to the agency connection and their accounts need to be picked again.",
   'meta.own.badge': 'Own token: {name} ••••{hint}', 'meta.own.agencyBadge': 'Agency connection', 'meta.own.noAccess': 'No Meta access yet',
-  'meta.own.noAssets': "No Meta access for this client yet. Add the client's own token above, or connect the agency token in Meta → Setup.",
+  'meta.own.noAssets': "No Meta access for this client yet. That's fine: you can add the client's own token above whenever you need Meta for them.",
+  'meta.own.noAssetsError': "Meta did not return this client's accounts. Check that the token above is a system user token with the right permissions.",
 };

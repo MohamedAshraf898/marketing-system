@@ -117,7 +117,7 @@ function LinksCard() {
 export function MetaAccessBadge({ row, agency }: { row: MetaLinkRow; agency: boolean }) {
   const { t } = useI18n();
   if (row.link?.ownToken) return <Badge tone="violet" dot={false}>{t('meta.own.badge', { name: row.link.tokenUserName ?? '', hint: row.link.tokenHint ?? '' })}</Badge>;
-  return agency ? <Badge tone="neutral" dot={false}>{t('meta.own.agencyBadge')}</Badge> : <Badge tone="amber" dot={false}>{t('meta.own.noAccess')}</Badge>;
+  return agency ? <Badge tone="neutral" dot={false}>{t('meta.own.agencyBadge')}</Badge> : <Badge tone="neutral" dot={false}>{t('meta.own.noAccess')}</Badge>;
 }
 
 /** The client's own Meta token: add, replace or remove (then the agency connection is used again). */
@@ -155,10 +155,12 @@ function OwnTokenSection({ row }: { row: MetaLinkRow }) {
 
 export function LinkModal({ row, onClose }: { row: MetaLinkRow; onClose: () => void }) {
   const { t } = useI18n();
-  const assets = useApi<{ item: MetaAssets }>('/meta/assets', { clientId: row.clientId });
   // the row as it is now (the token section changes it while the window is open)
-  const links = useApi<{ items: MetaLinkRow[] }>('/meta/links');
+  const links = useApi<{ agencyConnected: boolean; items: MetaLinkRow[] }>('/meta/links');
   const live = links.data?.items.find((r) => r.clientId === row.clientId) ?? row;
+  // Meta access is optional: without a token (own or agency) there is simply nothing to pick yet
+  const hasAccess = !!live.link?.ownToken || !!links.data?.agencyConnected;
+  const assets = useApi<{ item: MetaAssets }>('/meta/assets', { clientId: row.clientId }, { enabled: hasAccess });
   const [f, setF] = useState({ adAccountId: row.link?.adAccountId ?? '', pageId: row.link?.pageId ?? '', instagramId: row.link?.instagramId ?? '' });
   const a = assets.data?.item;
   const igOptions = (a?.pages ?? []).flatMap((p) => (p.instagram ? [{ ...p.instagram, page: p.name }] : []));
@@ -172,9 +174,9 @@ export function LinkModal({ row, onClose }: { row: MetaLinkRow; onClose: () => v
   };
   return (
     <Modal open onClose={onClose} title={t('meta.links.editTitle', { client: row.companyName })} description={t('meta.links.editHint')}
-      footer={<><Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button><Button onClick={() => save.mutate(undefined)} loading={save.isPending}>{t('meta.links.saveAndSync')}</Button></>}>
+      footer={<><Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>{hasAccess ? <Button onClick={() => save.mutate(undefined)} loading={save.isPending}>{t('meta.links.saveAndSync')}</Button> : <Button onClick={onClose}>{t('common.close')}</Button>}</>}>
       <OwnTokenSection row={live} />
-      {assets.isError ? <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">{t('meta.own.noAssets')}</p> : assets.isLoading ? <SkeletonRows rows={3} /> : (
+      {!hasAccess ? <p className="mt-4 rounded-xl bg-zinc-50 px-4 py-3 text-sm text-zinc-600">{t('meta.own.noAssets')}</p> : assets.isError ? <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">{t('meta.own.noAssetsError')}</p> : assets.isLoading ? <SkeletonRows rows={3} /> : (
         <div className="mt-4 grid gap-4">
           <Field label={t('meta.adAccount')}>{(id) => (
             <Select id={id} value={f.adAccountId} onChange={(e) => setF((s) => ({ ...s, adAccountId: e.target.value }))}>
