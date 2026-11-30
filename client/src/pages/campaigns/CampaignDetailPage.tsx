@@ -4,7 +4,7 @@ import { ArrowLeft, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { CAMPAIGN_STATUSES } from '@shared/enums';
 import { api } from '@/api/client';
 import { useAction, useApi } from '@/api/hooks';
-import type { Campaign } from '@/api/types';
+import type { Campaign, ReportsResponse } from '@/api/types';
 import { useAuth } from '@/auth/AuthContext';
 import { useI18n } from '@/i18n';
 import { Button } from '@/components/ui/Button';
@@ -16,6 +16,8 @@ import { Tabs } from '@/components/ui/Tabs';
 import { StatusBadge } from '@/components/ui/Badge';
 import { BudgetBar } from '@/components/shared/Media';
 import { MetricTiles } from '@/components/shared/Metrics';
+import { RangePicker, useRange } from '@/components/shared/RangePicker';
+import { META_CURRENCY, useMoneyIn } from '@/lib/money';
 import { CreativesPanel } from '@/components/panels/CreativesPanel';
 import { DeliverablesPanel } from '@/components/panels/DeliverablesPanel';
 import { FilesPanel } from '@/components/panels/FilesPanel';
@@ -48,6 +50,10 @@ export function CampaignDetailPage() {
   const [params, setParams] = useSearchParams();
   const [modal, setModal] = useState<Modal>(null);
   const q = useApi<{ item: Campaign }>(`/campaigns/${id}`);
+  // results for the period picked on the overview (all time by default); Meta campaigns are shown in AED
+  const range = useRange('all');
+  const results = useApi<ReportsResponse>('/reports', { campaignId: id, ...range.dates, pageSize: 1 });
+  const aed = useMoneyIn(META_CURRENCY);
   const staff = user?.role !== 'CLIENT';
   const isAdmin = user?.role === 'ADMIN';
   const tab: Tab = TABS.includes(params.get('tab') as Tab) ? (params.get('tab') as Tab) : 'overview';
@@ -62,6 +68,7 @@ export function CampaignDetailPage() {
   if (!c) return <div className="space-y-4"><Skeleton className="h-20 w-full" /><Skeleton className="h-72 w-full" /></div>;
 
   const counts = c.counts;
+  const money = c.platform === 'META' ? aed : (n: number, o?: { compact?: boolean; decimals?: number }) => fmt.money(n, o);
   return (
     <div>
       <div className="mb-3">{back}</div>
@@ -105,7 +112,8 @@ export function CampaignDetailPage() {
 
       {tab === 'overview' && (
         <div className="space-y-5">
-          {c.metrics && (counts?.reports ?? 0) > 0 ? <MetricTiles m={c.metrics} /> : (
+          {(counts?.reports ?? 0) > 0 && <RangePicker range={range} withAll />}
+          {(counts?.reports ?? 0) > 0 && (results.data?.summary ?? c.metrics) ? <MetricTiles m={(results.data?.summary ?? c.metrics)!} money={money} /> : (
             <Card><CardBody className="text-sm text-zinc-500">{t('campaign.noReportsYet')}</CardBody></Card>
           )}
           <div className="grid gap-5 lg:grid-cols-3">
@@ -125,8 +133,8 @@ export function CampaignDetailPage() {
             <Card>
               <CardHeader title={t('campaign.budgetSpent')} />
               <CardBody>
-                <p className="text-2xl font-semibold tracking-tight text-zinc-900 tabular">{fmt.money(c.spent)}</p>
-                <p className="mt-1 text-sm text-zinc-500 tabular">{t('campaign.ofBudget', { budget: fmt.money(c.budget) })}</p>
+                <p className="text-2xl font-semibold tracking-tight text-zinc-900 tabular">{money(c.spent)}</p>
+                <p className="mt-1 text-sm text-zinc-500 tabular">{t('campaign.ofBudget', { budget: money(c.budget) })}</p>
                 <div className="mt-4"><BudgetBar spent={c.spent} budget={c.budget} /></div>
                 <p className="mt-2 text-xs text-zinc-500 tabular">{c.budget > 0 ? t('campaign.percentUsed', { pct: fmt.number(Math.round((c.spent / c.budget) * 100)) }) : ''}</p>
               </CardBody>
@@ -137,7 +145,7 @@ export function CampaignDetailPage() {
 
       {tab === 'creatives' && c.platform === 'META' && <CreativesPanel campaignId={id} />}
       {tab === 'deliverables' && <DeliverablesPanel campaignId={id} toolbar={staff && <Button variant="brand" icon={<Plus className="size-4" />} onClick={() => setModal('deliverable')}>{t('deliverable.new')}</Button>} />}
-      {tab === 'reports' && <ReportsPanel campaignId={id} toolbar={staff && <Button variant="brand" icon={<Plus className="size-4" />} onClick={() => setModal('report')}>{t('report.new')}</Button>} />}
+      {tab === 'reports' && <ReportsPanel campaignId={id} currency={c.platform === 'META' ? META_CURRENCY : undefined} toolbar={staff && <Button variant="brand" icon={<Plus className="size-4" />} onClick={() => setModal('report')}>{t('report.new')}</Button>} />}
       {tab === 'files' && <FilesPanel campaignId={id} toolbar={staff && <Button variant="brand" icon={<Upload className="size-4" />} onClick={() => setModal('upload')}>{t('file.upload')}</Button>} />}
       {tab === 'requests' && <RequestsPanel campaignId={id} toolbar={<Button variant="brand" icon={<Plus className="size-4" />} onClick={() => setModal('request')}>{t('request.new')}</Button>} />}
 

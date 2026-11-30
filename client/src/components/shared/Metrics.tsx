@@ -2,18 +2,20 @@ import type { Metrics } from '@/api/types';
 import { useI18n } from '@/i18n';
 
 /** The ten report metrics as a tile grid. All numbers come from real report rows. */
-export function MetricTiles({ m, compact }: { m: Metrics; compact?: boolean }) {
+type Money = (n: number, o?: { compact?: boolean; decimals?: number }) => string;
+export function MetricTiles({ m, compact, money }: { m: Metrics; compact?: boolean; money?: Money }) {
   const { t, fmt } = useI18n();
+  const $ = money ?? ((n, o) => fmt.money(n, o));
   const items: Array<[string, string]> = [
-    [t('metric.spend'), fmt.money(m.spend)],
+    [t('metric.spend'), $(m.spend)],
     [t('metric.reach'), fmt.compact(m.reach)],
     [t('metric.impressions'), fmt.compact(m.impressions)],
     [t('metric.clicks'), fmt.number(m.clicks)],
     [t('metric.ctr'), fmt.percent(m.ctr)],
-    [t('metric.cpc'), fmt.money(m.cpc, { decimals: 2 })],
-    [t('metric.cpm'), fmt.money(m.cpm, { decimals: 2 })],
+    [t('metric.cpc'), $(m.cpc, { decimals: 2 })],
+    [t('metric.cpm'), $(m.cpm, { decimals: 2 })],
     [t('metric.conversions'), fmt.number(m.conversions)],
-    [t('metric.conversionValue'), fmt.money(m.conversionValue)],
+    [t('metric.conversionValue'), $(m.conversionValue)],
     [t('metric.roas'), fmt.ratio(m.roas)],
   ];
   return (

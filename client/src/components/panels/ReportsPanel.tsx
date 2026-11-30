@@ -18,13 +18,17 @@ import { Pagination } from '@/components/ui/Pagination';
 import { MetricTiles } from '@/components/shared/Metrics';
 import { SERIES, SeriesChart } from '@/components/shared/Charts';
 import { useCampaignOptions, useClientOptions } from '@/components/shared/options';
+import { useMoneyIn } from '@/lib/money';
 import { ComparisonCard } from '@/components/insights/ComparisonCard';
 
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 
 /** Real report rows only: filters, KPI tiles, four charts and the daily table. */
-export function ReportsPanel({ campaignId: fixedCampaign, clientId: fixedClient, toolbar }: { campaignId?: string; clientId?: string; toolbar?: ReactNode }) {
+export function ReportsPanel({ campaignId: fixedCampaign, clientId: fixedClient, toolbar, currency }: { campaignId?: string; clientId?: string; toolbar?: ReactNode; currency?: string }) {
   const { t, fmt, locale } = useI18n();
+  // a Meta campaign is reported in the ad account's currency (AED), the rest in the app's
+  const inCurrency = useMoneyIn(currency ?? null);
+  const money = currency ? inCurrency : (n: number, o?: { compact?: boolean; decimals?: number }) => fmt.money(n, o);
   const { user, can } = useAuth();
   const staff = user?.role !== 'CLIENT';
   const [clientPick, setClientId] = useState('');
@@ -105,9 +109,9 @@ export function ReportsPanel({ campaignId: fixedCampaign, clientId: fixedClient,
         <EmptyState icon={BarChart3} title={t('report.empty')} description={from || to || effectiveCampaign || clientId ? t('common.noResultsHint') : t('report.emptyHint')} />
       ) : (
         <div className="space-y-5">
-          <MetricTiles m={d.summary} />
+          <MetricTiles m={d.summary} money={money} />
           <div className="grid gap-5 lg:grid-cols-2">
-            <Card><CardHeader title={t('report.chartSpend')} /><CardBody><SeriesChart data={d.series} dataKey="spend" kind="area" color={SERIES.blue} name={t('metric.spend')} format={(n) => fmt.money(n)} /></CardBody></Card>
+            <Card><CardHeader title={t('report.chartSpend')} /><CardBody><SeriesChart data={d.series} dataKey="spend" kind="area" color={SERIES.blue} name={t('metric.spend')} format={(n) => money(n)} /></CardBody></Card>
             <Card><CardHeader title={t('report.chartClicks')} /><CardBody><SeriesChart data={d.series} dataKey="clicks" kind="bar" color={SERIES.aqua} name={t('metric.clicks')} format={(n) => fmt.number(n)} /></CardBody></Card>
             <Card><CardHeader title={t('report.chartConversions')} /><CardBody><SeriesChart data={d.series} dataKey="conversions" kind="bar" color={SERIES.orange} name={t('metric.conversions')} format={(n) => fmt.number(n)} /></CardBody></Card>
             <Card><CardHeader title={t('report.chartRoas')} /><CardBody><SeriesChart data={d.series} dataKey="roas" kind="line" color={SERIES.violet} name={t('metric.roas')} format={(n) => fmt.ratio(n)} /></CardBody></Card>
@@ -120,7 +124,7 @@ export function ReportsPanel({ campaignId: fixedCampaign, clientId: fixedClient,
               rowKey={(r) => r.id}
               columns={[
                 { key: 'date', header: t('report.date'), primary: true, cell: (r) => <div><p className="font-medium text-zinc-900">{fmt.date(r.date)}</p>{(!fixedCampaign) && <p className="text-xs font-normal text-zinc-500">{[staff ? r.client?.companyName : null, r.campaign?.name].filter(Boolean).join(' · ')}</p>}</div> },
-                { key: 'spend', header: t('metric.spend'), align: 'end', cell: (r) => <span className="tabular">{fmt.money(r.spend, { decimals: 2 })}</span> },
+                { key: 'spend', header: t('metric.spend'), align: 'end', cell: (r) => <span className="tabular">{money(r.spend, { decimals: 2 })}</span> },
                 { key: 'impr', header: t('metric.impressions'), align: 'end', hideOnTablet: true, cell: (r) => <span className="tabular">{fmt.number(r.impressions)}</span> },
                 { key: 'clicks', header: t('metric.clicks'), align: 'end', cell: (r) => <span className="tabular">{fmt.number(r.clicks)}</span> },
                 { key: 'ctr', header: t('metric.ctr'), align: 'end', hideOnTablet: true, hideOnMobile: true, cell: (r) => <span className="tabular">{fmt.percent(r.ctr)}</span> },
