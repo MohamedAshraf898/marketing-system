@@ -439,6 +439,11 @@ async function createTaskFor(ctx: Ctx, body: z.infer<typeof createSchema>) {
     const parent = await findTask(ctx.scope, links.parentId);
     if (!taskAccess(ctx.scope, parent).canWork) throw Errors.forbidden();
   }
+  // a client's work starts only once its onboarding is marked done
+  if (links.clientId) {
+    const c = await prisma.client.findUnique({ where: { id: links.clientId }, select: { onboardingStatus: true } });
+    if (c && c.onboardingStatus !== 'COMPLETED') throw Errors.conflict('ONBOARDING_NOT_DONE', 'Finish this client\'s onboarding before adding tasks.');
+  }
   const work = await resolveWorkLinks(ctx.scope, links.clientId, body);
 
   const assignees = [...new Set([...(body.assigneeIds ?? []), ...(body.assignedToId ? [body.assignedToId] : [])])];

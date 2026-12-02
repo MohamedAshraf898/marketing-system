@@ -31,6 +31,8 @@ export function OnboardingPanel({ clientId }: { clientId: string }) {
   const [toDelete, setToDelete] = useState<OnboardingItemRow | null>(null);
   const q = useApi<OnboardingResponse>(`/clients/${clientId}/onboarding`, undefined, { enabled: staff });
   const start = useAction(() => api.post(`/clients/${clientId}/onboarding/start`, {}), { success: t('crm.onb.started') });
+  const complete = useAction(() => api.post(`/clients/${clientId}/onboarding/complete`, {}), { success: t('crm.onb.completed') });
+  const doneButton = canManage && <Button variant="brand" icon={<Check className="size-4" />} loading={complete.isPending} onClick={() => complete.mutate(undefined)}>{t('crm.onb.complete')}</Button>;
   const toggle = useAction((i: OnboardingItemRow) => api.patch(`/onboarding/${i.id}`, { done: !i.done }));
   const remove = useAction((i: OnboardingItemRow) => api.del(`/onboarding/${i.id}`), { success: t('crm.onb.deleted'), onSuccess: () => setToDelete(null) });
 
@@ -39,11 +41,13 @@ export function OnboardingPanel({ clientId }: { clientId: string }) {
   if (q.isLoading || !q.data) return <div className="space-y-3"><Skeleton className="h-24 w-full" /><Skeleton className="h-64 w-full" /></div>;
   const { items, progress, onboardingStatus } = q.data;
 
+  const locked = onboardingStatus !== 'COMPLETED';
+
   if (!items.length) {
     return (
       <EmptyState
-        icon={ClipboardList} title={t('crm.onb.empty')} description={t('crm.onb.emptyHint')}
-        action={canManage ? <div className="flex flex-wrap justify-center gap-2"><Button variant="brand" loading={start.isPending} onClick={() => start.mutate(undefined)}>{t('crm.onb.start')}</Button><Button variant="secondary" onClick={() => setEditing('new')}>{t('crm.onb.addItem')}</Button></div> : undefined}
+        icon={ClipboardList} title={t('crm.onb.empty')} description={`${t('crm.onb.emptyHint')} ${locked ? t('crm.onb.tasksLocked') : ''}`}
+        action={canManage ? <div className="flex flex-wrap justify-center gap-2"><Button variant="secondary" loading={start.isPending} onClick={() => start.mutate(undefined)}>{t('crm.onb.start')}</Button><Button variant="secondary" onClick={() => setEditing('new')}>{t('crm.onb.addItem')}</Button>{locked && doneButton}</div> : undefined}
       />
     );
   }
@@ -64,6 +68,12 @@ export function OnboardingPanel({ clientId }: { clientId: string }) {
             {t('crm.onb.doneOf', { done: fmt.number(progress.done), total: fmt.number(progress.total) })}
             {progress.overdue > 0 && <span className="ms-2 font-medium text-rose-600">{t('crm.onb.overdueCount', { n: fmt.number(progress.overdue) })}</span>}
           </p>
+          {locked && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 px-3.5 py-3 text-[13px] text-amber-900">
+              <span className="inline-flex items-center gap-2"><Lock className="size-4 shrink-0" />{t('crm.onb.tasksLocked')}</span>
+              {doneButton}
+            </div>
+          )}
         </CardBody>
       </Card>
 

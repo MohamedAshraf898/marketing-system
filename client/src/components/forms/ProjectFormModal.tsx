@@ -25,7 +25,6 @@ export function ProjectFormModal({ open, onClose, project, defaultClientId }: { 
     startDate: project?.startDate?.slice(0, 10) ?? '',
     dueDate: project?.dueDate?.slice(0, 10) ?? '',
     projectManagerId: project?.projectManagerId ?? '',
-    budget: project?.budget != null ? String(project.budget) : '',
     visibleToClient: project?.visibleToClient ?? true,
   });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
@@ -38,7 +37,6 @@ export function ProjectFormModal({ open, onClose, project, defaultClientId }: { 
         name: f.name, description: f.description || null, status: f.status, priority: f.priority,
         startDate: f.startDate || null, dueDate: f.dueDate || null,
         projectManagerId: f.projectManagerId || null,
-        budget: f.budget !== '' ? Number(f.budget) : null,
         visibleToClient: f.visibleToClient,
       };
       return editing
@@ -79,8 +77,7 @@ export function ProjectFormModal({ open, onClose, project, defaultClientId }: { 
             </Select>
           )}
         </Field>
-        <Field label={t('work.project.budget')} error={err('budget')} hint={t('common.optional')}>{(id) => <Input id={id} type="number" min={0} step="0.01" dir="ltr" value={f.budget} onChange={(e) => set('budget', e.target.value)} invalid={!!errs.budget} className="text-start" />}</Field>
-        <div className="flex items-end pb-2.5"><Checkbox checked={f.visibleToClient} onChange={(e) => set('visibleToClient', e.target.checked)} label={t('work.project.visibleToClient')} /></div>
+        <div className="flex items-center sm:col-span-2"><Checkbox checked={f.visibleToClient} onChange={(e) => set('visibleToClient', e.target.checked)} label={t('work.project.visibleToClient')} /></div>
         <Field label={t('common.description')} error={err('description')} className="sm:col-span-2">{(id) => <Textarea id={id} value={f.description} onChange={(e) => set('description', e.target.value)} />}</Field>
         <button type="submit" className="hidden" />
       </form>

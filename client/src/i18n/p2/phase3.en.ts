@@ -193,7 +193,7 @@ export const phase3En = {
   // ── errors / validation ──
   'error.ALREADY_CHECKED_IN': 'You already checked in today.', 'error.STILL_CHECKED_IN': 'Check out of your previous day first.', 'error.NOT_CHECKED_IN': 'You are not checked in.',
   'error.BREAK_ALREADY_STARTED': 'You are already on a break.', 'error.NO_BREAK_RUNNING': 'You are not on a break.', 'error.TOO_MANY_BREAKS': 'Too many breaks today.',
-  'error.ATTENDANCE_EXISTS': 'This day already has a record - correct it instead.', 'error.LEAVE_OVERLAP': 'You already have leave for these dates.',
+  'error.ATTENDANCE_EXISTS': 'This day already has a record - correct it instead.', 'error.ONBOARDING_NOT_DONE': 'Finish this client\'s onboarding first (Client → Onboarding → Onboarding done), then add tasks.', 'error.LEAVE_OVERLAP': 'You already have leave for these dates.',
   'error.DEFAULT_SCHEDULE': 'Choose another default schedule first.', 'error.TASK_BLOCKED': 'This task is waiting for its blocking tasks to be completed.',
   'error.DEPENDENCY_EXISTS': 'These tasks are already linked.', 'error.DEPENDENCY_CYCLE': 'That would create a circular dependency.',
   'validation.too_deep': 'Subtasks cannot be nested deeper.', 'validation.needs_client': 'Link the task to a client first.', 'validation.task_not_shared': 'Share the task with the client first.',

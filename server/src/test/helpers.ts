@@ -38,8 +38,8 @@ export async function buildWorld() {
   const mkUser = (name: string, email: string, role: 'ADMIN' | 'TEAM' | 'CLIENT', clientId?: string) =>
     prisma.user.create({ data: { name, email, role, clientId: clientId ?? null, passwordHash: hash } });
 
-  const clientA = await prisma.client.create({ data: { name: 'Alice A', companyName: 'Alpha Co', email: 'a@alpha.test' } });
-  const clientB = await prisma.client.create({ data: { name: 'Bob B', companyName: 'Beta Co', email: 'b@beta.test' } });
+  const clientA = await prisma.client.create({ data: { name: 'Alice A', companyName: 'Alpha Co', email: 'a@alpha.test', onboardingStatus: 'COMPLETED' } });
+  const clientB = await prisma.client.create({ data: { name: 'Bob B', companyName: 'Beta Co', email: 'b@beta.test', onboardingStatus: 'COMPLETED' } });
 
   const admin = await mkUser('Admin', 'admin@t.test', 'ADMIN');
   const teamA = await mkUser('Team A', 'teama@t.test', 'TEAM');

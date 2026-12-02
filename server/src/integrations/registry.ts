@@ -11,6 +11,8 @@ export const registerAnalyticsConnector = (c: AnalyticsConnector) => void analyt
 export const listAnalyticsConnectors = () => [...analytics];
 export const registerChannel = (c: OutboundChannel) => void channels.push(c);
 
+export const hasChannels = () => channels.some((c) => c.isConfigured());
+
 /** Called for every in-app notification. With no channels registered this does nothing. */
 export async function dispatchToChannels(message: OutboundMessage): Promise<void> {
   await Promise.allSettled(channels.filter((c) => c.isConfigured()).map((c) => c.send(message)));

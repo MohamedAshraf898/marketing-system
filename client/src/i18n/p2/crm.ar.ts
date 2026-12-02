@@ -80,6 +80,9 @@ export const crmAr: Record<keyof typeof crmEn, string> = {
   'crm.note.updated': 'تم تحديث الملاحظة',
 
   // ── onboarding checklist ──
+  'crm.onb.complete': 'تمت التهيئة',
+  'crm.onb.completed': 'تم إنهاء التهيئة - أصبح بإمكانك إضافة المهام',
+  'crm.onb.tasksLocked': 'لا يمكن إضافة مهام لهذا العميل إلا بعد إنهاء التهيئة.',
   'crm.onb.addItem': 'إضافة بند',
   'crm.onb.added': 'تمت إضافة البند',
   'crm.onb.assignedTo': 'مُسندة إلى {name}',

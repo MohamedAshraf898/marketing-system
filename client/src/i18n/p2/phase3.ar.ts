@@ -180,7 +180,7 @@ export const phase3Ar: Record<keyof typeof phase3En, string> = {
 
   'error.ALREADY_CHECKED_IN': 'سجّلت حضورك اليوم بالفعل.', 'error.STILL_CHECKED_IN': 'سجّل انصرافك من اليوم السابق أولًا.', 'error.NOT_CHECKED_IN': 'لم تسجّل حضورك.',
   'error.BREAK_ALREADY_STARTED': 'أنت في استراحة بالفعل.', 'error.NO_BREAK_RUNNING': 'لست في استراحة.', 'error.TOO_MANY_BREAKS': 'عدد كبير جدًا من الاستراحات اليوم.',
-  'error.ATTENDANCE_EXISTS': 'لهذا اليوم سجل بالفعل - صحّحه بدلًا من ذلك.', 'error.LEAVE_OVERLAP': 'لديك إجازة في هذه التواريخ بالفعل.',
+  'error.ATTENDANCE_EXISTS': 'لهذا اليوم سجل بالفعل - صحّحه بدلًا من ذلك.', 'error.ONBOARDING_NOT_DONE': 'أنهِ تهيئة هذا العميل أولًا (العميل ← التهيئة ← تمت التهيئة)، ثم أضف المهام.', 'error.LEAVE_OVERLAP': 'لديك إجازة في هذه التواريخ بالفعل.',
   'error.DEFAULT_SCHEDULE': 'اختر جدولًا افتراضيًا آخر أولًا.', 'error.TASK_BLOCKED': 'هذه المهمة بانتظار اكتمال المهام التي تحجبها.',
   'error.DEPENDENCY_EXISTS': 'هذه المهام مرتبطة بالفعل.', 'error.DEPENDENCY_CYCLE': 'سيؤدي ذلك إلى اعتمادية دائرية.',
   'validation.too_deep': 'لا يمكن تداخل المهام الفرعية أكثر من ذلك.', 'validation.needs_client': 'اربط المهمة بعميل أولًا.', 'validation.task_not_shared': 'شارك المهمة مع العميل أولًا.',

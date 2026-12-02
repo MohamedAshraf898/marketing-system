@@ -26,6 +26,7 @@ export const coreEn = {
   'auditAction.INTERNAL_NOTE_UPDATED': 'Internal note edited',
   'auditAction.INTERNAL_NOTE_DELETED': 'Internal note deleted',
   'auditAction.ONBOARDING_STARTED': 'Onboarding started',
+  'auditAction.ONBOARDING_COMPLETED': 'Onboarding marked done',
   'auditAction.ONBOARDING_ITEM_ADDED': 'Onboarding item added',
   'auditAction.ONBOARDING_ITEM_UPDATED': 'Onboarding item updated',
   'auditAction.ONBOARDING_ITEM_DELETED': 'Onboarding item removed',

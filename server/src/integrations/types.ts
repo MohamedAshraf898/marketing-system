@@ -48,6 +48,8 @@ export interface OutboundMessage {
   locale: string; // "en" | "ar"
   type: string; // notification type, e.g. DELIVERABLE_SUBMITTED
   data: Record<string, unknown>;
+  entity?: string; // what the notification is about (task, request ...) - used for the link
+  entityId?: string | null;
 }
 
 /** Email / WhatsApp / Slack delivery for notifications. */

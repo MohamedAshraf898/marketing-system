@@ -27,6 +27,7 @@ export const coreAr: Record<keyof typeof coreEn, string> = {
   'auditAction.INTERNAL_NOTE_UPDATED': 'تعديل ملاحظة داخلية',
   'auditAction.INTERNAL_NOTE_DELETED': 'حذف ملاحظة داخلية',
   'auditAction.ONBOARDING_STARTED': 'بدء التهيئة',
+  'auditAction.ONBOARDING_COMPLETED': 'اكتملت التهيئة',
   'auditAction.ONBOARDING_ITEM_ADDED': 'إضافة بند تهيئة',
   'auditAction.ONBOARDING_ITEM_UPDATED': 'تحديث بند تهيئة',
   'auditAction.ONBOARDING_ITEM_DELETED': 'حذف بند تهيئة',

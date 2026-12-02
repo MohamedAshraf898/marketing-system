@@ -1,7 +1,8 @@
 import type { Permission } from '../../../shared/src/permissions';
 import { effectivePermissions } from '../authz/permissions';
 import { prisma } from '../db';
-import { dispatchToChannels } from '../integrations/registry';
+import '../integrations/email';
+import { dispatchToChannels, hasChannels } from '../integrations/registry';
 
 export interface NotificationInput {
   type: string; // NEW_REQUEST | DELIVERABLE_SUBMITTED | DELIVERABLE_APPROVED | CHANGES_REQUESTED | REQUEST_STATUS_CHANGED | REQUEST_ASSIGNED | NEW_COMMENT
@@ -55,15 +56,15 @@ export async function notify(recipientIds: string[], input: NotificationInput, a
         data: JSON.stringify(input.data),
       })),
     });
-    // Future: Email / WhatsApp / Slack. No-op until a channel is registered.
-    void (async () => {
-      const users = await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, email: true, locale: true } });
+    // Email (when configured). Awaited, not fire-and-forget: Cloudflare Workers stop unfinished work after the response.
+    if (hasChannels()) {
+      const users = await prisma.user.findMany({ where: { id: { in: ids }, status: 'ACTIVE' }, select: { id: true, name: true, email: true, locale: true } });
       await Promise.all(
         users.map((u) =>
-          dispatchToChannels({ recipient: { id: u.id, name: u.name, email: u.email }, locale: u.locale, type: input.type, data: input.data }),
+          dispatchToChannels({ recipient: { id: u.id, name: u.name, email: u.email }, locale: u.locale, type: input.type, data: input.data, entity: input.entity, entityId: input.entityId }),
         ),
-      );
-    })().catch(() => undefined);
+      ).catch((err) => console.error('[notify] channels failed', err));
+    }
   } catch (err) {
     console.error('[notify] failed', err);
   }

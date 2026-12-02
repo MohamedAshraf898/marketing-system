@@ -139,6 +139,24 @@ clientOnboardingRouter.post(
   }),
 );
 
+/** "Onboarding done": ticks every open checklist item and marks the client COMPLETED, which unlocks its tasks. */
+clientOnboardingRouter.post(
+  '/complete',
+  requirePerm('onboarding.manage'),
+  asyncHandler(async (req, res) => {
+    const ctx = ctxOf(req);
+    const client = await findStaffClient(ctx.scope, idParam(req, 'clientId'));
+    const ticked = await prisma.$transaction(async (tx) => {
+      const r = await tx.onboardingItem.updateMany({ where: { clientId: client.id, done: false }, data: { done: true, completedAt: new Date(), completedById: ctx.user.id } });
+      await tx.client.update({ where: { id: client.id }, data: { onboardingStatus: 'COMPLETED' } });
+      return r.count;
+    });
+    await audit(ctx, 'ONBOARDING_COMPLETED', 'client', client.id, { client: client.companyName, itemsTicked: ticked }, { clientId: client.id });
+    const o = await overview(client.id);
+    res.json({ items: o.items, progress: o.progress, onboardingStatus: o.client.onboardingStatus, meta: { total: o.items.length } });
+  }),
+);
+
 // ───────────────────────── /onboarding ─────────────────────────
 
 /** Dashboard: clients that are being onboarded (or still have unfinished checklist items), with progress. */

@@ -78,6 +78,9 @@ export const crmEn = {
   'crm.note.updated': 'Note updated',
 
   // ── onboarding checklist ──
+  'crm.onb.complete': 'Onboarding done',
+  'crm.onb.completed': 'Onboarding marked done - tasks are unlocked',
+  'crm.onb.tasksLocked': 'Tasks for this client can only be added after onboarding is marked done.',
   'crm.onb.addItem': 'Add item',
   'crm.onb.added': 'Item added',
   'crm.onb.assignedTo': 'Assigned to {name}',
