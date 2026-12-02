@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { formatMoney } from '@/lib/money';
 import { en, type TKey } from './en';
 import { ar } from './ar';
 import type { Locale } from '@shared/enums';
@@ -81,13 +82,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     const fmt: Formatters = {
       number: (n, opts) => new Intl.NumberFormat(tag, opts).format(n),
       compact: (n) => iso(new Intl.NumberFormat(latin, { notation: 'compact', maximumFractionDigits: 1 }).format(n)),
-      money: (n, o) =>
-        iso(new Intl.NumberFormat(latin, {
-          style: 'currency', currency, currencyDisplay: 'narrowSymbol',
-          notation: o?.compact ? 'compact' : 'standard',
-          maximumFractionDigits: o?.decimals ?? (o?.compact ? 1 : Math.abs(n) >= 1000 ? 0 : 2),
-          minimumFractionDigits: o?.decimals ?? 0,
-        }).format(n)),
+      money: (n, o) => iso(formatMoney(n, o)),
       percent: (n, decimals = 2) => iso(`${new Intl.NumberFormat(latin, { maximumFractionDigits: decimals, minimumFractionDigits: 0 }).format(n)}%`),
       ratio: (n) => iso(`${new Intl.NumberFormat(latin, { maximumFractionDigits: 2, minimumFractionDigits: 2 }).format(n)}x`),
       date: (d) => (d ? dfShort.format(asDate(d)) : '—'),
