@@ -19,6 +19,7 @@
     const items = t('ticker');
     const row = items.map((s) => `<span>${s}</span>`).join('');
     document.getElementById('ticker').innerHTML = row + row; // twice for a seamless loop
+    document.dispatchEvent(new CustomEvent('og:lang'));
   }
   document.getElementById('langBtn').addEventListener('click', () => {
     lang = lang === 'ar' ? 'en' : 'ar';
@@ -38,7 +39,8 @@
 
   // ── reveal on scroll ──
   const targets = document.querySelectorAll('.section-head, .card, .step, .why-list li, .contact-item, .why-copy, .request-copy');
-  if ('IntersectionObserver' in window) {
+  const animated = window.gsap && window.ScrollTrigger && document.documentElement.classList.contains('anim');
+  if (!animated && 'IntersectionObserver' in window) {
     targets.forEach((el) => el.classList.add('reveal'));
     const io = new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.12 });
     targets.forEach((el) => io.observe(el));

@@ -11,8 +11,16 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="animate.css" />
+  <script>if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('anim', 'loading');</script>
 </head>
 <body>
+  <div class="loader" id="loader" aria-hidden="true">
+    <div class="loader-panel lp-red"></div>
+    <div class="loader-panel lp-black"></div>
+    <div class="loader-inner"><span class="loader-mark">OG</span><span class="loader-num" id="loaderNum">0</span><span class="loader-bar"><i></i></span></div>
+  </div>
+  <div class="progress" aria-hidden="true"></div>
   <a class="skip" href="#request" data-i18n="nav.cta">Start a request</a>
 
   <header class="nav" id="top">
@@ -46,6 +54,21 @@
     <!-- HERO -->
     <section class="hero">
       <div class="hero-grid" aria-hidden="true"></div>
+      <div class="orbs" aria-hidden="true"><div class="orb orb1"></div><div class="orb orb2"></div></div>
+      <div class="dash" aria-hidden="true">
+        <div class="dash-head"><span data-i18n="dash.title">Live results</span><span class="dash-live"><i></i><span data-i18n="dash.live">Live</span></span></div>
+        <svg class="dash-chart" viewBox="0 0 300 120" preserveAspectRatio="none" dir="ltr">
+          <defs><linearGradient id="dashFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e10600" stop-opacity=".5"/><stop offset="1" stop-color="#e10600" stop-opacity="0"/></linearGradient></defs>
+          <path class="dash-area" d="M0,100 L30,92 L60,96 L90,78 L120,82 L150,60 L180,64 L210,42 L240,46 L270,22 L300,10 L300,120 L0,120 Z" fill="url(#dashFill)"/>
+          <path class="dash-line" d="M0,100 L30,92 L60,96 L90,78 L120,82 L150,60 L180,64 L210,42 L240,46 L270,22 L300,10" fill="none" stroke="#e10600" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+        </svg>
+        <div class="dash-bars">
+          <div class="dash-row"><span data-i18n="dash.spend">Ad spend</span><b><i style="--w:.45"></i></b></div>
+          <div class="dash-row"><span data-i18n="dash.leads">Leads</span><b><i style="--w:.72"></i></b></div>
+          <div class="dash-row"><span data-i18n="dash.sales">Sales</span><b><i style="--w:.9"></i></b></div>
+        </div>
+        <div class="dash-toast"><span class="dash-check">✓</span><span data-i18n="dash.toast">New request received</span></div>
+      </div>
       <div class="wrap hero-inner">
         <p class="eyebrow"><span class="dot"></span><span data-i18n="hero.eyebrow">Performance marketing agency · UAE</span></p>
         <h1 class="hero-title">
@@ -110,6 +133,10 @@
         </div>
       </div>
     </section>
+
+    <div class="mega" aria-hidden="true" dir="ltr">
+      <div class="mega-track"><span>OG Performance</span><span class="star">✦</span><span class="out">Growth system</span><span class="star">✦</span><span>From clicks to customers</span><span class="star">✦</span><span class="out">OG Performance</span></div>
+    </div>
 
     <!-- PROCESS -->
     <section class="section section-dark" id="process">
@@ -261,6 +288,9 @@
   </a>
 
   <script src="i18n.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
   <script src="app.js"></script>
+  <script src="animate.js"></script>
 </body>
 </html>
