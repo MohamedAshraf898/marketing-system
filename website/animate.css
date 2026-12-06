@@ -64,6 +64,8 @@ html[dir='rtl'] .dash-row b i { transform-origin: right; background: linear-grad
 .mega-track { display: flex; gap: 48px; width: max-content; font: 900 clamp(64px, 12vw, 170px)/1 'Inter', sans-serif; letter-spacing: -0.05em; text-transform: uppercase; white-space: nowrap; color: var(--black); }
 .mega-track .out { color: transparent; -webkit-text-stroke: 2px var(--red); }
 .mega-track .star { color: var(--red); }
+html[lang='ar'] .mega-track [data-i18n] { font-family: 'Cairo', sans-serif; letter-spacing: 0; line-height: 1.25; }
+html[lang='ar'] .mega-track .out[data-i18n] { color: var(--red); -webkit-text-stroke: 0; }
 
 /* ── kicker line ── */
 .anim .kicker::before { transform: scaleX(var(--k, 1)); transform-origin: left; }
