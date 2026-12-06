@@ -189,47 +189,6 @@
   gsap.to('.hero-inner', { yPercent: 28, autoAlpha: 0.15, ease: 'none', scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true } });
   if (dash) gsap.to(dash, { yPercent: -40, ease: 'none', scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true } });
 
-  // ══════════════ LOGO STAGE ══════════════
-  const stage = $('.logo-stage');
-  if (stage) {
-    const ds = $$('.ls-d', stage);
-    const inner = ds.map((d) => d.firstElementChild);
-    gsap.set(inner, { rotate: 45 });
-    const scatter = () => {
-      gsap.set(ds, {
-        x: () => gsap.utils.random(-0.55, 0.55) * innerWidth,
-        y: () => gsap.utils.random(-0.42, 0.42) * innerHeight,
-        rotate: () => gsap.utils.random(-540, 540),
-        scale: () => gsap.utils.random(2.5, 6),
-      });
-    };
-    scatter();
-    const ls = gsap.timeline({
-      defaults: { ease: 'none' },
-      scrollTrigger: { trigger: stage, start: 'top 85%', end: 'bottom bottom', scrub: 1 },
-    });
-    // diamonds and a soft glow are visible from the first pixel, so the section is never an empty black screen
-    ls.fromTo('.ls-letters', { clipPath: 'inset(0% 0% 0% 100%)', filter: 'blur(18px)', scale: 1.15 }, { clipPath: 'inset(0% 0% 0% 0%)', filter: 'blur(0px)', scale: 1, duration: 1.5, ease: 'power2.inOut' }, 0)
-      .to(ds, { x: 0, y: 0, rotate: 0, scale: 1, duration: 1.3, ease: 'expo.inOut', stagger: { each: 0.08, from: 'random' } }, 0.3)
-      .fromTo('.ls-glow', { scale: 0.55, autoAlpha: 0.45 }, { scale: 1, autoAlpha: 1, duration: 1.2, ease: 'power2.out' }, 1.1)
-      .fromTo('.ls-lines span', { scaleX: 0 }, { scaleX: 1, duration: 1, stagger: 0.12, ease: 'power3.out' }, 1.5)
-      .to(ds, { scale: 1.8, duration: 0.2, stagger: 0.04, ease: 'power2.out' }, 2.05)
-      .to(ds, { scale: 1, duration: 0.35, stagger: 0.04, ease: 'back.out(3)' }, 2.25)
-      .fromTo('.ls-tag', { y: 50, autoAlpha: 0, letterSpacing: () => (rtl() ? '0em' : '0.35em') }, { y: 0, autoAlpha: 1, letterSpacing: '0em', duration: 0.8, ease: 'power3.out' }, 2.2)
-      .to({}, { duration: 0.7 }); // the page ends on the finished logo
-    // the diamonds keep twinkling once they are in place
-    inner.forEach((b) => gsap.to(b, { scale: 1.35, duration: gsap.utils.random(0.6, 1.1), repeat: -1, yoyo: true, ease: 'sine.inOut', delay: gsap.utils.random(0, 1.5) }));
-    if (fine) {
-      const logo = $('.ls-logo');
-      stage.addEventListener('pointermove', (e) => {
-        const r = stage.getBoundingClientRect();
-        const px = (e.clientX - r.left) / r.width - 0.5, py = (e.clientY - r.top) / r.height - 0.5;
-        gsap.to(logo, { rotateY: px * 16, rotateX: -py * 12, transformPerspective: 1200, duration: 0.8, ease: 'power3.out', overwrite: 'auto' });
-        gsap.to('.ls-glow', { x: px * 120, y: py * 120, duration: 1.2, ease: 'power3.out', overwrite: 'auto' });
-      });
-    }
-  }
-
   // ticker: scroll speed skews it and speeds it up
   const track = $('#ticker');
   const tickerAnim = () => track.getAnimations?.()[0];

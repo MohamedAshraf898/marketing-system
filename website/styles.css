@@ -231,16 +231,3 @@ html[lang='ar'] .brand-word { font-family: 'Cairo', sans-serif; font-weight: 800
 .nav .brand, html[dir='rtl'] .nav .brand { padding: 0 22px; }
 .footer .brand-logo { height: 46px; }
 @media (max-width: 640px) { .brand-logo { height: 34px; } .nav .brand, html[dir='rtl'] .nav .brand { padding: 0 16px; } }
-
-/* ── logo stage ── */
-.logo-stage { position: relative; background: var(--black); color: #fff; overflow: hidden; }
-.ls-pin { position: relative; min-height: 100vh; min-height: 100svh; display: grid; place-items: center; align-content: center; gap: 44px; padding: 80px 16px; overflow: hidden; }
-.ls-glow { position: absolute; width: 900px; height: 900px; max-width: 160vw; max-height: 160vw; border-radius: 50%; background: radial-gradient(circle, rgba(225,6,0,.32), transparent 62%); pointer-events: none; }
-.ls-lines { position: absolute; inset: 0; pointer-events: none; }
-.ls-lines span { position: absolute; inset-inline: 0; height: 1px; background: linear-gradient(90deg, transparent, rgba(225,6,0,.55), transparent); transform-origin: center; }
-.ls-lines span:nth-child(1) { top: 22%; } .ls-lines span:nth-child(2) { top: 50%; opacity: .5; } .ls-lines span:nth-child(3) { top: 78%; }
-.ls-logo { position: relative; width: min(720px, 86vw); aspect-ratio: 236 / 103; }
-.ls-letters { display: block; width: 100%; height: 100%; filter: drop-shadow(0 0 40px rgba(255,255,255,.08)); }
-.ls-d { position: absolute; left: var(--x); top: var(--y); width: 3.4%; aspect-ratio: 1; margin: -1.7% 0 0 -1.7%; display: block; }
-.ls-d b { display: block; width: 100%; height: 100%; background: #ee1b24; transform: rotate(45deg); box-shadow: 0 0 18px rgba(238,27,36,.7); }
-.ls-tag { position: relative; font-size: clamp(18px, 2.6vw, 28px); font-weight: 800; color: rgba(255,255,255,.82); text-align: center; }
