@@ -216,9 +216,7 @@
       .to(ds, { scale: 1.8, duration: 0.2, stagger: 0.04, ease: 'power2.out' }, 2.05)
       .to(ds, { scale: 1, duration: 0.35, stagger: 0.04, ease: 'back.out(3)' }, 2.25)
       .fromTo('.ls-tag', { y: 50, autoAlpha: 0, letterSpacing: () => (rtl() ? '0em' : '0.35em') }, { y: 0, autoAlpha: 1, letterSpacing: '0em', duration: 0.8, ease: 'power3.out' }, 2.2)
-      .to({}, { duration: 0.7 })
-      .to('.ls-logo', { scale: 0.9, yPercent: -6, duration: 0.6, ease: 'power1.in' })
-      .to('.ls-tag', { autoAlpha: 0.4, duration: 0.6 }, '<');
+      .to({}, { duration: 0.7 }); // the page ends on the finished logo
     // the diamonds keep twinkling once they are in place
     inner.forEach((b) => gsap.to(b, { scale: 1.35, duration: gsap.utils.random(0.6, 1.1), repeat: -1, yoyo: true, ease: 'sine.inOut', delay: gsap.utils.random(0, 1.5) }));
     if (fine) {
