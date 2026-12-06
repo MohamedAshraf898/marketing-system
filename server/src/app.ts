@@ -9,6 +9,7 @@ import { originCheck } from './auth/middleware';
 import { config } from './config';
 import { ApiError, zodToFields } from './lib/errors';
 import { api } from './routes';
+import { publicRouter } from './routes/website';
 
 export function createApp() {
   const app = express();
@@ -42,6 +43,7 @@ export function createApp() {
   }));
   app.use(cookieParser());
 
+  app.use('/api/public', publicRouter); // the agency website (another origin): own CORS allow-list, no session
   app.use('/api', originCheck, api);
 
   // Production: serve the built web app from the same server (one process, one port).
