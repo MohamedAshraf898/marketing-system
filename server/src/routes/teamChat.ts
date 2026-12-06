@@ -11,7 +11,13 @@ import { prisma } from '../db';
 import { ctxOf, type Ctx } from '../lib/context';
 import { Errors } from '../lib/errors';
 import { asyncHandler, idParam, parse, qs } from '../lib/http';
+import { config } from '../config';
+import { storage } from '../storage';
+import { sendStored } from '../storage/sendStored';
+import { singleFile } from '../storage/uploadMiddleware';
+import { validateUpload } from '../storage/uploadRules';
 import { notify } from '../services/notifications';
+import { AUDIO_MIME } from '../../../shared/src/uploads';
 
 export const teamChatRouter = Router();
 teamChatRouter.use(authenticate, staffOnly);
@@ -74,6 +80,14 @@ async function unreadCounts(userId: string, memberships: TeamChannelMember[]): P
   return new Map(rows.map((r) => [r.channelId, r._count._all]));
 }
 
+const isVoice = (r: Pick<MsgRow, 'attachmentMime'>) => !!r.attachmentMime && AUDIO_MIME.includes(r.attachmentMime);
+
+/** The attachment of a message (download: GET /team-chat/channels/:id/messages/:messageId/attachment). */
+const attachmentOf = (r: MsgRow) =>
+  r.attachmentKey && !r.deletedAt
+    ? { name: r.attachmentName ?? 'file', mime: r.attachmentMime ?? 'application/octet-stream', size: r.attachmentSize ?? 0, voice: isVoice(r), durationMs: r.audioDurationMs }
+    : null;
+
 /** Messages with their sender and mentioned people (no relations on TeamMessage). */
 async function present(rows: MsgRow[]) {
   const ids = new Set<string>();
@@ -92,6 +106,7 @@ async function present(rows: MsgRow[]) {
       mentionAll: deleted ? false : r.mentionAll,
       mentions: deleted ? [] : jsonIds(r.mentions).map((id) => u.get(id)).filter((x): x is UserRow => !!x).map((m) => ({ id: m.id, name: m.name })),
       sender: s ? { id: s.id, name: s.name, avatar: s.avatar, jobTitle: s.jobTitle } : null,
+      attachment: attachmentOf(r),
     };
   });
 }
@@ -126,7 +141,11 @@ async function channelSummaries(userId: string, channels: TeamChannel[], members
       memberCount: members.length,
       members,
       other,
-      lastMessage: last ? { id: last.id, body: last.deletedAt ? '' : last.body, deleted: !!last.deletedAt, createdAt: last.createdAt, senderId: last.senderId, senderName: lastSender?.name ?? '' } : null,
+      lastMessage: last ? {
+        id: last.id, body: last.deletedAt ? '' : last.body, deleted: !!last.deletedAt, createdAt: last.createdAt, senderId: last.senderId, senderName: lastSender?.name ?? '',
+        voice: !last.deletedAt && !!last.attachmentKey && isVoice(last),
+        attachmentName: !last.deletedAt && last.attachmentKey ? last.attachmentName : null,
+      } : null,
     };
   });
 }
@@ -233,11 +252,13 @@ teamChatRouter.delete(
 );
 
 async function deleteChannel(id: string) {
+  const blobs = await prisma.teamMessage.findMany({ where: { channelId: id, attachmentKey: { not: null } }, select: { attachmentKey: true } });
   await prisma.$transaction([
     prisma.teamMessage.deleteMany({ where: { channelId: id } }),
     prisma.teamChannelMember.deleteMany({ where: { channelId: id } }),
     prisma.teamChannel.delete({ where: { id } }),
   ]);
+  await Promise.all(blobs.map((b) => storage.delete(b.attachmentKey!).catch(() => undefined)));
 }
 
 const addMembersSchema = z.object({ userIds: z.array(z.string().min(1).max(64)).min(1).max(200) }).strict();
@@ -368,9 +389,16 @@ teamChatRouter.get(
   }),
 );
 
+const MAX_VOICE_MS = 30 * 60 * 1000;
+// JSON, or multipart (field "file" + these fields as strings; mentions as a JSON array) for an attachment / voice message
+const jsonArray = (v: unknown) => {
+  if (typeof v !== 'string') return v;
+  try { return JSON.parse(v); } catch { return v; }
+};
 const sendSchema = z.object({
-  body: z.string().trim().min(1).max(8000),
-  mentions: z.array(z.string().min(1).max(64)).max(50).optional(),
+  body: z.string().trim().max(8000).default(''),
+  mentions: z.preprocess(jsonArray, z.array(z.string().min(1).max(64)).max(50)).optional(),
+  audioDurationMs: z.coerce.number().int().min(0).max(MAX_VOICE_MS).optional(),
 }).strict();
 
 /** Mentioned ids that really are members of the channel (others are ignored), never the sender. */
@@ -383,28 +411,47 @@ async function cleanMentions(channelId: string, senderId: string, ids: string[] 
 
 teamChatRouter.post(
   '/channels/:id/messages',
+  singleFile('file'),
   asyncHandler(async (req, res) => {
     const ctx = ctxOf(req);
     const { channel } = await memberChannel(idParam(req), ctx.user.id);
     const body = parse(sendSchema, req.body ?? {});
+    if (!body.body && !req.file) throw Errors.validation({ body: 'required' }); // text, or an attachment (voice: text optional)
+    const upload = req.file ? validateUpload(req.file, config.maxUploadBytes) : null;
+    const voice = !!upload && AUDIO_MIME.includes(upload.mime);
     const mentions = await cleanMentions(channel.id, ctx.user.id, body.mentions);
     const mentionAll = channel.kind === 'GROUP' && ALL_RE.test(body.body);
-    const row = await prisma.teamMessage.create({
-      data: { channelId: channel.id, senderId: ctx.user.id, body: body.body, mentions: mentions.length ? JSON.stringify(mentions) : null, mentionAll },
-    });
+    if (upload) await storage.put(upload.storageKey, req.file!.buffer, { contentType: upload.mime });
+    let row: MsgRow;
+    try {
+      row = await prisma.teamMessage.create({
+        data: {
+          channelId: channel.id, senderId: ctx.user.id, body: body.body, mentions: mentions.length ? JSON.stringify(mentions) : null, mentionAll,
+          ...(upload ? {
+            attachmentKey: upload.storageKey, attachmentName: upload.displayName, attachmentMime: upload.mime, attachmentSize: req.file!.size,
+            audioDurationMs: voice ? (body.audioDurationMs ?? null) : null,
+          } : {}),
+        },
+      });
+    } catch (err) {
+      if (upload) await storage.delete(upload.storageKey).catch(() => undefined); // no orphan blobs
+      throw err;
+    }
     await prisma.$transaction([
       prisma.teamChannel.update({ where: { id: channel.id }, data: { lastMessageAt: row.createdAt } }),
       // the sender has read everything up to their own message
       prisma.teamChannelMember.update({ where: { channelId_userId: { channelId: channel.id, userId: ctx.user.id } }, data: { lastReadAt: row.createdAt } }),
     ]);
 
-    const preview = body.body.replace(/\s+/g, ' ').slice(0, 120);
+    // a voice message without text: the bell / email show "🎤 Voice message" in the reader's language (data.voice)
+    const preview = (body.body || (voice ? '' : `📎 ${upload?.displayName ?? ''}`)).replace(/\s+/g, ' ').slice(0, 120);
+    const extra = voice ? { voice: true } : {};
     const channelName = channel.kind === 'GROUP' ? (channel.name ?? '') : ctx.user.name;
     const members = (await prisma.teamChannelMember.findMany({ where: { channelId: channel.id }, select: { userId: true } })).map((m) => m.userId);
     const mentioned = new Set(mentionAll ? members : mentions);
     mentioned.delete(ctx.user.id);
     if (mentioned.size) {
-      await notify([...mentioned], { type: 'TEAM_CHAT_MENTION', entity: 'team_chat', entityId: channel.id, data: { sender: ctx.user.name, channel: channelName, preview } }, ctx.user.id);
+      await notify([...mentioned], { type: 'TEAM_CHAT_MENTION', entity: 'team_chat', entityId: channel.id, data: { sender: ctx.user.name, channel: channelName, preview, ...extra } }, ctx.user.id);
     }
     if (channel.kind === 'DIRECT') {
       // at most one DM notification per sender -> recipient per 10 minutes (a mention already told them)
@@ -416,7 +463,7 @@ teamChatRouter.post(
         });
         const skip = new Set(recent.map((n) => n.userId));
         const to = others.filter((id) => !skip.has(id));
-        if (to.length) await notify(to, { type: 'TEAM_CHAT_DM', entity: 'team_chat', entityId: channel.id, data: { sender: ctx.user.name, preview } }, ctx.user.id);
+        if (to.length) await notify(to, { type: 'TEAM_CHAT_DM', entity: 'team_chat', entityId: channel.id, data: { sender: ctx.user.name, preview, ...extra } }, ctx.user.id);
       }
     }
     const [item] = await present([row]);
@@ -424,7 +471,7 @@ teamChatRouter.post(
   }),
 );
 
-const editSchema = z.object({ body: z.string().trim().min(1).max(8000), mentions: z.array(z.string().min(1).max(64)).max(50).optional() }).strict();
+const editSchema = z.object({ body: z.string().trim().max(8000), mentions: z.array(z.string().min(1).max(64)).max(50).optional() }).strict();
 
 async function ownMessage(ctx: Ctx, channelId: string, messageId: string) {
   const { channel } = await memberChannel(channelId, ctx.user.id);
@@ -441,6 +488,7 @@ teamChatRouter.patch(
     const ctx = ctxOf(req);
     const { channel, msg } = await ownMessage(ctx, idParam(req), idParam(req, 'messageId'));
     const body = parse(editSchema, req.body ?? {});
+    if (!body.body && !msg.attachmentKey) throw Errors.validation({ body: 'required' }); // a caption may be removed, a text not
     const mentions = body.mentions ? await cleanMentions(channel.id, ctx.user.id, body.mentions) : jsonIds(msg.mentions);
     const row = await prisma.teamMessage.update({
       where: { id: msg.id },
@@ -457,7 +505,9 @@ teamChatRouter.delete(
   asyncHandler(async (req, res) => {
     const ctx = ctxOf(req);
     const { msg } = await ownMessage(ctx, idParam(req), idParam(req, 'messageId'));
-    const row = await prisma.teamMessage.update({ where: { id: msg.id }, data: { deletedAt: new Date() } });
+    const row = await prisma.teamMessage.update({ where: { id: msg.id }, data: { deletedAt: new Date(), attachmentKey: null } });
+    // the attachment goes away with the message (it can no longer be downloaded anyway)
+    if (msg.attachmentKey) await storage.delete(msg.attachmentKey).catch(() => undefined);
     const [item] = await present([row]);
     res.json({ item });
   }),
@@ -472,5 +522,17 @@ teamChatRouter.post(
     const now = new Date();
     await prisma.teamChannelMember.update({ where: { channelId_userId: { channelId: channel.id, userId: user.id } }, data: { lastReadAt: now } });
     res.json({ ok: true, readAt: now });
+  }),
+);
+
+/** GET /team-chat/channels/:id/messages/:messageId/attachment[?inline=1] -> the message's file (members only, else 404). */
+teamChatRouter.get(
+  '/channels/:id/messages/:messageId/attachment',
+  asyncHandler(async (req, res) => {
+    const { user } = ctxOf(req);
+    const { channel } = await memberChannel(idParam(req), user.id);
+    const msg = await prisma.teamMessage.findFirst({ where: { id: idParam(req, 'messageId'), channelId: channel.id, deletedAt: null } });
+    if (!msg?.attachmentKey) throw Errors.notFound();
+    await sendStored(req, res, { key: msg.attachmentKey, mime: msg.attachmentMime ?? 'application/octet-stream', fileName: msg.attachmentName ?? 'file', inline: req.query.inline === '1' });
   }),
 );

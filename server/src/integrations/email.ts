@@ -23,7 +23,8 @@ export function notificationSentence(locale: string, type: string, data: Record<
   let s = tr(`notif.${type}`);
   if (!s) return type;
   for (const [k, v] of Object.entries(data ?? {})) {
-    const val = k === 'status' ? label('requestStatus', v) : k === 'kind' && type.startsWith('STAFF_REQUEST_') ? label('staffRequestType', v) : k === 'decision' ? label('leaveStatus', v) : k === 'taskStatus' || (k === 'from' && type === 'TASK_STATUS_CHANGED') ? label('taskStatus', v) : String(v ?? '');
+    // a voice message without text (chat / team chat): "🎤 Voice message" in the reader's language
+    const val = k === 'preview' && data.voice && !v ? tr('chat.voiceMessage') ?? '' : k === 'status' ? label('requestStatus', v) : k === 'kind' && type.startsWith('STAFF_REQUEST_') ? label('staffRequestType', v) : k === 'decision' ? label('leaveStatus', v) : k === 'taskStatus' || (k === 'from' && type === 'TASK_STATUS_CHANGED') ? label('taskStatus', v) : String(v ?? '');
     s = s.replaceAll(`{${k}}`, val);
   }
   return s;

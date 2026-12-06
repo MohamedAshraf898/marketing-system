@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { prisma } from '../db';
-import { buildWorld, loginAs, type Agent, type World } from './helpers';
+import { buildWorld, loginAs, tinyPng, type Agent, type World } from './helpers';
 
 let w: World;
 let admin: Agent;
@@ -247,5 +247,105 @@ describe('team chat: messages', () => {
     const { default: request } = await import('supertest');
     const { app } = await import('./helpers');
     expect((await request(app).get('/api/team-chat/unread')).status).toBe(401);
+  });
+});
+
+const fakeWebm = () => Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(1024, 3)]);
+
+describe('team chat: voice messages and attachments', () => {
+  let groupId: string;
+  let voiceId: string;
+
+  beforeAll(async () => {
+    const g = await teamA.post('/api/team-chat/groups').send({ name: 'Voice', memberIds: [w.teamB.id] });
+    groupId = g.body.item.id;
+  });
+
+  const url = (messageId: string, ch = groupId) => `/api/team-chat/channels/${ch}/messages/${messageId}/attachment`;
+
+  it('sends a voice message (multipart, empty text) with its duration', async () => {
+    const r = await teamA.post(`/api/team-chat/channels/${groupId}/messages`)
+      .field('body', '')
+      .field('audioDurationMs', '3500')
+      .attach('file', fakeWebm(), { filename: 'voice.webm', contentType: 'audio/webm;codecs=opus' });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    voiceId = r.body.item.id;
+    expect(r.body.item.body).toBe('');
+    expect(r.body.item.attachment).toEqual({ name: 'voice.webm', mime: 'audio/webm', size: 4 + 1024, voice: true, durationMs: 3500 });
+    const list = await teamB.get('/api/team-chat/channels');
+    const ch = list.body.items.find((c: { id: string }) => c.id === groupId);
+    expect(ch.lastMessage).toMatchObject({ body: '', voice: true, attachmentName: 'voice.webm' });
+  });
+
+  it('members download it (Range supported); non-members and other channels get 404', async () => {
+    const full = await teamB.get(url(voiceId)).query({ inline: '1' }).buffer(true);
+    expect(full.status).toBe(200);
+    expect(full.headers['content-type']).toBe('audio/webm');
+    expect(full.headers['content-length']).toBe(String(4 + 1024));
+    expect(full.headers['content-disposition']).toMatch(/^inline/);
+    const part = await teamB.get(url(voiceId)).set('Range', 'bytes=4-');
+    expect(part.status).toBe(206);
+    expect(part.headers['content-range']).toBe(`bytes 4-1027/${4 + 1024}`);
+    expect((await teamC.get(url(voiceId))).status).toBe(404);
+    expect((await admin.get(url(voiceId))).status).toBe(404); // not a member, even as ADMIN
+    expect((await alice.get(url(voiceId))).status).toBe(403); // clients never reach team chat
+    // the message id through a channel the user IS a member of, but that does not hold it
+    const own = await teamC.post('/api/team-chat/groups').send({ name: 'Solo', memberIds: [] });
+    expect((await teamC.get(url(voiceId, own.body.item.id))).status).toBe(404);
+    // a text message has no attachment
+    const txt = await teamA.post(`/api/team-chat/channels/${groupId}/messages`).send({ body: 'plain' });
+    expect((await teamA.get(url(txt.body.item.id))).status).toBe(404);
+  });
+
+  it('voice-only DM notification says "voice" (rendered in the reader\'s language)', async () => {
+    const dm = await teamC.post('/api/team-chat/direct').send({ userId: w.admin.id });
+    const r = await teamC.post(`/api/team-chat/channels/${dm.body.item.id}/messages`).field('audioDurationMs', '900').attach('file', fakeWebm(), { filename: 'v.webm', contentType: 'audio/webm' });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    const n = await prisma.notification.findFirst({ where: { userId: w.admin.id, type: 'TEAM_CHAT_DM', entityId: dm.body.item.id } });
+    expect(JSON.parse(n!.data!)).toMatchObject({ voice: true, preview: '' });
+    const { notificationSentence } = await import('../integrations/email');
+    expect(notificationSentence('en', 'TEAM_CHAT_DM', JSON.parse(n!.data!))).toContain('Voice message');
+    expect(notificationSentence('ar', 'TEAM_CHAT_DM', JSON.parse(n!.data!))).toContain('رسالة صوتية');
+  });
+
+  it('general attachments: an image with a caption and mentions', async () => {
+    const r = await teamB.post(`/api/team-chat/channels/${groupId}/messages`)
+      .field('body', '@Team A look')
+      .field('mentions', JSON.stringify([w.teamA.id]))
+      .attach('file', tinyPng(), { filename: 'shot.png', contentType: 'image/png' });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(r.body.item.attachment).toMatchObject({ name: 'shot.png', mime: 'image/png', voice: false, durationMs: null });
+    expect(r.body.item.mentions).toEqual([{ id: w.teamA.id, name: 'Team A' }]);
+    const dl = await teamA.get(url(r.body.item.id));
+    expect(dl.status).toBe(200);
+    expect(dl.headers['content-disposition']).toMatch(/^attachment/);
+    // a caption of an attachment may be removed; a plain text message cannot become empty
+    expect((await teamB.patch(`/api/team-chat/channels/${groupId}/messages/${r.body.item.id}`).send({ body: '' })).status).toBe(200);
+    const txt = await teamB.post(`/api/team-chat/channels/${groupId}/messages`).send({ body: 'text' });
+    expect((await teamB.patch(`/api/team-chat/channels/${groupId}/messages/${txt.body.item.id}`).send({ body: '' })).status).toBe(400);
+  });
+
+  it('empty body is allowed only with an attachment; disallowed types are rejected and nothing is stored', async () => {
+    const count = await prisma.teamMessage.count({ where: { channelId: groupId } });
+    expect((await teamA.post(`/api/team-chat/channels/${groupId}/messages`).send({ body: '' })).status).toBe(400);
+    expect((await teamA.post(`/api/team-chat/channels/${groupId}/messages`).field('body', '').field('audioDurationMs', '1000')).status).toBe(400);
+    const exe = await teamA.post(`/api/team-chat/channels/${groupId}/messages`).attach('file', Buffer.from('MZ\x90\x00'), { filename: 'run.exe', contentType: 'application/octet-stream' });
+    expect(exe.status).toBe(400);
+    const svg = await teamA.post(`/api/team-chat/channels/${groupId}/messages`).attach('file', Buffer.from('<svg/>'), { filename: 'x.svg', contentType: 'image/svg+xml' });
+    expect(svg.status).toBe(400);
+    const fake = await teamA.post(`/api/team-chat/channels/${groupId}/messages`).attach('file', Buffer.from('<html><script>1</script></html>'), { filename: 'v.webm', contentType: 'audio/webm' });
+    expect(fake.status).toBe(400);
+    expect(fake.body.error.code).toBe('FILE_CONTENT_MISMATCH');
+    expect((await teamC.post(`/api/team-chat/channels/${groupId}/messages`).attach('file', fakeWebm(), { filename: 'v.webm', contentType: 'audio/webm' })).status).toBe(404);
+    expect(await prisma.teamMessage.count({ where: { channelId: groupId } })).toBe(count);
+  });
+
+  it('deleting the message removes the attachment', async () => {
+    const del = await teamA.delete(`/api/team-chat/channels/${groupId}/messages/${voiceId}`);
+    expect(del.status).toBe(200);
+    expect(del.body.item.attachment).toBeNull();
+    expect((await teamB.get(url(voiceId))).status).toBe(404);
+    const row = await prisma.teamMessage.findUnique({ where: { id: voiceId } });
+    expect(row?.attachmentKey).toBeNull();
   });
 });

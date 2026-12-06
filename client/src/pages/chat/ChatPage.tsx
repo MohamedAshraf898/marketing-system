@@ -79,7 +79,7 @@ function StaffChat() {
             ) : (
               items.map((c) => {
                 const last = c.lastMessage;
-                const lastText = last ? `${last.sender?.id === user?.id ? `${t('chat.you')}: ` : ''}${last.body || `📎 ${last.file?.fileName ?? t('chat.attachment')}`}` : t('chat.noMessagesYet');
+                const lastText = last ? `${last.sender?.id === user?.id ? `${t('chat.you')}: ` : ''}${last.body || (last.file?.fileType.startsWith('audio/') ? t('chat.voiceMessage') : `📎 ${last.file?.fileName ?? t('chat.attachment')}`)}` : t('chat.noMessagesYet');
                 return (
                   <button
                     key={c.clientId}

@@ -7,7 +7,12 @@ import type { Readable } from 'node:stream';
  */
 export interface StorageProvider {
   put(key: string, data: Buffer, opts: { contentType: string }): Promise<void>;
-  get(key: string): Promise<{ stream: Readable; size: number }>;
+  /** The object (or the inclusive byte range [start, end] of it); `size` is the length of what is returned. */
+  get(key: string, range?: ByteRange): Promise<{ stream: Readable; size: number }>;
+  /** Total size in bytes (404 when missing). */
+  size(key: string): Promise<number>;
   delete(key: string): Promise<void>;
   exists(key: string): Promise<boolean>;
 }
+
+export interface ByteRange { start: number; end: number }

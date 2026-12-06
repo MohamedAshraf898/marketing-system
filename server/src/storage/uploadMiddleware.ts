@@ -5,7 +5,7 @@ import { ApiError, Errors } from '../lib/errors';
 
 const uploader = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: config.maxUploadBytes, files: 1, fields: 20, fieldSize: 10_000 },
+  limits: { fileSize: config.maxUploadBytes, files: 1, fields: 20, fieldSize: 40_000 /* an 8000-character chat caption in Arabic is ~16 KB */ },
 });
 
 /** Accepts a single multipart field called "file" and maps multer errors to friendly API errors. */

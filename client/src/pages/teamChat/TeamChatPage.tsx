@@ -167,7 +167,7 @@ function ChannelRow({ c, active, onClick }: { c: TeamChannel; active: boolean; o
   const { user } = useAuth();
   const last = c.lastMessage;
   const who = last ? (last.senderId === user?.id ? `${t('teamChat.you')}: ` : c.kind === 'GROUP' ? `${last.senderName.split(' ')[0]}: ` : '') : '';
-  const lastText = last ? `${who}${last.deleted ? t('teamChat.deleted') : last.body}` : t('teamChat.noMessagesYet');
+  const lastText = last ? `${who}${last.deleted ? t('teamChat.deleted') : last.body || (last.voice ? t('teamChat.voiceMessage') : last.attachmentName ? `📎 ${last.attachmentName}` : '')}` : t('teamChat.noMessagesYet');
   return (
     <button onClick={onClick} className={cx('flex w-full items-center gap-3 px-3 py-2.5 text-start transition hover:bg-zinc-50', active && 'bg-brand-50/60 hover:bg-brand-50/60')}>
       <ChannelAvatar c={c} />

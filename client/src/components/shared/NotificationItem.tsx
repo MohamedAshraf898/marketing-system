@@ -74,7 +74,8 @@ export function useNotificationText() {
     if (!has(key)) return n.type;
     const params: Record<string, string | number> = {};
     for (const [k, v] of Object.entries(n.data ?? {})) {
-      params[k] = k === 'status' ? label('requestStatus', String(v)) : k === 'kind' && n.type.startsWith('STAFF_REQUEST_') ? label('staffRequestType', String(v)) : k === 'decision' ? label('leaveStatus', String(v)) : k === 'taskStatus' || (k === 'from' && n.type === 'TASK_STATUS_CHANGED') ? label('taskStatus', String(v)) : v;
+      // a voice message without text (chat / team chat): "🎤 Voice message" in the reader's language
+      params[k] = k === 'preview' && n.data?.voice && !v ? t('chat.voiceMessage') : k === 'status' ? label('requestStatus', String(v)) : k === 'kind' && n.type.startsWith('STAFF_REQUEST_') ? label('staffRequestType', String(v)) : k === 'decision' ? label('leaveStatus', String(v)) : k === 'taskStatus' || (k === 'from' && n.type === 'TASK_STATUS_CHANGED') ? label('taskStatus', String(v)) : v;
     }
     return t(key, params);
   };

@@ -21,6 +21,7 @@ export const teamChatAr: Record<keyof typeof teamChatEn, string> = {
   'teamChat.createGroup': 'إنشاء المجموعة', 'teamChat.startChat': 'اختر زميلًا لمراسلته', 'teamChat.selected': 'تم اختيار {n}',
   'teamChat.mentionAll': 'تنبيه كل أعضاء المجموعة', 'teamChat.sendFailed': 'تعذر إرسال الرسالة',
   'teamChat.inactive': 'غير نشط', 'teamChat.directWith': 'رسالة مباشرة', 'teamChat.unread': '{n} غير مقروءة',
+  'teamChat.attach': 'إرفاق ملف', 'teamChat.removeFile': 'إزالة الملف', 'teamChat.voiceMessage': '🎤 رسالة صوتية',
   'notif.TEAM_CHAT_MENTION': 'أشار إليك {sender} في {channel}: {preview}',
   'notif.TEAM_CHAT_DM': 'أرسل لك {sender} رسالة: {preview}',
 };

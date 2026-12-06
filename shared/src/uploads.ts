@@ -9,10 +9,17 @@ export const ALLOWED_UPLOADS: Record<string, string[]> = {
   '.gif': ['image/gif'],
   '.webp': ['image/webp'],
   '.pdf': ['application/pdf'],
-  '.mp4': ['video/mp4'],
+  '.mp4': ['video/mp4', 'audio/mp4'],
   '.mov': ['video/quicktime'],
-  '.webm': ['video/webm'],
-  '.mp3': ['audio/mpeg'],
+  '.webm': ['video/webm', 'audio/webm'],
+  '.mp3': ['audio/mpeg', 'audio/mp3'],
+  // audio (voice messages: Chrome/Firefox record webm/ogg, Safari records mp4 -> .m4a)
+  '.m4a': ['audio/mp4', 'audio/x-m4a', 'audio/m4a', 'audio/aac'],
+  '.aac': ['audio/aac', 'audio/x-aac'],
+  '.ogg': ['audio/ogg', 'application/ogg'],
+  '.oga': ['audio/ogg'],
+  '.opus': ['audio/ogg', 'audio/opus'],
+  '.wav': ['audio/wav', 'audio/x-wav', 'audio/wave'],
   '.txt': ['text/plain'],
   '.csv': ['text/csv', 'application/vnd.ms-excel', 'text/plain'],
   '.doc': ['application/msword'],
@@ -25,6 +32,12 @@ export const ALLOWED_UPLOADS: Record<string, string[]> = {
 };
 
 /** Types the browser may render inline (previews). Everything else is forced to download. */
-export const INLINE_SAFE_MIME = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'application/pdf', 'video/mp4', 'video/webm'];
+export const INLINE_SAFE_MIME = [
+  'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'application/pdf', 'video/mp4', 'video/webm',
+  'audio/webm', 'audio/mp4', 'audio/x-m4a', 'audio/m4a', 'audio/mpeg', 'audio/mp3', 'audio/ogg', 'audio/opus', 'audio/aac', 'audio/x-aac', 'audio/wav', 'audio/x-wav', 'audio/wave',
+];
+
+/** Audio types a voice message may have (codec parameters stripped). */
+export const AUDIO_MIME = ['audio/webm', 'audio/mp4', 'audio/x-m4a', 'audio/m4a', 'audio/mpeg', 'audio/mp3', 'audio/ogg', 'audio/opus', 'audio/aac', 'audio/x-aac', 'audio/wav', 'audio/x-wav', 'audio/wave'];
 
 export const ACCEPT_ATTR = Object.keys(ALLOWED_UPLOADS).join(',');

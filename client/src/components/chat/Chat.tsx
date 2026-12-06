@@ -13,6 +13,7 @@ import { EmptyState, ErrorState, Spinner } from '@/components/ui/Feedback';
 import { Linkify } from '@/components/ui/Linkify';
 import { useToast } from '@/components/ui/Toast';
 import { cx } from '@/components/ui/cx';
+import { MicButton, VoicePlayer, VoiceRecorderBar, useVoiceRecorder, type VoiceRecording } from './Voice';
 
 // ───────────────────────── types ─────────────────────────
 
@@ -21,6 +22,7 @@ export interface ChatMessageRow {
   id: string; clientId: string; body: string; createdAt: string;
   sender: (ChatPerson & { fromClient: boolean }) | null;
   file: { id: string; fileName: string; fileType: string; size: number } | null;
+  audioDurationMs?: number | null; // voice message (file is the recording)
 }
 export interface ChatThreadResponse {
   items: ChatMessageRow[]; hasMore: boolean;
@@ -243,6 +245,23 @@ export function ChatThread({ clientId, header = 'agency', className }: { clientI
     }
   };
 
+  const sendVoice = async ({ file: audio, durationMs }: VoiceRecording) => {
+    try {
+      const form = new FormData();
+      form.append('file', audio);
+      const up = await api.upload<{ item: { id: string } }>(`/chat/${clientId}/files`, form);
+      const res = await api.post<{ item: ChatMessageRow }>(`/chat/${clientId}/messages`, { body: '', fileId: up.item.id, audioDurationMs: durationMs });
+      stickToBottom.current = true;
+      setMessages((prev) => mergeById(prev, [res.item]));
+      lastId.current = res.item.id;
+      refreshUnread();
+    } catch (err) {
+      toast.error(errorText(t, err) || t('chat.sendFailed'));
+    }
+  };
+  const recorder = useVoiceRecorder(sendVoice);
+  const recording = recorder.state === 'recording' || recorder.state === 'sending';
+
   const pickFile = async (f: File | undefined) => {
     if (!f) return;
     const bad = precheckFile(f, MAX_UPLOAD_MB);
@@ -320,7 +339,18 @@ export function ChatThread({ clientId, header = 'agency', className }: { clientI
                 <Fragment key={m.id}>
                   {newDay && <ChatDayDivider label={dayLabel(m.createdAt)} />}
                   <ChatBubbleRow mine={mine} grouped={grouped} name={name} avatar={m.sender?.avatar} createdAt={m.createdAt} time={timeFmt.format(new Date(m.createdAt))}>
-                    {m.file && <Attachment clientId={clientId} file={m.file} mine={mine} />}
+                    {m.file && (
+                      <ChatAttachment
+                        href={fileUrl(clientId, m.file.id)}
+                        inlineHref={fileUrl(clientId, m.file.id, true)}
+                        name={m.file.fileName}
+                        mime={m.file.fileType}
+                        size={m.file.size}
+                        durationMs={m.audioDurationMs}
+                        seed={m.id}
+                        mine={mine}
+                      />
+                    )}
                     {m.body && <p dir="auto" className="whitespace-pre-wrap break-words"><Linkify text={m.body} /></p>}
                   </ChatBubbleRow>
                 </Fragment>
@@ -338,6 +368,7 @@ export function ChatThread({ clientId, header = 'agency', className }: { clientI
             <button onClick={() => setFile(null)} aria-label={t('chat.removeFile')} className="text-zinc-500 hover:text-zinc-900"><X className="size-3.5" /></button>
           </div>
         )}
+        {recording ? <VoiceRecorderBar recorder={recorder} /> : (
         <div className="flex items-end gap-2">
           <input ref={fileInput} type="file" className="hidden" onChange={(e) => void pickFile(e.target.files?.[0])} />
           <IconButton label={t('chat.attach')} onClick={() => fileInput.current?.click()} disabled={uploading || status !== 'ready'} className="shrink-0">
@@ -355,15 +386,20 @@ export function ChatThread({ clientId, header = 'agency', className }: { clientI
             disabled={status !== 'ready'}
             className="min-h-10 flex-1 resize-none rounded-xl border border-line-strong bg-white px-3 py-2 text-[14px] leading-relaxed text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-brand-400 focus:ring-2 focus:ring-brand-100"
           />
-          <button
-            onClick={() => void send()}
-            disabled={sending || uploading || (!text.trim() && !file)}
-            aria-label={t('chat.send')}
-            className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white shadow-sm transition hover:bg-brand-700 disabled:opacity-40"
-          >
-            {sending ? <Spinner className="size-4 text-white" /> : <SendHorizontal className="size-[18px] rtl:-scale-x-100" />}
-          </button>
+          {!text.trim() && !file && !sending ? (
+            <MicButton recorder={recorder} disabled={uploading || status !== 'ready'} />
+          ) : (
+            <button
+              onClick={() => void send()}
+              disabled={sending || uploading || (!text.trim() && !file)}
+              aria-label={t('chat.send')}
+              className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white shadow-sm transition hover:bg-brand-700 disabled:opacity-40"
+            >
+              {sending ? <Spinner className="size-4 text-white" /> : <SendHorizontal className="size-[18px] rtl:-scale-x-100" />}
+            </button>
+          )}
         </div>
+        )}
         <p className="mt-1 hidden text-[11px] text-zinc-400 sm:block">{t('chat.hint')}</p>
       </div>
     </div>
@@ -412,20 +448,24 @@ export function ChatBubbleRow({ mine, grouped, name, avatar, createdAt, time, me
   );
 }
 
-function Attachment({ clientId, file, mine }: { clientId: string; file: NonNullable<ChatMessageRow['file']>; mine: boolean }) {
+/** A chat attachment: voice player for audio, inline image, otherwise a download chip (client chat + team chat). */
+export function ChatAttachment({ href, inlineHref, name, mime, size, durationMs, seed, mine }: {
+  href: string; inlineHref: string; name: string; mime: string; size: number; durationMs?: number | null; seed: string; mine: boolean;
+}) {
   const { fmt } = useI18n();
-  if (file.fileType.startsWith('image/')) {
+  if (mime.startsWith('audio/')) return <VoicePlayer src={inlineHref} durationMs={durationMs} mine={mine} seed={seed} />;
+  if (mime.startsWith('image/')) {
     return (
-      <a href={fileUrl(clientId, file.id, true)} target="_blank" rel="noopener noreferrer" className="mb-1 block">
-        <img src={fileUrl(clientId, file.id, true)} alt={file.fileName} loading="lazy" className="max-h-60 max-w-full rounded-xl object-cover" />
+      <a href={inlineHref} target="_blank" rel="noopener noreferrer" className="mb-1 block">
+        <img src={inlineHref} alt={name} loading="lazy" className="max-h-60 max-w-full rounded-xl object-cover" />
       </a>
     );
   }
   return (
-    <a href={fileUrl(clientId, file.id)} className={cx('mb-1 flex items-center gap-2 rounded-xl px-2.5 py-2 text-[13px]', mine ? 'bg-white/15 hover:bg-white/25' : 'bg-zinc-100 hover:bg-zinc-200')}>
+    <a href={href} className={cx('mb-1 flex items-center gap-2 rounded-xl px-2.5 py-2 text-[13px]', mine ? 'bg-white/15 hover:bg-white/25' : 'bg-zinc-100 hover:bg-zinc-200')}>
       <FileText className="size-4 shrink-0" />
-      <span className="min-w-0 truncate font-medium">{file.fileName}</span>
-      <span className={cx('shrink-0 text-[11px]', mine ? 'text-white/70' : 'text-zinc-500')}>{fmt.bytes(file.size)}</span>
+      <span dir="auto" className="min-w-0 truncate font-medium">{name}</span>
+      <span className={cx('shrink-0 text-[11px]', mine ? 'text-white/70' : 'text-zinc-500')}>{fmt.bytes(size)}</span>
     </a>
   );
 }

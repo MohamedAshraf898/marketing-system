@@ -1847,12 +1847,13 @@ model ServiceOrder {
 
 // Client <-> agency chat: one conversation per client.
 model ChatMessage {
-  id        String   @id @default(cuid())
-  clientId  String
-  senderId  String
-  body      String
-  fileId    String?
-  createdAt DateTime @default(now())
+  id              String   @id @default(cuid())
+  clientId        String
+  senderId        String
+  body            String
+  fileId          String?
+  createdAt       DateTime @default(now())
+  audioDurationMs Int? // voice message length (the attachment is an audio file)
 
   @@index([clientId, createdAt])
 }
@@ -1911,16 +1912,22 @@ model TeamChannelMember {
 }
 
 model TeamMessage {
-  id         String    @id @default(cuid())
-  channelId  String
-  senderId   String
-  body       String
-  mentions   String? // JSON array of user ids
-  mentionAll Boolean   @default(false) // @all / @everyone in a group
-  fileId     String?
-  editedAt   DateTime?
-  deletedAt  DateTime?
-  createdAt  DateTime  @default(now())
+  id              String    @id @default(cuid())
+  channelId       String
+  senderId        String
+  body            String
+  mentions        String? // JSON array of user ids
+  mentionAll      Boolean   @default(false) // @all / @everyone in a group
+  fileId          String? // unused (team chat files are not File rows: they need no client)
+  editedAt        DateTime?
+  deletedAt       DateTime?
+  createdAt       DateTime  @default(now())
+  // attachment stored directly in object storage (voice message, image, document)
+  attachmentKey   String?
+  attachmentName  String?
+  attachmentMime  String?
+  attachmentSize  Int?
+  audioDurationMs Int? // voice message length
 
   @@index([channelId, createdAt])
 }

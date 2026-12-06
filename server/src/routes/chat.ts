@@ -19,8 +19,9 @@ import { asyncHandler, idParam, parse, qs } from '../lib/http';
 import { storage } from '../storage';
 import { singleFile } from '../storage/uploadMiddleware';
 import { validateUpload } from '../storage/uploadRules';
+import { sendStored } from '../storage/sendStored';
 import { notify } from '../services/notifications';
-import { INLINE_SAFE_MIME } from '../../../shared/src/uploads';
+import { AUDIO_MIME } from '../../../shared/src/uploads';
 
 export const chatRouter = Router();
 chatRouter.use(authenticate);
@@ -57,7 +58,7 @@ async function findChatClient(scope: Scope, clientId: string) {
   return client;
 }
 
-type MsgRow = { id: string; clientId: string; senderId: string; body: string; fileId: string | null; createdAt: Date };
+type MsgRow = { id: string; clientId: string; senderId: string; body: string; fileId: string | null; audioDurationMs: number | null; createdAt: Date };
 
 /** Adds the sender and the attachment to raw rows (no relations on ChatMessage). */
 async function present(rows: MsgRow[]) {
@@ -75,6 +76,7 @@ async function present(rows: MsgRow[]) {
       id: r.id, clientId: r.clientId, body: r.body, createdAt: r.createdAt,
       sender: s ? { id: s.id, name: s.name, avatar: s.avatar, fromClient: s.role === 'CLIENT', jobTitle: s.role === 'CLIENT' ? null : s.jobTitle } : null,
       file: r.fileId ? (f.get(r.fileId) ?? null) : null,
+      audioDurationMs: r.audioDurationMs,
     };
   });
 }
@@ -189,7 +191,12 @@ chatRouter.get(
   }),
 );
 
-const sendSchema = z.object({ body: z.string().trim().max(8000).default(''), fileId: z.string().min(1).max(64).nullish() }).strict();
+const MAX_VOICE_MS = 30 * 60 * 1000;
+const sendSchema = z.object({
+  body: z.string().trim().max(8000).default(''),
+  fileId: z.string().min(1).max(64).nullish(),
+  audioDurationMs: z.number().int().min(0).max(MAX_VOICE_MS).nullish(), // voice message length (fileId is the recording)
+}).strict();
 
 /** Who hears about a new message: client message -> the account manager (or the admins); staff message -> the client's users. */
 async function chatRecipients(client: { id: string; accountManagerId: string | null }, fromClient: boolean): Promise<string[]> {
@@ -212,12 +219,18 @@ chatRouter.post(
     const client = await findChatClient(ctx.scope, idParam(req, 'clientId'));
     const body = parse(sendSchema, req.body ?? {});
     if (!body.body && !body.fileId) throw Errors.validation({ body: 'required' });
+    let fileName = '';
+    let voice = false;
     if (body.fileId) {
       // only a file uploaded to THIS conversation by this user
-      const f = await prisma.file.findFirst({ where: { id: body.fileId, clientId: client.id, uploadedById: ctx.user.id }, select: { id: true } });
+      const f = await prisma.file.findFirst({ where: { id: body.fileId, clientId: client.id, uploadedById: ctx.user.id }, select: { id: true, fileName: true, fileType: true } });
       if (!f) throw Errors.validation({ fileId: 'invalid' });
+      fileName = f.fileName;
+      voice = AUDIO_MIME.includes(f.fileType);
     }
-    const row = await prisma.chatMessage.create({ data: { clientId: client.id, senderId: ctx.user.id, body: body.body, fileId: body.fileId ?? null } });
+    const row = await prisma.chatMessage.create({
+      data: { clientId: client.id, senderId: ctx.user.id, body: body.body, fileId: body.fileId ?? null, audioDurationMs: voice ? (body.audioDurationMs ?? null) : null },
+    });
     // the sender has read everything up to their own message
     await prisma.chatRead.upsert({ where: { clientId_userId: { clientId: client.id, userId: ctx.user.id } }, create: { clientId: client.id, userId: ctx.user.id, readAt: row.createdAt }, update: { readAt: row.createdAt } });
 
@@ -231,8 +244,10 @@ chatRouter.post(
       });
       const skip = new Set(recent.map((n) => n.userId));
       const to = recipients.filter((id) => !skip.has(id));
-      const preview = (body.body || (body.fileId ? '📎' : '')).replace(/\s+/g, ' ').slice(0, 120);
-      if (to.length) await notify(to, { type: 'CHAT_MESSAGE', entity: 'chat', entityId: client.id, data: { client: client.companyName, sender: ctx.user.name, preview } }, ctx.user.id);
+      // a voice message without text: the bell / email show "🎤 Voice message" in the reader's language (data.voice)
+      const preview = (body.body || (voice ? '' : fileName ? `📎 ${fileName}` : '')).replace(/\s+/g, ' ').slice(0, 120);
+      const data = { client: client.companyName, sender: ctx.user.name, preview, ...(voice ? { voice: true } : {}) };
+      if (to.length) await notify(to, { type: 'CHAT_MESSAGE', entity: 'chat', entityId: client.id, data }, ctx.user.id);
     }
     const [item] = await present([row]);
     res.status(201).json({ item });
@@ -284,16 +299,6 @@ chatRouter.get(
     const used = await prisma.chatMessage.findFirst({ where: { clientId: client.id, fileId }, select: { id: true } });
     const file = used ? await prisma.file.findFirst({ where: { id: fileId, clientId: client.id } }) : null;
     if (!file) throw Errors.notFound();
-    const { stream, size } = await storage.get(file.filePath);
-    const inline = req.query.inline === '1' && INLINE_SAFE_MIME.includes(file.fileType);
-    const asciiName = file.fileName.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
-    res.setHeader('Content-Type', inline ? file.fileType : file.fileType || 'application/octet-stream');
-    res.setHeader('Content-Length', String(size));
-    res.setHeader('Content-Disposition', `${inline ? 'inline' : 'attachment'}; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(file.fileName)}`);
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Cache-Control', 'private, no-store');
-    if (inline && file.fileType.startsWith('image/')) res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
-    stream.on('error', () => res.destroy());
-    stream.pipe(res);
+    await sendStored(req, res, { key: file.filePath, mime: file.fileType, fileName: file.fileName, inline: req.query.inline === '1' });
   }),
 );

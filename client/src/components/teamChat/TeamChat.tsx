@@ -1,19 +1,21 @@
 // teamChat: internal staff chat - groups + direct messages (polling - no websockets on Cloudflare Workers).
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AtSign, MessagesSquare, Pencil, SendHorizontal, Trash2, Users } from 'lucide-react';
+import { AtSign, MessagesSquare, Paperclip, Pencil, SendHorizontal, Trash2, Users, X } from 'lucide-react';
 import { api, ApiClientError } from '@/api/client';
+import { precheckFile } from '@/api/upload';
 import { useAuth } from '@/auth/AuthContext';
 import { useI18n } from '@/i18n';
 import { errorText } from '@/i18n/errors';
 import { Avatar } from '@/components/ui/Avatar';
-import { Button } from '@/components/ui/Button';
+import { Button, IconButton } from '@/components/ui/Button';
 import { EmptyState, ErrorState, Spinner } from '@/components/ui/Feedback';
 import { Linkify } from '@/components/ui/Linkify';
 import { ConfirmDialog } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
 import { cx } from '@/components/ui/cx';
-import { ChatBubbleRow, ChatDayDivider, useDayLabel, useVisiblePolling } from '@/components/chat/Chat';
+import { ChatAttachment, ChatBubbleRow, ChatDayDivider, useDayLabel, useVisiblePolling } from '@/components/chat/Chat';
+import { MicButton, VoiceRecorderBar, useVoiceRecorder, type VoiceRecording } from '@/components/chat/Voice';
 
 // ───────────────────────── types ─────────────────────────
 
@@ -22,18 +24,20 @@ export interface TeamMember extends TeamPerson { isAdmin: boolean }
 export interface TeamChannel {
   id: string; kind: 'GROUP' | 'DIRECT'; name: string; description: string | null; createdById: string; createdAt: string; lastMessageAt: string | null;
   isAdmin: boolean; unread: number; memberCount: number; members: TeamMember[]; other: TeamMember | null;
-  lastMessage: { id: string; body: string; deleted: boolean; createdAt: string; senderId: string; senderName: string } | null;
+  lastMessage: { id: string; body: string; deleted: boolean; createdAt: string; senderId: string; senderName: string; voice?: boolean; attachmentName?: string | null } | null;
 }
 export interface TeamMessage {
   id: string; channelId: string; body: string; createdAt: string; editedAt: string | null; deleted: boolean; mentionAll: boolean;
   mentions: Array<{ id: string; name: string }>;
   sender: { id: string; name: string; avatar: string | null; jobTitle: string | null } | null;
+  attachment: { name: string; mime: string; size: number; voice: boolean; durationMs: number | null } | null;
 }
 interface MessagesResponse { items: TeamMessage[]; changed: TeamMessage[]; hasMore: boolean; serverTime: string }
 export interface TeamUnread { total: number; items: Array<{ channelId: string; unread: number }> }
 
 const POLL_MS = 5000;
 const UNREAD_POLL_MS = 30000;
+const MAX_UPLOAD_MB = 25;
 const ALL_WORDS = ['all', 'everyone'];
 
 export const TEAM_UNREAD_KEY = ['team-chat', 'unread'] as const;
@@ -89,6 +93,7 @@ const mergeById = (a: TeamMessage[], b: TeamMessage[]) => {
   for (const m of b) map.set(m.id, m);
   return [...map.values()].sort((x, y) => new Date(x.createdAt).getTime() - new Date(y.createdAt).getTime() || x.id.localeCompare(y.id));
 };
+export const attachmentUrl = (m: Pick<TeamMessage, 'id' | 'channelId'>, inline = false) => `/api/team-chat/channels/${m.channelId}/messages/${m.id}/attachment${inline ? '?inline=1' : ''}`;
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Message text with "@Name" (and @all / @everyone) highlighted; mentions of me stand out more. Links stay clickable. */
@@ -125,12 +130,31 @@ export function MentionText({ text, mentions, mentionAll, meId, onDark }: { text
 
 type Suggestion = { id: string; name: string; avatar?: string | null; all?: boolean };
 
-/** Textarea with an "@" autocomplete over the channel's members (plus @all in groups). Enter sends, Shift+Enter = new line. */
-function MentionComposer({ members, allowAll, disabled, onSend, initial = '', submitLabel, onCancel, autoFocus }: {
+const noVoice = () => undefined;
+
+/**
+ * Textarea with an "@" autocomplete over the channel's members (plus @all in groups). Enter sends, Shift+Enter = new line.
+ * With onVoice: a paperclip (one attachment with the message) and a mic (voice message) too.
+ */
+function MentionComposer({ members, allowAll, disabled, onSend, onVoice, initial = '', submitLabel, onCancel, autoFocus, allowEmpty }: {
   members: Array<{ id: string; name: string; avatar?: string | null }>; allowAll: boolean; disabled?: boolean;
-  onSend: (body: string, mentionIds: string[]) => Promise<boolean>; initial?: string; submitLabel?: string; onCancel?: () => void; autoFocus?: boolean;
+  onSend: (body: string, mentionIds: string[], file: File | null) => Promise<boolean>; onVoice?: (r: VoiceRecording) => Promise<unknown>;
+  initial?: string; submitLabel?: string; onCancel?: () => void; autoFocus?: boolean; allowEmpty?: boolean;
 }) {
   const { t } = useI18n();
+  const toast = useToast();
+  const [file, setFile] = useState<File | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const recorder = useVoiceRecorder(onVoice ?? noVoice);
+  const recording = recorder.state === 'recording' || recorder.state === 'sending';
+  const pickFile = (f: File | undefined) => {
+    if (fileInput.current) fileInput.current.value = '';
+    if (!f) return;
+    const bad = precheckFile(f, MAX_UPLOAD_MB);
+    if (bad) { toast.error(t(bad)); return; }
+    setFile(f);
+    ref.current?.focus();
+  };
   const [text, setText] = useState(initial);
   const [caret, setCaret] = useState(initial.length);
   const [picked, setPicked] = useState<Array<{ id: string; name: string }>>([]);
@@ -177,14 +201,14 @@ function MentionComposer({ members, allowAll, disabled, onSend, initial = '', su
 
   const submit = async () => {
     const body = text.trim();
-    if (!body || sending || disabled) return;
+    if ((!body && !file && !allowEmpty) || sending || disabled) return;
     // mentions = picked people (or members typed by name) whose "@Name" is still in the text
     const ids = new Set<string>();
     for (const m of [...picked, ...members]) if (body.includes(`@${m.name}`)) ids.add(m.id);
     setSending(true);
-    const ok = await onSend(body, [...ids]);
+    const ok = await onSend(body, [...ids], file);
     setSending(false);
-    if (ok) { setText(''); setCaret(0); setPicked([]); ref.current?.focus(); }
+    if (ok) { setText(''); setCaret(0); setPicked([]); setFile(null); ref.current?.focus(); }
   };
 
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -221,7 +245,23 @@ function MentionComposer({ members, allowAll, disabled, onSend, initial = '', su
           ))}
         </ul>
       )}
+      {file && (
+        <div className="mb-2 inline-flex max-w-full items-center gap-2 rounded-lg bg-zinc-100 px-2.5 py-1 text-xs text-zinc-700">
+          <Paperclip className="size-3.5 shrink-0" />
+          <span dir="auto" className="truncate">{file.name}</span>
+          <button type="button" onClick={() => setFile(null)} aria-label={t('teamChat.removeFile')} className="text-zinc-500 hover:text-zinc-900"><X className="size-3.5" /></button>
+        </div>
+      )}
+      {recording ? <VoiceRecorderBar recorder={recorder} /> : (
       <div className="flex items-end gap-2">
+        {onVoice && (
+          <>
+            <input ref={fileInput} type="file" className="hidden" onChange={(e) => pickFile(e.target.files?.[0])} />
+            <IconButton label={t('teamChat.attach')} onClick={() => fileInput.current?.click()} disabled={disabled || sending} className="shrink-0">
+              <Paperclip className="size-[18px]" />
+            </IconButton>
+          </>
+        )}
         <textarea
           ref={ref}
           dir="auto"
@@ -238,12 +278,14 @@ function MentionComposer({ members, allowAll, disabled, onSend, initial = '', su
         {onCancel ? (
           <div className="flex shrink-0 gap-1.5">
             <Button size="sm" variant="secondary" onClick={onCancel}>{t('common.cancel')}</Button>
-            <Button size="sm" loading={sending} disabled={!text.trim()} onClick={() => void submit()}>{submitLabel ?? t('common.save')}</Button>
+            <Button size="sm" loading={sending} disabled={!text.trim() && !allowEmpty} onClick={() => void submit()}>{submitLabel ?? t('common.save')}</Button>
           </div>
+        ) : onVoice && !text.trim() && !file && !sending ? (
+          <MicButton recorder={recorder} disabled={disabled} />
         ) : (
           <button
             onClick={() => void submit()}
-            disabled={sending || disabled || !text.trim()}
+            disabled={sending || disabled || (!text.trim() && !file)}
             aria-label={t('chat.send')}
             className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white shadow-sm transition hover:bg-brand-700 disabled:opacity-40"
           >
@@ -251,6 +293,7 @@ function MentionComposer({ members, allowAll, disabled, onSend, initial = '', su
           </button>
         )}
       </div>
+      )}
     </div>
   );
 }
@@ -375,9 +418,19 @@ export function TeamThread({ channel, header, className }: { channel: TeamChanne
     if (el) stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
   };
 
-  const send = async (body: string, mentions: string[]) => {
+  const send = async (body: string, mentions: string[], file: File | null = null, audioDurationMs?: number) => {
     try {
-      const res = await api.post<{ item: TeamMessage }>(`/team-chat/channels/${channelId}/messages`, { body, mentions });
+      let res: { item: TeamMessage };
+      if (file) {
+        const form = new FormData();
+        form.append('body', body);
+        if (mentions.length) form.append('mentions', JSON.stringify(mentions));
+        if (audioDurationMs !== undefined) form.append('audioDurationMs', String(audioDurationMs));
+        form.append('file', file); // the file goes last so the fields above are parsed first
+        res = await api.upload<{ item: TeamMessage }>(`/team-chat/channels/${channelId}/messages`, form);
+      } else {
+        res = await api.post<{ item: TeamMessage }>(`/team-chat/channels/${channelId}/messages`, { body, mentions });
+      }
       stickToBottom.current = true;
       setMessages((prev) => mergeById(prev, [res.item]));
       lastId.current = res.item.id;
@@ -388,6 +441,8 @@ export function TeamThread({ channel, header, className }: { channel: TeamChanne
       return false;
     }
   };
+
+  const sendVoice = ({ file, durationMs }: VoiceRecording) => send('', [], file, durationMs);
 
   const saveEdit = async (id: string, body: string, mentions: string[]) => {
     try {
@@ -451,6 +506,7 @@ export function TeamThread({ channel, header, className }: { channel: TeamChanne
                         members={members}
                         allowAll={channel.kind === 'GROUP'}
                         initial={m.body}
+                        allowEmpty={!!m.attachment}
                         autoFocus
                         submitLabel={t('common.save')}
                         onCancel={() => setEditing(null)}
@@ -470,7 +526,7 @@ export function TeamThread({ channel, header, className }: { channel: TeamChanne
                       highlight={mentionsMe}
                       actions={mine && !m.deleted ? (
                         <span className="flex shrink-0 opacity-0 transition group-hover:opacity-100 focus-within:opacity-100 max-md:opacity-60">
-                          <button onClick={() => setEditing(m.id)} aria-label={t('teamChat.editMessage')} title={t('teamChat.editMessage')} className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"><Pencil className="size-3.5" /></button>
+                          {!m.attachment?.voice && <button onClick={() => setEditing(m.id)} aria-label={t('teamChat.editMessage')} title={t('teamChat.editMessage')} className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"><Pencil className="size-3.5" /></button>}
                           <button onClick={() => setConfirmDelete(m.id)} aria-label={t('teamChat.deleteMessage')} title={t('teamChat.deleteMessage')} className="rounded-lg p-1.5 text-zinc-400 hover:bg-rose-50 hover:text-rose-600"><Trash2 className="size-3.5" /></button>
                         </span>
                       ) : undefined}
@@ -478,9 +534,25 @@ export function TeamThread({ channel, header, className }: { channel: TeamChanne
                       {m.deleted ? (
                         <p className="text-[13px]">{t('teamChat.deleted')}</p>
                       ) : (
-                        <p dir="auto" className="whitespace-pre-wrap break-words">
-                          <MentionText text={m.body} mentions={m.mentions} mentionAll={m.mentionAll} meId={user?.id} onDark={mine} />
-                        </p>
+                        <>
+                          {m.attachment && (
+                            <ChatAttachment
+                              href={attachmentUrl(m)}
+                              inlineHref={attachmentUrl(m, true)}
+                              name={m.attachment.name}
+                              mime={m.attachment.mime}
+                              size={m.attachment.size}
+                              durationMs={m.attachment.durationMs}
+                              seed={m.id}
+                              mine={mine}
+                            />
+                          )}
+                          {m.body && (
+                            <p dir="auto" className="whitespace-pre-wrap break-words">
+                              <MentionText text={m.body} mentions={m.mentions} mentionAll={m.mentionAll} meId={user?.id} onDark={mine} />
+                            </p>
+                          )}
+                        </>
                       )}
                     </ChatBubbleRow>
                   )}
@@ -492,7 +564,7 @@ export function TeamThread({ channel, header, className }: { channel: TeamChanne
       </div>
 
       <div className="border-t border-line bg-white px-3 py-2.5 sm:px-4">
-        <MentionComposer key={channelId} members={members} allowAll={channel.kind === 'GROUP'} disabled={status !== 'ready'} onSend={send} />
+        <MentionComposer key={channelId} members={members} allowAll={channel.kind === 'GROUP'} disabled={status !== 'ready'} onSend={(b, ids, f) => send(b, ids, f)} onVoice={sendVoice} />
         <p className="mt-1 hidden items-center gap-1 text-[11px] text-zinc-400 sm:flex"><AtSign className="size-3" />{t('teamChat.hint')}</p>
       </div>
 

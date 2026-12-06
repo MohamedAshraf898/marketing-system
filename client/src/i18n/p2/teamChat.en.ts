@@ -19,6 +19,7 @@ export const teamChatEn = {
   'teamChat.createGroup': 'Create group', 'teamChat.startChat': 'Pick someone to message', 'teamChat.selected': '{n} selected',
   'teamChat.mentionAll': 'Notify everyone in this group', 'teamChat.sendFailed': 'The message could not be sent',
   'teamChat.inactive': 'Inactive', 'teamChat.directWith': 'Direct message', 'teamChat.unread': '{n} unread',
+  'teamChat.attach': 'Attach a file', 'teamChat.removeFile': 'Remove file', 'teamChat.voiceMessage': '🎤 Voice message',
   'notif.TEAM_CHAT_MENTION': '{sender} mentioned you in {channel}: {preview}',
   'notif.TEAM_CHAT_DM': '{sender} sent you a message: {preview}',
 };

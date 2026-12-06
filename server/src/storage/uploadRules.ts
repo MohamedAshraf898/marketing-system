@@ -52,7 +52,13 @@ function magicMatches(ext: string, buf: Buffer): boolean {
     case '.pdf': return buf.subarray(0, 1024).includes('%PDF-');
     case '.mp4':
     case '.mov': return buf.subarray(4, 12).includes('ftyp');
+    case '.m4a': return buf.subarray(4, 12).includes('ftyp');
     case '.webm': return startsWith(buf, [0x1a, 0x45, 0xdf, 0xa3]);
+    case '.ogg':
+    case '.oga':
+    case '.opus': return startsWith(buf, [0x4f, 0x67, 0x67, 0x53]); // OggS
+    case '.wav': return startsWith(buf, [0x52, 0x49, 0x46, 0x46]) && startsWith(buf, [0x57, 0x41, 0x56, 0x45], 8);
+    case '.aac': return startsWith(buf, [0x41, 0x44, 0x49, 0x46]) || (buf[0] === 0xff && (buf[1] & 0xf6) === 0xf0); // ADIF / ADTS
     case '.mp3': return startsWith(buf, [0x49, 0x44, 0x33]) || (buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0);
     case '.docx':
     case '.xlsx':
@@ -86,5 +92,8 @@ export function validateUpload(file: { originalname: string; mimetype: string; b
 
   if (!magicMatches(ext, file.buffer)) throw Errors.badRequest('FILE_CONTENT_MISMATCH', 'The file content does not match its type.');
 
-  return { storageKey: `${crypto.randomUUID()}${ext}`, displayName, mime: allowedMimes[0], ext };
+  // audio keeps the type it was sent with (a .webm voice note is audio/webm, not video/webm); anything else gets the
+  // canonical type of its extension
+  const stored = mime.startsWith('audio/') && allowedMimes.includes(mime) ? mime : allowedMimes[0];
+  return { storageKey: `${crypto.randomUUID()}${ext}`, displayName, mime: stored, ext };
 }

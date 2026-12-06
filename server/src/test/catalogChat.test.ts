@@ -91,6 +91,72 @@ describe('chat', () => {
   });
 });
 
+// minimal webm (EBML magic) - enough for the upload checks
+const fakeWebm = () => Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(2048, 7)]);
+
+describe('chat voice messages', () => {
+  let voiceFileId: string;
+
+  it('uploads audio (codec params stripped), sends a voice message with its duration and no text', async () => {
+    const up = await alice.post(`/api/chat/${w.clientA.id}/files`).attach('file', fakeWebm(), { filename: 'voice.webm', contentType: 'audio/webm;codecs=opus' });
+    expect(up.status, JSON.stringify(up.body)).toBe(201);
+    expect(up.body.item.fileType).toBe('audio/webm');
+    voiceFileId = up.body.item.id;
+    await prisma.notification.deleteMany({ where: { type: 'CHAT_MESSAGE' } }); // let the notification through the 10-minute window
+    const m = await alice.post(`/api/chat/${w.clientA.id}/messages`).send({ body: '', fileId: voiceFileId, audioDurationMs: 4200 });
+    expect(m.status, JSON.stringify(m.body)).toBe(201);
+    expect(m.body.item.audioDurationMs).toBe(4200);
+    expect(m.body.item.body).toBe('');
+    expect(m.body.item.file.fileType).toBe('audio/webm');
+    const n = await prisma.notification.findFirst({ where: { type: 'CHAT_MESSAGE' }, orderBy: { createdAt: 'desc' } });
+    expect(JSON.parse(n!.data!)).toMatchObject({ voice: true, preview: '' });
+    const conv = await teamA.get('/api/chat/conversations');
+    expect(conv.body.items.find((c: { clientId: string }) => c.clientId === w.clientA.id).lastMessage.audioDurationMs).toBe(4200);
+  });
+
+  it('streams with Content-Length and answers Range requests (Safari)', async () => {
+    const full = await teamA.get(`/api/chat/${w.clientA.id}/files/${voiceFileId}`).query({ inline: '1' }).buffer(true);
+    expect(full.status).toBe(200);
+    expect(full.headers['content-type']).toBe('audio/webm');
+    expect(full.headers['content-length']).toBe(String(4 + 2048));
+    expect(full.headers['accept-ranges']).toBe('bytes');
+    expect(full.headers['content-disposition']).toMatch(/^inline/);
+    const part = await teamA.get(`/api/chat/${w.clientA.id}/files/${voiceFileId}`).set('Range', 'bytes=0-1').buffer(true);
+    expect(part.status).toBe(206);
+    expect(part.headers['content-range']).toBe(`bytes 0-1/${4 + 2048}`);
+    expect(part.headers['content-length']).toBe('2');
+    const bad = await teamA.get(`/api/chat/${w.clientA.id}/files/${voiceFileId}`).set('Range', 'bytes=999999-');
+    expect(bad.status).toBe(416);
+  });
+
+  it('other companies and unassigned staff cannot fetch it', async () => {
+    expect((await bob.get(`/api/chat/${w.clientA.id}/files/${voiceFileId}`)).status).toBe(404);
+    expect((await bob.get(`/api/chat/${w.clientB.id}/files/${voiceFileId}`)).status).toBe(404);
+    expect((await teamB.get(`/api/chat/${w.clientA.id}/files/${voiceFileId}`)).status).toBe(404);
+    // nor attach it to their own conversation
+    expect((await bob.post(`/api/chat/${w.clientB.id}/messages`).send({ fileId: voiceFileId, audioDurationMs: 1000 })).status).toBe(400);
+  });
+
+  it('rejects disallowed types, mismatched content and empty messages', async () => {
+    const exe = await alice.post(`/api/chat/${w.clientA.id}/files`).attach('file', Buffer.from('MZ....'), { filename: 'voice.exe', contentType: 'audio/webm' });
+    expect(exe.status).toBe(400);
+    const html = await alice.post(`/api/chat/${w.clientA.id}/files`).attach('file', Buffer.from('<html></html>'), { filename: 'v.webm', contentType: 'audio/webm' });
+    expect(html.status).toBe(400);
+    expect(html.body.error.code).toBe('FILE_CONTENT_MISMATCH');
+    const wrongMime = await alice.post(`/api/chat/${w.clientA.id}/files`).attach('file', fakeWebm(), { filename: 'v.webm', contentType: 'text/html' });
+    expect(wrongMime.status).toBe(400);
+    expect((await alice.post(`/api/chat/${w.clientA.id}/messages`).send({ body: '' })).status).toBe(400);
+    expect((await alice.post(`/api/chat/${w.clientA.id}/messages`).send({ body: 'x', audioDurationMs: -5 })).status).toBe(400);
+  });
+
+  it('a duration on a non-audio attachment is ignored', async () => {
+    const up = await alice.post(`/api/chat/${w.clientA.id}/files`).attach('file', tinyPng(), { filename: 'p.png', contentType: 'image/png' });
+    const m = await alice.post(`/api/chat/${w.clientA.id}/messages`).send({ fileId: up.body.item.id, audioDurationMs: 3000 });
+    expect(m.status).toBe(201);
+    expect(m.body.item.audioDurationMs).toBeNull();
+  });
+});
+
 describe('chat isolation', () => {
   it('a CLIENT user cannot read, write or mark another company\'s chat', async () => {
     await bob.post(`/api/chat/${w.clientB.id}/messages`).send({ body: 'B secret' });
