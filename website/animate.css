@@ -111,3 +111,11 @@ html[dir='rtl'].anim .kicker::before { transform-origin: right; }
 @media (prefers-reduced-motion: reduce) {
   .orb, .hero-grid, .dash-live i, .wa-float::before { animation: none !important; }
 }
+/* GSAP measures scroll positions; CSS smooth scrolling breaks those measurements (links scroll smoothly via JS instead) */
+html.anim { scroll-behavior: auto; }
+
+/* logo stage: the section is tall and its inner frame sticks while the animation scrubs (sticky works in RTL; GSAP pinning does not) */
+.anim .logo-stage { height: 330vh; overflow: visible; }
+.anim .ls-pin { position: sticky; top: 0; height: 100vh; height: 100svh; min-height: 0; }
+/* 3D-tilted elements mid-animation must never widen the page (phones, RTL) */
+.anim main, .anim .footer { overflow-x: clip; }
