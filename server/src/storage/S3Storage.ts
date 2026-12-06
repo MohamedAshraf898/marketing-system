@@ -1,4 +1,4 @@
-import type { Readable } from 'node:stream';
+import { Readable } from 'node:stream';
 import {
   S3Client,
   PutObjectCommand,
@@ -72,7 +72,11 @@ export class S3Storage implements StorageProvider {
         new GetObjectCommand({ Bucket: this.bucket, Key: key, ...(range ? { Range: `bytes=${range.start}-${range.end}` } : {}) }),
       );
       if (!res.Body) throw Errors.notFound();
-      return { stream: res.Body as Readable, size: res.ContentLength ?? 0 };
+      const body = res.Body as unknown as { on?: unknown; transformToByteArray?: () => Promise<Uint8Array> };
+      // Node returns a Readable; on Workers the SDK returns a web stream, so buffer it into a Readable.
+      if (typeof body.on === 'function') return { stream: body as unknown as Readable, size: res.ContentLength ?? 0 };
+      const bytes = Buffer.from(await body.transformToByteArray!());
+      return { stream: Readable.from([bytes]), size: bytes.length };
     } catch (err) {
       if ((err as { name?: string }).name === 'NoSuchKey') throw Errors.notFound();
       throw err;
