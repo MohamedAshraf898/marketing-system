@@ -8,7 +8,7 @@
 .lp-red { background: var(--red); }
 .lp-black { background: var(--black); }
 .loader-inner { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 22px; color: #fff; }
-.loader-mark { display: grid; place-items: center; width: 96px; height: 96px; border-radius: 26px; background: var(--red); font: 900 40px 'Inter', sans-serif; letter-spacing: -0.04em; box-shadow: 0 0 80px rgba(225,6,0,.6); }
+.loader-mark { display: block; width: min(300px, 70vw); height: auto; filter: drop-shadow(0 0 30px rgba(225,6,0,.45)); }
 .loader-num { font: 900 15px 'Inter', sans-serif; letter-spacing: .2em; color: rgba(255,255,255,.6); font-variant-numeric: tabular-nums; }
 .loader-num::after { content: '%'; }
 .loader-bar { width: 180px; height: 2px; background: rgba(255,255,255,.12); overflow: hidden; border-radius: 2px; }

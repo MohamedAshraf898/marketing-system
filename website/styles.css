@@ -225,3 +225,9 @@ html[dir='rtl'] .contact-item strong[dir='ltr'] { text-align: right; }
 }
 @media (min-width: 1001px) { .mobile-menu { display: none !important; } }
 html[lang='ar'] .brand-word { font-family: 'Cairo', sans-serif; font-weight: 800; }
+
+/* logo image */
+.brand-logo { display: block; height: 40px; width: auto; }
+.nav .brand, html[dir='rtl'] .nav .brand { padding: 0 22px; }
+.footer .brand-logo { height: 46px; }
+@media (max-width: 640px) { .brand-logo { height: 34px; } .nav .brand, html[dir='rtl'] .nav .brand { padding: 0 16px; } }

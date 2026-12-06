@@ -84,7 +84,7 @@
   const counter = { v: 0 };
   const num = $('#loaderNum');
   gsap.timeline({ onComplete: () => loader.remove() })
-    .from('.loader-mark', { scale: 0, rotate: -180, duration: 0.9 * speed, ease: 'back.out(1.8)' })
+    .from('.loader-mark', { scale: 0.6, autoAlpha: 0, filter: 'blur(14px)', duration: 0.9 * speed, ease: 'expo.out' })
     .to(counter, { v: 100, duration: 1.4 * speed, ease: 'power2.inOut', onUpdate: () => { num.textContent = Math.round(counter.v); } }, 0)
     .to('.loader-bar i', { scaleX: 1, duration: 1.4 * speed, ease: 'power2.inOut' }, 0)
     .to('.loader-inner', { scale: 0.85, autoAlpha: 0, duration: 0.45, ease: 'power3.in' })
@@ -152,7 +152,7 @@
     addEventListener('pointerup', () => gsap.to(ring, { scale: 1, duration: 0.4, ease: 'elastic.out(1,.4)' }));
 
     // magnetic buttons
-    $$('.btn, .wa-float, .lang, .brand-mark').forEach((el) => {
+    $$('.btn, .wa-float, .lang, .nav .brand').forEach((el) => {
       const s = el.classList.contains('wa-float') ? 0.45 : 0.3;
       el.addEventListener('pointermove', (e) => {
         const r = el.getBoundingClientRect();
