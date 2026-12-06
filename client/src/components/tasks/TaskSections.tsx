@@ -54,7 +54,7 @@ export function StatusSelect({ task, onPatch, disabled }: { task: Task; onPatch:
 export function TaskProperties({ task, onPatch, busy }: { task: Task; onPatch: Patch; busy: boolean }) {
   const { t, label } = useI18n();
   const a = task.permissions;
-  const people = useAssignable(task.clientId, a.canEditFields);
+  const people = useAssignable(task.clientId, a.canEditFields, true);
   const tree = useApi<SpaceTree>(a.canEditFields && !task.parentId ? '/spaces/tree' : null);
   const lists = (tree.data?.items ?? []).flatMap((s) => [...s.lists, ...s.folders.flatMap((f) => f.lists)].map((l) => ({ id: l.id, name: `${s.name} / ${l.name}` })));
   const [tags, setTags] = useState(task.tags.map((x) => x.name));

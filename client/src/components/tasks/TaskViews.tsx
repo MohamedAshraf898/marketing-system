@@ -155,7 +155,7 @@ export function BulkBar({ ids, onDone, clientId }: { ids: string[]; onDone: () =
   const { t, label } = useI18n();
   const { can } = useAuth();
   const toast = useToast();
-  const people = useAssignable(clientId);
+  const people = useAssignable(clientId, true, true);
   const [confirm, setConfirm] = useState(false);
   const [assignee, setAssignee] = useState<string[]>([]);
   const run = useAction((body: Record<string, unknown>) => api.post<BulkResult>('/tasks/bulk', { ids, ...body }), {

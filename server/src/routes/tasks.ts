@@ -18,7 +18,7 @@ import { asyncHandler, idParam, pageMeta, paging, parse, qs, qsEnum, type Paging
 import { addDaysKey, dateOnly, keyOf } from '../lib/zoned';
 import { audit } from '../services/audit';
 import { notify, clientRecipients } from '../services/notifications';
-import { addDaysUtc, assertStaffForClient, round2, todayUtc } from '../services/projects';
+import { addDaysUtc, addToClientTeamIfAdmin, assertStaffForClient, round2, todayUtc } from '../services/projects';
 import { and, fileSelect } from '../services/serializers';
 import { normalizeFieldValues, parseOptions } from '../services/taskFields';
 import { firstOccurrence, nextOccurrence } from '../services/taskRecurrence';
@@ -466,6 +466,7 @@ async function createTaskFor(ctx: Ctx, body: z.infer<typeof createSchema>) {
     if (id !== ctx.user.id && !ctx.scope.permissions.has('tasks.assign')) throw Errors.forbidden();
     // a personal (client-less) task may be assigned to its creator: an assignee is required now, so a TEAM member must be able to own one
     if (id === ctx.user.id && !links.clientId && !links.campaignId) continue;
+    await addToClientTeamIfAdmin(ctx.user.role, id, links.clientId);
     await assertStaffForClient(id, links.clientId, links.campaignId, field); // yourself too: still an active account on this client
   }
   if (body.reviewerId) await assertStaffForClient(body.reviewerId, links.clientId, links.campaignId, 'reviewerId');

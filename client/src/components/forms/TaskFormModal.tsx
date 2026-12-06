@@ -38,7 +38,7 @@ export function TaskFormModal({ open, onClose, defaultClientId, defaultProjectId
   const { clients } = useClientOptions(open && !fixedClient && !fixedProject);
   const { projects } = useProjectOptions(f.clientId || undefined, open && !fixedProject && !!f.clientId);
   const { campaigns } = useCampaignOptions(f.clientId || undefined, open && !!f.clientId && !parentId);
-  const people = useAssignable(clientForPeople, open);
+  const people = useAssignable(clientForPeople, open, true);
 
   const save = useAction(
     () => api.post<{ item: Task }>('/tasks', {

@@ -82,8 +82,9 @@ export function useSortable(ids: string[], onReorder: (ids: string[]) => void, e
 interface Person { id: string; name: string; role?: string }
 
 /** Staff that may work on the given client (ADMINs + TEAM assigned to it). Without a client: everybody visible. */
-export function useAssignable(clientId: string | null | undefined, enabled = true) {
-  const q = useApi<{ items: Person[] }>(enabled ? '/team-members' : null, { clientId: clientId ?? undefined });
+export function useAssignable(clientId: string | null | undefined, enabled = true, anyone = false) {
+  // anyone: an administrator may pick any team member (the server adds them to the client's team)
+  const q = useApi<{ items: Person[] }>(enabled ? '/team-members' : null, { clientId: clientId ?? undefined, ...(anyone ? { all: '1' } : {}) });
   return (q.data?.items ?? []).filter((m) => m.role !== 'CLIENT');
 }
 

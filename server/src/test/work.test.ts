@@ -448,8 +448,14 @@ describe('tasks: create / scope / permissions', () => {
     expect((await mk(w.admin.id)).status).toBe(201); // admins are always assignable
     expect((await mk(teamA2Id)).status).toBe(201); // team member of the same client
     expect((await mk(w.teamA.id)).status).toBe(201); // yourself
-    // ADMIN cannot assign a TEAM member of another client either
-    expect((await admin.post('/api/tasks').send({ title: 'x', clientId: w.clientA.id, assignedToId: w.teamB.id, dueDate: '2099-12-31' })).status).toBe(400);
+    // an ADMIN may assign a TEAM member of another client: that adds them to this client's team (undone here for the later tests)
+    const cross = await admin.post('/api/tasks').send({ title: 'x', clientId: w.clientA.id, assignedToId: w.teamB.id, dueDate: '2099-12-31' });
+    expect(cross.status).toBe(201);
+    expect(await prisma.clientAssignment.count({ where: { userId: w.teamB.id, clientId: w.clientA.id } })).toBe(1);
+    await prisma.taskAssignee.deleteMany({ where: { taskId: cross.body.item.id } });
+    await prisma.notification.deleteMany({ where: { entityId: cross.body.item.id } });
+    await prisma.task.delete({ where: { id: cross.body.item.id } });
+    await prisma.clientAssignment.deleteMany({ where: { userId: w.teamB.id, clientId: w.clientA.id } });
     // no tasks.assign: only self-assignment
     await setPerms(w.teamA.id, DEFAULT_TEAM_PERMISSIONS.filter((p) => p !== 'tasks.assign'));
     expect((await mk(teamA2Id)).status).toBe(403);

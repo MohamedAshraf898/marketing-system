@@ -282,7 +282,9 @@ teamMembersRouter.use(authenticate, staffOnly);
 teamMembersRouter.get(
   '/',
   asyncHandler(async (req, res) => {
-    const clientId = qs(req.query, 'clientId');
+    // ?all=1 from an administrator: every active team member (assigning one to a client's task adds them to its team)
+    const all = qs(req.query, 'all') === '1' && ctxOf(req).user.role === 'ADMIN';
+    const clientId = all ? undefined : qs(req.query, 'clientId');
     // ADMINs are always assignable; TEAM members only if they are assigned to that client
     const items = await prisma.user.findMany({
       where: {

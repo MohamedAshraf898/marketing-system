@@ -54,6 +54,17 @@ export async function findWritableProject(scope: Scope, id: string) {
  * (or, when a campaign is given, assigned to that campaign). Throws 400 invalid_choice on `field` otherwise.
  * With no client (personal task) only an ADMIN qualifies.
  */
+/**
+ * An administrator assigning a TEAM member to a client's task puts that person on the client's team first
+ * (assigning gives access to the client, and only an administrator may grant that). Does nothing otherwise.
+ */
+export async function addToClientTeamIfAdmin(actorRole: string, userId: string, clientId: string | null): Promise<void> {
+  if (actorRole !== 'ADMIN' || !clientId) return;
+  const u = await prisma.user.findFirst({ where: { id: userId, status: 'ACTIVE', role: 'TEAM' }, select: { id: true } });
+  if (!u) return;
+  await prisma.clientAssignment.upsert({ where: { userId_clientId: { userId, clientId } }, create: { userId, clientId }, update: {} });
+}
+
 export async function assertStaffForClient(userId: string, clientId: string | null, campaignId: string | null, field: string): Promise<void> {
   const or: Prisma.UserWhereInput[] = [{ role: 'ADMIN' }];
   if (clientId) or.push({ role: 'TEAM', clientAssignments: { some: { clientId } } });
