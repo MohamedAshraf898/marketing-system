@@ -39,6 +39,7 @@ export function notificationPath(entity: string, id: string | null | undefined):
     chat: `/chat?client=${id}`,
     staff_request: '/my-requests',
     service_order: `/orders?open=${id}`,
+    team_chat: `/team-chat?c=${id}`,
   };
   return paths[entity] ?? '/notifications';
 }

@@ -15,6 +15,7 @@ import { appealsAr } from './p2/appeals.ar';
 import { shopifyAr } from './p2/shopify.ar';
 import { catalogRequestsAr } from './p2/catalogRequests.ar';
 import { catalogChatAr } from './p2/catalogChat.ar';
+import { teamChatAr } from './p2/teamChat.ar';
 import { catalogAmAr } from './p2/catalogAm.ar';
 import { catalogTasksAr } from './p2/catalogTasks.ar';
 import { catalogCapacityAr } from './p2/catalogCapacity.ar';
@@ -35,6 +36,7 @@ export const ar: Record<TKey, string> = {
   ...shopifyAr,
   ...catalogRequestsAr,
   ...catalogChatAr,
+  ...teamChatAr,
   ...catalogAmAr,
   ...catalogTasksAr,
   ...catalogCapacityAr,

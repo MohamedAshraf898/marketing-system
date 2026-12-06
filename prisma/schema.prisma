@@ -1878,3 +1878,49 @@ model ProfitSettings {
   otherMonthly       Float    @default(0) // fixed monthly costs (apps, salaries...)
   updatedAt          DateTime @updatedAt
 }
+
+enum TeamChannelKind {
+  GROUP
+  DIRECT
+}
+
+// Internal team chat (staff only): group channels and 1:1 direct messages.
+model TeamChannel {
+  id            String          @id @default(cuid())
+  kind          TeamChannelKind
+  name          String? // groups only
+  description   String?
+  directKey     String?         @unique // DIRECT only: "<smallerUserId>:<largerUserId>" so a pair has one DM
+  createdById   String
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  lastMessageAt DateTime?
+
+  @@index([lastMessageAt])
+}
+
+model TeamChannelMember {
+  channelId  String
+  userId     String
+  isAdmin    Boolean   @default(false)
+  lastReadAt DateTime?
+  joinedAt   DateTime  @default(now())
+
+  @@id([channelId, userId])
+  @@index([userId])
+}
+
+model TeamMessage {
+  id         String    @id @default(cuid())
+  channelId  String
+  senderId   String
+  body       String
+  mentions   String? // JSON array of user ids
+  mentionAll Boolean   @default(false) // @all / @everyone in a group
+  fileId     String?
+  editedAt   DateTime?
+  deletedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([channelId, createdAt])
+}

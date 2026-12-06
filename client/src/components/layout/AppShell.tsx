@@ -14,6 +14,7 @@ import { TimerWidget } from './TimerWidget';
 import { NotificationBell } from './NotificationBell';
 import { UserMenu } from './UserMenu';
 import { ChatUnreadBadge } from '@/components/chat/Chat';
+import { TeamChatUnreadBadge } from '@/components/teamChat/TeamChat';
 
 function SideLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
   const { t } = useI18n();
@@ -36,6 +37,7 @@ function SideLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void
           <Icon className="size-[18px] shrink-0" strokeWidth={isActive ? 2.2 : 1.8} />
           {t(item.label)}
           {item.to === '/chat' && <ChatUnreadBadge />}
+          {item.to === '/team-chat' && <TeamChatUnreadBadge />}
         </>
       )}
     </NavLink>

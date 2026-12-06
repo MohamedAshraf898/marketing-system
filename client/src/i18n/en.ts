@@ -14,6 +14,7 @@ import { appealsEn } from './p2/appeals.en';
 import { shopifyEn } from './p2/shopify.en';
 import { catalogRequestsEn } from './p2/catalogRequests.en';
 import { catalogChatEn } from './p2/catalogChat.en';
+import { teamChatEn } from './p2/teamChat.en';
 import { catalogAmEn } from './p2/catalogAm.en';
 import { catalogTasksEn } from './p2/catalogTasks.en';
 import { catalogCapacityEn } from './p2/catalogCapacity.en';
@@ -35,6 +36,7 @@ export const en = {
   ...shopifyEn,
   ...catalogRequestsEn,
   ...catalogChatEn,
+  ...teamChatEn,
   ...catalogAmEn,
   ...catalogTasksEn,
   ...catalogCapacityEn,

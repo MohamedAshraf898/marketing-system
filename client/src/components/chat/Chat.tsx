@@ -1,5 +1,5 @@
 // catalogChat: client <-> agency chat (polling - no websockets on Cloudflare Workers).
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileText, MessagesSquare, Paperclip, SendHorizontal, X } from 'lucide-react';
 import { api, ApiClientError } from '@/api/client';
@@ -72,7 +72,7 @@ const mergeById = (a: ChatMessageRow[], b: ChatMessageRow[]) => {
   return [...map.values()].sort((x, y) => new Date(x.createdAt).getTime() - new Date(y.createdAt).getTime() || x.id.localeCompare(y.id));
 };
 
-function useDayLabel() {
+export function useDayLabel() {
   const { t, fmt } = useI18n();
   return (d: string) => {
     const date = new Date(d);
@@ -86,7 +86,7 @@ function useDayLabel() {
 }
 
 /** Runs `fn` every `ms` while the tab is visible, and right away when it becomes visible again. */
-function useVisiblePolling(fn: () => void, ms: number, enabled: boolean) {
+export function useVisiblePolling(fn: () => void, ms: number, enabled: boolean) {
   const ref = useRef(fn);
   ref.current = fn;
   useEffect(() => {
@@ -318,29 +318,11 @@ export function ChatThread({ clientId, header = 'agency', className }: { clientI
               const name = m.sender?.name ?? '—';
               return (
                 <Fragment key={m.id}>
-                  {newDay && (
-                    <div className="flex justify-center py-2">
-                      <span className="rounded-full bg-white px-3 py-0.5 text-[11px] font-medium text-zinc-500 shadow-sm ring-1 ring-black/5">{dayLabel(m.createdAt)}</span>
-                    </div>
-                  )}
-                  <div className={cx('flex items-end gap-2', mine ? 'justify-end' : 'justify-start', !grouped && 'pt-1.5')}>
-                    {!mine && (grouped ? <span className="w-8 shrink-0" /> : <Avatar name={name} src={m.sender?.avatar} size="sm" />)}
-                    <div className={cx('flex max-w-[80%] flex-col sm:max-w-[70%]', mine ? 'items-end' : 'items-start')}>
-                      {!mine && !grouped && <span className="mb-0.5 px-1 text-[11.5px] font-medium text-zinc-500">{name}</span>}
-                      <div
-                        className={cx(
-                          'rounded-2xl px-3.5 py-2 text-[14px] leading-relaxed shadow-sm',
-                          mine ? 'rounded-ee-md bg-brand-600 text-white [&_a]:text-white [&_a]:decoration-white/60' : 'rounded-es-md bg-white text-zinc-800 ring-1 ring-black/5',
-                        )}
-                      >
-                        {m.file && <Attachment clientId={clientId} file={m.file} mine={mine} />}
-                        {m.body && <p dir="auto" className="whitespace-pre-wrap break-words"><Linkify text={m.body} /></p>}
-                      </div>
-                      <time dateTime={m.createdAt} title={new Date(m.createdAt).toLocaleString()} className="mt-0.5 px-1 text-[10.5px] text-zinc-400 tabular">
-                        {timeFmt.format(new Date(m.createdAt))}
-                      </time>
-                    </div>
-                  </div>
+                  {newDay && <ChatDayDivider label={dayLabel(m.createdAt)} />}
+                  <ChatBubbleRow mine={mine} grouped={grouped} name={name} avatar={m.sender?.avatar} createdAt={m.createdAt} time={timeFmt.format(new Date(m.createdAt))}>
+                    {m.file && <Attachment clientId={clientId} file={m.file} mine={mine} />}
+                    {m.body && <p dir="auto" className="whitespace-pre-wrap break-words"><Linkify text={m.body} /></p>}
+                  </ChatBubbleRow>
                 </Fragment>
               );
             })}
@@ -383,6 +365,48 @@ export function ChatThread({ clientId, header = 'agency', className }: { clientI
           </button>
         </div>
         <p className="mt-1 hidden text-[11px] text-zinc-400 sm:block">{t('chat.hint')}</p>
+      </div>
+    </div>
+  );
+}
+
+/** "Today" / date pill between days. */
+export function ChatDayDivider({ label }: { label: string }) {
+  return (
+    <div className="flex justify-center py-2">
+      <span className="rounded-full bg-white px-3 py-0.5 text-[11px] font-medium text-zinc-500 shadow-sm ring-1 ring-black/5">{label}</span>
+    </div>
+  );
+}
+
+/** One chat bubble with avatar, sender name and time (shared by the client chat and the team chat). */
+export function ChatBubbleRow({ mine, grouped, name, avatar, createdAt, time, meta, actions, muted, highlight, children }: {
+  mine: boolean; grouped: boolean; name: string; avatar?: string | null; createdAt: string; time: string;
+  meta?: ReactNode; actions?: ReactNode; muted?: boolean; highlight?: boolean; children: ReactNode;
+}) {
+  return (
+    <div className={cx('group flex items-end gap-2', mine ? 'justify-end' : 'justify-start', !grouped && 'pt-1.5')}>
+      {!mine && (grouped ? <span className="w-8 shrink-0" /> : <Avatar name={name} src={avatar} size="sm" />)}
+      <div className={cx('flex max-w-[80%] flex-col sm:max-w-[70%]', mine ? 'items-end' : 'items-start')}>
+        {!mine && !grouped && <span className="mb-0.5 px-1 text-[11.5px] font-medium text-zinc-500">{name}</span>}
+        <div className={cx('flex items-center gap-1', mine && 'flex-row-reverse')}>
+          <div
+            className={cx(
+              'min-w-0 rounded-2xl px-3.5 py-2 text-[14px] leading-relaxed shadow-sm',
+              muted
+                ? 'bg-zinc-100 text-zinc-500 italic ring-1 ring-black/5'
+                : mine
+                  ? 'rounded-ee-md bg-brand-600 text-white [&_a]:text-white [&_a]:decoration-white/60'
+                  : cx('rounded-es-md bg-white text-zinc-800 ring-1', highlight ? 'ring-2 ring-amber-300' : 'ring-black/5'),
+            )}
+          >
+            {children}
+          </div>
+          {actions}
+        </div>
+        <time dateTime={createdAt} title={new Date(createdAt).toLocaleString()} className="mt-0.5 px-1 text-[10.5px] text-zinc-400 tabular">
+          {time}{meta}
+        </time>
       </div>
     </div>
   );

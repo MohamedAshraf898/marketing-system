@@ -1,4 +1,4 @@
-import { AtSign, CalendarCheck2, CheckCircle2, Eye, GitBranch, MessageSquare, Palmtree, PencilLine, Send, UserPlus, LifeBuoy, RefreshCw, Bell, Workflow, AlarmClock, Scale, type LucideIcon } from 'lucide-react';
+import { AtSign, CalendarCheck2, CheckCircle2, Eye, GitBranch, MessageSquare, MessagesSquare, Palmtree, PencilLine, Send, UserPlus, LifeBuoy, RefreshCw, Bell, Workflow, AlarmClock, Scale, type LucideIcon } from 'lucide-react';
 import type { NotificationRow } from '@/api/types';
 import { useI18n, type TKey } from '@/i18n';
 import { cx } from '@/components/ui/cx';
@@ -34,6 +34,8 @@ const ICONS: Record<string, { icon: LucideIcon; tone: string }> = {
   LATE_APPEAL_REJECTED: { icon: Scale, tone: 'bg-rose-50 text-rose-700' },
   CAPACITY_LOW: { icon: Gauge, tone: 'bg-amber-50 text-amber-700' },
   CHAT_MESSAGE: { icon: MessageSquare, tone: 'bg-brand-50 text-brand-700' },
+  TEAM_CHAT_MENTION: { icon: AtSign, tone: 'bg-brand-50 text-brand-700' },
+  TEAM_CHAT_DM: { icon: MessagesSquare, tone: 'bg-sky-50 text-sky-700' },
   STAFF_REQUEST_CREATED: { icon: Send, tone: 'bg-amber-50 text-amber-700' },
   STAFF_REQUEST_DECIDED: { icon: CheckCircle2, tone: 'bg-emerald-50 text-emerald-700' },
 };
@@ -60,6 +62,7 @@ export const notificationLink = (n: Pick<NotificationRow, 'entity' | 'entityId'>
     case 'chat': return `/chat?client=${id}`;
     case 'staff_request': return '/my-requests';
     case 'service_order': return `/orders?open=${id}`;
+    case 'team_chat': return `/team-chat?c=${id}`;
     default: return null;
   }
 };

@@ -11,6 +11,7 @@ import { brandingRouter } from './branding';
 import { calendarRouter } from './calendar';
 import { campaignsRouter } from './campaigns';
 import { chatRouter } from './chat';
+import { teamChatRouter } from './teamChat';
 import { clientsRouter } from './clients';
 import { clientTasksRouter } from './clientTasks';
 import { clientContactsRouter, contactsRouter } from './contacts';
@@ -119,6 +120,7 @@ api.use('/search', searchRouter);
 api.use('/calendar', calendarRouter);
 api.use('/notifications', notificationsRouter);
 api.use('/chat', chatRouter); // catalogChat: client <-> agency chat
+api.use('/team-chat', teamChatRouter); // teamChat: internal staff chat (groups + DMs)
 api.use('/audit-logs', auditLogsRouter);
 
 // unknown API routes -> JSON 404 (never the SPA HTML)

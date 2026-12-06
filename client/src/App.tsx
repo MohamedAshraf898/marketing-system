@@ -11,6 +11,7 @@ import { AuditLogPage } from './pages/audit/AuditLogPage';
 import { CampaignDetailPage } from './pages/campaigns/CampaignDetailPage';
 import { CampaignsPage } from './pages/campaigns/CampaignsPage';
 import { ChatPage } from './pages/chat/ChatPage';
+import { TeamChatPage } from './pages/teamChat/TeamChatPage';
 import { ClientDetailPage } from './pages/clients/ClientDetailPage';
 import { CalendarPage } from './pages/calendar/CalendarPage';
 import { ClientsPage } from './pages/clients/ClientsPage';
@@ -149,6 +150,7 @@ export function App() {
         <Route path="files" element={<FilesPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="chat" element={<ChatPage />} />
+        <Route path="team-chat" element={<Only roles={['ADMIN', 'TEAM']}><TeamChatPage /></Only>} />
         <Route path="menu" element={<MenuPage />} />
         <Route path="orders" element={<OrdersPage />} />
         <Route path="audit-log" element={<Only roles={['ADMIN']}><AuditLogPage /></Only>} />

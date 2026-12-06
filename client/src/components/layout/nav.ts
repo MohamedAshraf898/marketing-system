@@ -2,7 +2,7 @@ import {
   BarChart3, Building2, CalendarDays, CheckCircle2, ClipboardCheck, ClipboardList, Clock, FileSignature, FolderKanban, FolderOpen, Gauge, LayoutDashboard, LifeBuoy, Megaphone,
   Palette, Receipt, ScrollText, UserCog, Users, CalendarRange, CalendarCheck2, ListTodo, UsersRound, Radar, FileBarChart, Activity, Calculator, TrendingUp, ShoppingBag, Briefcase, Inbox, Bell, Settings, type LucideIcon,
 } from 'lucide-react';
-import { MessagesSquare } from 'lucide-react';
+import { MessagesSquare, MessageCircleMore } from 'lucide-react';
 import { BookOpen } from 'lucide-react';
 import { ShoppingCart, UtensilsCrossed } from 'lucide-react';
 import type { JobRole, Role } from '@shared/enums';
@@ -48,6 +48,7 @@ const shopify = I('/shopify', ShoppingBag, 'nav.shopify', { perm: 'shopify.view'
 const clientShopify = I('/shopify', ShoppingBag, 'nav.shopify');
 const performance = I('/performance', TrendingUp, 'nav.performance', { perm: 'performance.view' });
 const chat = I('/chat', MessagesSquare, 'nav.chat'); // catalogChat: client <-> agency chat (unread badge in AppShell)
+const teamChat = I('/team-chat', MessageCircleMore, 'nav.teamChat', { roles: ['ADMIN', 'TEAM'] }); // teamChat: internal staff chat (unread badge in AppShell)
 const profit = I('/profit', Calculator, 'nav.profit', { anyPerm: ['profit.view', 'shopify.view'] });
 const clientProfit = I('/profit', Calculator, 'nav.profit', { ecommerceClient: true }); // CLIENT users with an e-commerce store only
 const accounting = I('/accounting', Calculator, 'nav.accounting', { anyPerm: ['profit.view', 'expenses.view', 'budgets.manage'] });
@@ -161,6 +162,17 @@ export function navSections(role: Role, can: (perm: string) => boolean, jobRoles
   if (role === 'TEAM' && !isExecutor(role, jobRoles)) {
     const team = sections.find((s) => s.title === 'nav.section.team') ?? sections[sections.length - 1];
     if (team && !team.items.some((i) => i.to === myRequests.to)) sections = sections.map((s) => (s === team ? { ...s, items: [...s.items, myRequests] } : s));
+  }
+  // every staff member (every job role, executors too) has the team chat: right after the client chat, else second in the first block
+  if (role !== 'CLIENT' && !sections.some((s) => s.items.some((i) => i.to === teamChat.to))) {
+    const withChat = sections.find((s) => s.items.some((i) => i.to === chat.to));
+    const target = withChat ?? sections[0];
+    if (target) {
+      const items = [...target.items];
+      const at = withChat ? items.findIndex((i) => i.to === chat.to) + 1 : Math.min(1, items.length);
+      items.splice(at, 0, teamChat);
+      sections = sections.map((s) => (s === target ? { ...s, items } : s));
+    }
   }
   // every staff member has a job book (administrators open anybody's from there)
   if (role !== 'CLIENT') {
