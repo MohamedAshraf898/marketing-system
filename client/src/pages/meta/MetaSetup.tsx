@@ -11,6 +11,7 @@ import { Card, CardHeader } from '@/components/ui/Card';
 import { ErrorState, SkeletonRows } from '@/components/ui/Feedback';
 import { Field, Input, Select } from '@/components/ui/Form';
 import { ConfirmDialog, Modal } from '@/components/ui/Modal';
+import { EntityLink } from '@/components/ui/EntityLink';
 
 /** Setup: one agency token (admin) + which ad account / Page / Instagram belongs to which client. */
 export function MetaSetup() {
@@ -92,7 +93,7 @@ function LinksCard() {
           {(links.data?.items ?? []).map((r) => (
             <div key={r.clientId} className="flex flex-wrap items-center gap-3 px-5 py-3.5 sm:px-6">
               <div className="min-w-0 flex-1">
-                <p className="font-medium text-zinc-900">{r.companyName}</p>
+                <p className="font-medium text-zinc-900"><EntityLink kind="client" id={r.clientId}>{r.companyName}</EntityLink></p>
                 <div className="mt-1 flex flex-wrap gap-1.5">
                   <MetaAccessBadge row={r} agency={!!links.data?.agencyConnected} />
                   {r.link?.adAccountName && <Badge tone="blue" dot={false}>{t('meta.adAccount')}: {r.link.adAccountName}</Badge>}

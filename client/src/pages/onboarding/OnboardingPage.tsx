@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 // Owner: CRM group.
 import { useState } from 'react';
 import { AlertTriangle, ClipboardCheck, ListChecks } from 'lucide-react';
@@ -23,7 +24,7 @@ function OnboardingCard({ row }: { row: OnboardingDashboardRow }) {
   const title = useOnboardingTitle();
   const pct = row.progress.percent;
   return (
-    <a href={`/clients/${row.id}`} className="block focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-100 rounded-2xl">
+    <Link to={`/clients/${row.id}`} className="block focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-100 rounded-2xl">
       <Card className="h-full transition hover:border-zinc-300 hover:shadow-md">
         <div className="space-y-4 p-5">
           <div className="flex items-start gap-3">
@@ -86,7 +87,7 @@ function OnboardingCard({ row }: { row: OnboardingDashboardRow }) {
           )}
         </div>
       </Card>
-    </a>
+    </Link>
   );
 }
 

@@ -14,6 +14,7 @@ import { ErrorState, Skeleton } from '@/components/ui/Feedback';
 import { FileTypeIcon } from '@/components/shared/Media';
 import { UploadFileModal } from '@/components/forms/UploadFileModal';
 import { ContentFormModal } from './ContentFormModal';
+import { Linkify } from '@/components/ui/Linkify';
 
 export function ContentDetailDrawer({ id, open, onClose }: { id: string; open: boolean; onClose: () => void }) {
   const { t, fmt, label } = useI18n();
@@ -75,14 +76,14 @@ export function ContentDetailDrawer({ id, open, onClose }: { id: string; open: b
             {item.caption && (
               <div>
                 <p className="mb-1 text-xs font-medium uppercase tracking-wide text-zinc-400">{t('content.caption')}</p>
-                <p className="whitespace-pre-line rounded-xl bg-zinc-50 px-3.5 py-2.5 text-sm leading-relaxed text-zinc-700">{item.caption}</p>
+                <p className="whitespace-pre-line rounded-xl bg-zinc-50 px-3.5 py-2.5 text-sm leading-relaxed text-zinc-700"><Linkify text={item.caption} /></p>
               </div>
             )}
 
             {isStaff && item.notes && (
               <div>
                 <p className="mb-1 text-xs font-medium uppercase tracking-wide text-zinc-400">{t('content.internalNotes')}</p>
-                <p className="whitespace-pre-line rounded-xl border border-dashed border-line-strong px-3.5 py-2.5 text-sm leading-relaxed text-zinc-600">{item.notes}</p>
+                <p className="whitespace-pre-line rounded-xl border border-dashed border-line-strong px-3.5 py-2.5 text-sm leading-relaxed text-zinc-600"><Linkify text={item.notes} /></p>
               </div>
             )}
 

@@ -13,13 +13,14 @@ import { Spinner } from '@/components/ui/Feedback';
 import { Checkbox, Textarea } from '@/components/ui/Form';
 import { cx } from '@/components/ui/cx';
 import { useAssignable } from './taskUi';
+import { Linkify } from '@/components/ui/Linkify';
 
 /** Renders "@Name" mentions highlighted. */
 function CommentText({ text, mentions }: { text: string; mentions: Array<{ id: string; name: string }> }) {
-  if (!mentions.length) return <>{text}</>;
+  if (!mentions.length) return <Linkify text={text} />;
   const names = mentions.map((m) => m.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   const parts = text.split(new RegExp(`(@(?:${names.join('|')}))`, 'g'));
-  return <>{parts.map((p, i) => (p.startsWith('@') && mentions.some((m) => `@${m.name}` === p) ? <span key={i} className="rounded bg-brand-50 px-0.5 font-medium text-brand-700">{p}</span> : p))}</>;
+  return <>{parts.map((p, i) => (p.startsWith('@') && mentions.some((m) => `@${m.name}` === p) ? <span key={i} className="rounded bg-brand-50 px-0.5 font-medium text-brand-700">{p}</span> : <Linkify key={i} text={p} />))}</>;
 }
 
 export function TaskComments({ task }: { task: Task }) {
@@ -114,7 +115,7 @@ const ACTIVITY_TEXT: Record<string, TKey> = {
   COMMENT_UPDATED: 'tasks.act.commentEdited', COMMENT_DELETED: 'tasks.act.commentDeleted', FILE_UPLOADED: 'tasks.act.file', SUBTASK_CREATED: 'tasks.act.subtaskCreated',
   SUBTASK_COMPLETED: 'tasks.act.subtaskCompleted', TASK_DEPENDENCY_ADDED: 'tasks.act.depAdded', TASK_DEPENDENCY_REMOVED: 'tasks.act.depRemoved', TASK_ARCHIVED: 'tasks.act.archived',
   TASK_UNARCHIVED: 'tasks.act.unarchived', TASK_RECURRENCE_SET: 'tasks.act.recurrence', TASK_RECURRENCE_REMOVED: 'tasks.act.recurrenceRemoved', TASK_AUTOMATION_RAN: 'tasks.act.automation',
-  TASK_TEMPLATE_APPLIED: 'tasks.act.template',
+  TASK_TEMPLATE_APPLIED: 'tasks.act.template', TASK_RECEIVED: 'tasks.act.received',
 };
 
 export function TaskActivity({ taskId }: { taskId: string }) {

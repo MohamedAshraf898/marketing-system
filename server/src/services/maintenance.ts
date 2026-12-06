@@ -13,6 +13,7 @@ import { generateRecurringTasks } from './taskRecurrence';
 import { runScheduledMetaSync } from './meta';
 import { runScheduledShopifySync } from './shopify';
 import { addDays, daysBetween, financeRecipients, notifyDedup, todayUtc } from './finance';
+import { runCapacityAlerts } from './capacity';
 
 const INTERVAL = 3_600_000; // hourly: every step is idempotent
 const SYSTEM = { ip: null, user: null } as const;
@@ -22,6 +23,7 @@ export interface MaintenanceResult {
   contractsExpired: number;
   invoicesOverdue: number;
   taskReminders: number;
+  tasksNotReceived: number;
   attendanceDaysClosed: number;
   recurringTasksCreated: number;
   automationsRun: number;
@@ -87,8 +89,13 @@ async function taskStep(r: MaintenanceResult): Promise<void> {
   const now = Date.now();
   const tasks = await prisma.task.findMany({
     where: { status: { not: 'DONE' }, assignedToId: { not: null }, dueDate: { not: null, lte: new Date(now + 2 * 86_400_000) }, assignedTo: { is: { status: 'ACTIVE' } } },
-    select: { id: true, title: true, dueDate: true, assignedToId: true },
+    select: {
+      id: true, title: true, dueDate: true, assignedToId: true, archivedAt: true,
+      assignedTo: { select: { name: true } },
+      client: { select: { companyName: true, accountManagerId: true, accountManager: { select: { status: true } } } },
+    },
   });
+  let admins: string[] | null = null; // loaded once, only when some task is overdue
   for (const t of tasks) {
     if (!t.dueDate || !t.assignedToId) continue;
     const dateOnly = t.dueDate.getTime() % 86_400_000 === 0;
@@ -98,6 +105,48 @@ async function taskStep(r: MaintenanceResult): Promise<void> {
     else if (dueAt <= now + 24 * 3_600_000) type = 'TASK_DUE_SOON';
     if (!type) continue;
     r.taskReminders += await notifyDedup([t.assignedToId], { type, entity: 'task', entityId: t.id, data: { title: t.title } });
+    // catalogAm: an overdue task is also reported to the client's account manager and every administrator (once per task per day)
+    if (type === 'TASK_OVERDUE' && !t.archivedAt) {
+      admins ??= (await prisma.user.findMany({ where: { role: 'ADMIN', status: 'ACTIVE' }, select: { id: true } })).map((u) => u.id);
+      const am = t.client?.accountManagerId && t.client.accountManager?.status === 'ACTIVE' ? [t.client.accountManagerId] : [];
+      const managers = [...am, ...admins].filter((id) => id !== t.assignedToId);
+      r.taskReminders += await notifyDedup(managers, {
+        type: 'TASK_OVERDUE_MANAGER', entity: 'task', entityId: t.id,
+        data: { title: t.title, assignee: t.assignedTo?.name ?? '', client: t.client?.companyName ?? '' },
+      });
+    }
+  }
+}
+
+/**
+ * Not received: a TODO task assigned more than 4 hours ago that no assignee has marked "Received" -> the client's account
+ * manager and every admin hear about it once (per task). Only assignments from the last 7 days are looked at, so old
+ * tasks from before "Received" existed never flood anyone.
+ */
+async function notReceivedStep(r: MaintenanceResult): Promise<void> {
+  const now = Date.now();
+  const cutoff = new Date(now - 4 * 3_600_000);
+  const since = new Date(now - 7 * 86_400_000);
+  const tasks = await prisma.task.findMany({
+    where: {
+      status: 'TODO', receivedAt: null, archivedAt: null,
+      OR: [
+        { assignees: { some: { createdAt: { gte: since, lte: cutoff } } } },
+        { assignedToId: { not: null }, assignees: { none: {} }, createdAt: { gte: since, lte: cutoff } },
+      ],
+    },
+    select: { id: true, title: true, client: { select: { companyName: true, accountManagerId: true } }, assignedTo: { select: { name: true } } },
+    take: 500,
+  });
+  if (!tasks.length) return;
+  const already = new Set((await prisma.notification.findMany({ where: { type: 'TASK_NOT_RECEIVED', entityId: { in: tasks.map((t) => t.id) } }, select: { entityId: true }, distinct: ['entityId'] })).map((n) => n.entityId));
+  const admins = (await prisma.user.findMany({ where: { role: 'ADMIN', status: 'ACTIVE' }, select: { id: true } })).map((u) => u.id);
+  for (const t of tasks) {
+    if (already.has(t.id)) continue;
+    const to = [...admins, ...(t.client?.accountManagerId ? [t.client.accountManagerId] : [])];
+    r.tasksNotReceived += await notifyDedup(to, {
+      type: 'TASK_NOT_RECEIVED', entity: 'task', entityId: t.id, data: { title: t.title, assignee: t.assignedTo?.name ?? '', client: t.client?.companyName ?? '' },
+    });
   }
 }
 
@@ -126,15 +175,20 @@ async function metaStep(r: MaintenanceResult): Promise<void> {
   r.metaClientsSynced += (await runScheduledMetaSync()).length;
 }
 
+/** Capacity below half of the weekly pieces target (from Wednesday, once a week per member). Not counted in the result. */
+async function capacityStep(): Promise<void> {
+  await runCapacityAlerts();
+}
+
 let running = false;
 
 export async function runMaintenance(): Promise<MaintenanceResult> {
-  const r: MaintenanceResult = { contractsExpiring: 0, contractsExpired: 0, invoicesOverdue: 0, taskReminders: 0, attendanceDaysClosed: 0, recurringTasksCreated: 0, automationsRun: 0, metaClientsSynced: 0, shopifyStoresSynced: 0 };
+  const r: MaintenanceResult = { contractsExpiring: 0, contractsExpired: 0, invoicesOverdue: 0, taskReminders: 0, tasksNotReceived: 0, attendanceDaysClosed: 0, recurringTasksCreated: 0, automationsRun: 0, metaClientsSynced: 0, shopifyStoresSynced: 0 };
   if (running) return r;
   running = true;
   try {
     // each step is isolated: one failing step never stops the others, and nothing sensitive is logged
-    for (const [name, step] of [['contracts', contractStep], ['invoices', invoiceStep], ['tasks', taskStep], ['attendance', attendanceStep], ['recurring', recurringStep], ['automations', automationStep], ['meta', metaStep], ['shopify', shopifyStep]] as const) {
+    for (const [name, step] of [['contracts', contractStep], ['invoices', invoiceStep], ['tasks', taskStep], ['notReceived', notReceivedStep], ['attendance', attendanceStep], ['recurring', recurringStep], ['automations', automationStep], ['meta', metaStep], ['shopify', shopifyStep], ['capacity', capacityStep]] as const) {
       try {
         await step(r);
       } catch (err) {

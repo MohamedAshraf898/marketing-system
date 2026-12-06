@@ -1,0 +1,22 @@
+// catalogPortal: business model on clients, the client portal numbers and the net profit calculator.
+export const catalogPortalEn = {
+  'nav.profit': 'Net profit',
+  'portal.businessModel': 'Business model', 'portal.businessModelHint': 'Picks the numbers the client sees on their dashboard',
+  'portal.model.none': 'Not set', 'portal.model.ECOMMERCE': 'E-commerce', 'portal.model.LEADS': 'Leads & services', 'portal.model.AWARENESS': 'Awareness & brand',
+  'portal.preview': 'Portal preview', 'portal.previewHint': 'What this client sees on their dashboard',
+  'portal.storeSales': 'Store sales', 'portal.storeSalesHint': 'Daily sales from your Shopify store',
+  'portal.sales': 'Sales', 'portal.orders': 'Orders', 'portal.aov': 'Average order',
+  'portal.social': 'Your numbers', 'portal.socialHint': 'From Meta ads and your pages ({model})', 'portal.noData': 'No ad or page numbers in this period yet',
+  'portal.vsPrevious': 'vs previous period', 'portal.followersNow': '{n} followers now',
+  'portal.kpi.sales': 'Sales', 'portal.kpi.orders': 'Orders', 'portal.kpi.roas': 'ROAS', 'portal.kpi.purchases': 'Purchases from ads', 'portal.kpi.spend': 'Ad spend',
+  'portal.kpi.leads': 'Leads & messages', 'portal.kpi.costPerLead': 'Cost per lead', 'portal.kpi.clicks': 'Ad clicks', 'portal.kpi.linkClicks': 'Page link clicks',
+  'portal.kpi.reach': 'Reach', 'portal.kpi.impressions': 'Impressions', 'portal.kpi.followersGrowth': 'New followers', 'portal.kpi.engagement': 'Engagement', 'portal.kpi.views': 'Views',
+  'profit.title': 'Net profit', 'profit.subtitle': 'Store sales minus every cost, for any period.', 'profit.pickClient': 'Pick a client',
+  'profit.noStores': 'No client has a Shopify store connected yet', 'profit.noStore': 'No Shopify store connected', 'profit.noStoreHint': 'The calculator uses the store sales, so a Shopify store must be connected first.',
+  'profit.inputs': 'Costs', 'profit.inputsHint': 'Saved for this client and used for every period', 'profit.saved': 'Costs saved',
+  'profit.cogsPercent': 'Cost of goods (% of sales)', 'profit.tabbySharePercent': 'Tabby share of sales (%)', 'profit.tabbyFeePercent': 'Tabby fee (%)',
+  'profit.tamaraSharePercent': 'Tamara share of sales (%)', 'profit.tamaraFeePercent': 'Tamara fee (%)', 'profit.shippingPerOrder': 'Shipping cost per order', 'profit.otherMonthly': 'Other monthly costs',
+  'profit.breakdown': 'Breakdown', 'profit.grossSales': 'Gross sales', 'profit.refunds': 'Refunds', 'profit.netSales': 'Net sales', 'profit.cogs': 'Cost of goods',
+  'profit.tabbyFees': 'Tabby fees', 'profit.tamaraFees': 'Tamara fees', 'profit.shipping': 'Shipping', 'profit.adSpend': 'Meta ad spend', 'profit.otherCosts': 'Other costs ({days} days)',
+  'profit.netProfit': 'Net profit', 'profit.netMargin': 'Net margin', 'profit.perOrder': 'Profit per order', 'profit.orders': '{n} orders',
+} as const;

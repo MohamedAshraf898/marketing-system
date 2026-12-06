@@ -16,8 +16,10 @@ export interface Me {
   jobRoles?: JobRole[];
   /** effective permissions (ADMIN: all, TEAM: role defaults or the saved list, CLIENT: none). The API enforces them; the UI only hides buttons. */
   permissions: string[];
-  client: { id: string; name: string; companyName: string; status: ClientStatus; hasLogo: boolean } | null;
+  client: { id: string; name: string; companyName: string; status: ClientStatus; hasLogo: boolean; businessModel?: BusinessModel | null; hasShopify?: boolean } | null;
 }
+/** catalogPortal: picks the numbers the client portal shows */
+export type BusinessModel = 'ECOMMERCE' | 'LEADS' | 'AWARENESS';
 export interface AppConfig { currency: string; maxUploadMb: number }
 export interface MeResponse { user: Me; config: AppConfig }
 
@@ -25,6 +27,7 @@ export interface ClientLite { id: string; companyName: string }
 export interface Client {
   id: string; name: string; companyName: string; email: string; phone: string | null; status: ClientStatus; hasLogo: boolean; createdAt: string;
   // CRM (phase 2). Fields marked "staff" are NOT sent to CLIENT users.
+  businessModel?: BusinessModel | null;
   industry?: string | null; website?: string | null; address?: string | null; country?: string | null; city?: string | null;
   notes?: string | null; // client-visible
   leadSource?: string | null; accountManagerId?: string | null; clientType?: ClientType; tags?: string[]; // staff
@@ -39,6 +42,7 @@ export interface Client {
 export interface UserRow {
   id: string; name: string; email: string; role: Role; clientId: string | null; status: UserStatus; locale: string; lastLoginAt: string | null; createdAt: string;
   jobRole?: JobRole | null; jobRoles?: JobRole[]; jobTitle?: string | null; monthlySalary?: number | null;
+  responsibilities?: string | null; weeklyUnitsTarget?: number | null;
   client: ClientLite | null;
   clients?: ClientLite[];
   campaigns?: Array<{ id: string; name: string; client: ClientLite }>;

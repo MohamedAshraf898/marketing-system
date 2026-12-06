@@ -11,6 +11,7 @@ import { EmptyState, ErrorState, SkeletonRows } from '@/components/ui/Feedback';
 import { Field, Input } from '@/components/ui/Form';
 import { ConfirmDialog, Modal } from '@/components/ui/Modal';
 import { Segmented } from '@/components/ui/Tabs';
+import { EntityLink } from '@/components/ui/EntityLink';
 
 /** Setup: each client connects their own Shopify store (one store per client). */
 export function ShopifySetup() {
@@ -39,7 +40,7 @@ export function ShopifySetup() {
                   {s ? <CheckCircle2 className="size-4.5" /> : <Plug className="size-4.5" />}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium text-zinc-900">{r.companyName}</p>
+                  <p className="font-medium text-zinc-900"><EntityLink kind="client" id={r.clientId}>{r.companyName}</EntityLink></p>
                   {s ? (
                     <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-zinc-500">
                       <Badge tone="green" dot={false}>{s.shopName ?? s.shopDomain}</Badge>

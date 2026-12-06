@@ -12,6 +12,13 @@ import { phase3En } from './p2/phase3.en';
 import { phase4En } from './p2/phase4.en';
 import { appealsEn } from './p2/appeals.en';
 import { shopifyEn } from './p2/shopify.en';
+import { catalogRequestsEn } from './p2/catalogRequests.en';
+import { catalogChatEn } from './p2/catalogChat.en';
+import { catalogAmEn } from './p2/catalogAm.en';
+import { catalogTasksEn } from './p2/catalogTasks.en';
+import { catalogCapacityEn } from './p2/catalogCapacity.en';
+import { catalogPortalEn } from './p2/catalogPortal.en';
+import { catalogMenuEn } from './p2/catalogMenu.en';
 export const en = {
   // ── phase 2 feature groups (see i18n/p2/*.en.ts) ──
   ...coreEn,
@@ -26,6 +33,13 @@ export const en = {
   ...phase4En,
   ...appealsEn,
   ...shopifyEn,
+  ...catalogRequestsEn,
+  ...catalogChatEn,
+  ...catalogAmEn,
+  ...catalogTasksEn,
+  ...catalogCapacityEn,
+  ...catalogPortalEn,
+  ...catalogMenuEn,
 
   'app.name': 'Famolya',
 

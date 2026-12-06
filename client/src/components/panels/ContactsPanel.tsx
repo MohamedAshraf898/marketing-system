@@ -15,6 +15,7 @@ import { EmptyState, ErrorState, Skeleton } from '@/components/ui/Feedback';
 import { Checkbox, Field, Input, Textarea } from '@/components/ui/Form';
 import { ConfirmDialog, Modal } from '@/components/ui/Modal';
 import { cx } from '@/components/ui/cx';
+import { Linkify } from '@/components/ui/Linkify';
 
 const whatsappHref = (n: string) => {
   const digits = n.replace(/[^\d]/g, '');
@@ -83,7 +84,7 @@ export function ContactsPanel({ clientId }: { clientId: string }) {
                 {staff && c.notes && (
                   <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/60 p-3">
                     <p className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-amber-800"><Lock className="size-3" />{t('crm.internalLabel')}</p>
-                    <p className="whitespace-pre-line text-[13px] leading-relaxed text-zinc-700">{c.notes}</p>
+                    <p className="whitespace-pre-line text-[13px] leading-relaxed text-zinc-700"><Linkify text={c.notes} /></p>
                   </div>
                 )}
               </Card>

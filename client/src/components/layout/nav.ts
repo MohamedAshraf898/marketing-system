@@ -1,12 +1,16 @@
 import {
   BarChart3, Building2, CalendarDays, CheckCircle2, ClipboardCheck, ClipboardList, Clock, FileSignature, FolderKanban, FolderOpen, Gauge, LayoutDashboard, LifeBuoy, Megaphone,
-  Palette, Receipt, ScrollText, UserCog, Users, CalendarRange, CalendarCheck2, ListTodo, UsersRound, Radar, FileBarChart, Activity, Calculator, TrendingUp, ShoppingBag, type LucideIcon,
+  Palette, Receipt, ScrollText, UserCog, Users, CalendarRange, CalendarCheck2, ListTodo, UsersRound, Radar, FileBarChart, Activity, Calculator, TrendingUp, ShoppingBag, Briefcase, Inbox, Bell, Settings, type LucideIcon,
 } from 'lucide-react';
+import { MessagesSquare } from 'lucide-react';
+import { BookOpen } from 'lucide-react';
+import { ShoppingCart, UtensilsCrossed } from 'lucide-react';
 import type { JobRole, Role } from '@shared/enums';
+import { defaultPermissionsFor } from '@shared/permissions';
 import type { TKey } from '@/i18n';
 
 /** `perm`: staff need this permission to see the item (UI only - the API enforces it). CLIENT users ignore `perm`. */
-export interface NavItem { to: string; icon: LucideIcon; label: TKey; end?: boolean; perm?: string; anyPerm?: string[]; roles?: Role[] }
+export interface NavItem { to: string; icon: LucideIcon; label: TKey; end?: boolean; perm?: string; anyPerm?: string[]; roles?: Role[]; ecommerceClient?: boolean }
 export interface NavSection { title?: TKey; items: NavItem[] }
 
 const I = (to: string, icon: LucideIcon, label: TKey, extra: Partial<NavItem> = {}): NavItem => ({ to, icon, label, ...extra });
@@ -27,6 +31,9 @@ const contracts = I('/contracts', FileSignature, 'nav.contracts', { perm: 'contr
 const invoices = I('/invoices', Receipt, 'nav.invoices', { perm: 'invoices.view' });
 const time = I('/time', Clock, 'nav.time', { perm: 'time.track' });
 const workload = I('/workload', Gauge, 'nav.workload', { perm: 'workload.view' });
+const jobBook = I('/job-book', BookOpen, 'nav.jobBook', { roles: ['TEAM', 'ADMIN'] });
+const accountManager = I('/account-manager', Briefcase, 'nav.accountManager', { roles: ['ADMIN', 'TEAM'] }); // ACCOUNT_MANAGER / OPERATIONS_MANAGER menus
+const adminAccountManager = { ...accountManager, roles: ['ADMIN'] as Role[] }; // default menu: administrators only
 const onboarding = I('/onboarding', ClipboardCheck, 'nav.onboarding', { perm: 'clients.view' });
 const myTasks = I('/my-tasks', ListTodo, 'nav.myTasks', { perm: 'tasks.view' });
 const teamTasks = I('/team-tasks', UsersRound, 'nav.teamTasks', { perm: 'tasks.view_team' });
@@ -40,7 +47,15 @@ const clientMeta = I('/meta', Activity, 'nav.meta');
 const shopify = I('/shopify', ShoppingBag, 'nav.shopify', { perm: 'shopify.view' });
 const clientShopify = I('/shopify', ShoppingBag, 'nav.shopify');
 const performance = I('/performance', TrendingUp, 'nav.performance', { perm: 'performance.view' });
+const chat = I('/chat', MessagesSquare, 'nav.chat'); // catalogChat: client <-> agency chat (unread badge in AppShell)
+const profit = I('/profit', Calculator, 'nav.profit', { anyPerm: ['profit.view', 'shopify.view'] });
+const clientProfit = I('/profit', Calculator, 'nav.profit', { ecommerceClient: true }); // CLIENT users with an e-commerce store only
 const accounting = I('/accounting', Calculator, 'nav.accounting', { anyPerm: ['profit.view', 'expenses.view', 'budgets.manage'] });
+const myRequests = I('/my-requests', Inbox, 'nav.myRequests', { roles: ['TEAM'] });
+const serviceMenu = I('/menu', UtensilsCrossed, 'nav.menu', { perm: 'clients.view' }); // catalogMenu: order services (clients: always)
+const serviceOrders = I('/orders', ShoppingCart, 'nav.orders', { perm: 'clients.view' });
+const notificationsNav = I('/notifications', Bell, 'nav.notifications');
+const settingsNav = I('/settings', Settings, 'nav.settings');
 export const auditNav = I('/audit-log', ScrollText, 'nav.auditLog', { roles: ['ADMIN'] });
 void Building2;
 
@@ -50,16 +65,16 @@ void Building2;
  */
 const JOB_MENUS: Record<JobRole, NavSection[]> = {
   OPERATIONS_MANAGER: [
-    { items: [dashboard, performance, teamOverview, teamTasks, workload, projects, clients] },
+    { items: [dashboard, accountManager, chat, performance, teamOverview, teamTasks, workload, projects, clients] },
     { title: 'nav.section.tasks', items: [myTasks, tasks] },
     { title: 'nav.section.team', items: [attendance, time, teamReports, onboarding] },
     { items: [meta, shopify, approvals, requests, calendar] },
   ],
   ACCOUNT_MANAGER: [
-    { items: [dashboard, clients, projects, campaigns, meta, shopify, content, approvals, requests, reports] },
+    { items: [dashboard, accountManager, chat, clients, projects, campaigns, meta, shopify, content, approvals, requests, reports] },
     { title: 'nav.section.tasks', items: [myTasks, tasks, teamTasks] },
     { title: 'nav.section.team', items: [workload, attendance, time] },
-    { title: 'nav.section.finance', items: [accounting, contracts, invoices] },
+    { title: 'nav.section.finance', items: [accounting, profit, contracts, invoices, serviceOrders, serviceMenu] },
   ],
   WEB_DEVELOPER: [
     { items: [dashboard, myTasks, tasks, projects, requests, files, calendar] },
@@ -78,16 +93,28 @@ const JOB_MENUS: Record<JobRole, NavSection[]> = {
     { title: 'nav.section.team', items: [attendance, time] },
   ],
   MEDIA_BUYER: [
-    { items: [dashboard, campaigns, meta, shopify, reports, accounting, deliverables, approvals, content] },
+    { items: [dashboard, campaigns, meta, shopify, profit, reports, accounting, deliverables, approvals, content] },
     { title: 'nav.section.tasks', items: [myTasks, tasks] },
     { title: 'nav.section.team', items: [attendance, time] },
   ],
   ACCOUNTANT: [
-    { items: [dashboard, accounting, invoices, contracts, clients, meta, shopify, reports] },
+    { items: [dashboard, accounting, profit, invoices, serviceOrders, serviceMenu, contracts, clients, meta, shopify, reports] },
     { title: 'nav.section.tasks', items: [myTasks, tasks] },
     { title: 'nav.section.team', items: [attendance, time, teamReports] },
   ],
 };
+
+/** Job roles that execute the work. A TEAM member whose roles are ALL of these gets the short executor menu and lands on My Tasks. */
+export const EXECUTOR_JOB_ROLES: JobRole[] = ['DESIGNER', 'VIDEO_EDITOR', 'CONTENT_CREATOR', 'WEB_DEVELOPER', 'MEDIA_BUYER'];
+export const isExecutor = (role: Role | undefined, jobRoles: JobRole[]): boolean =>
+  role === 'TEAM' && jobRoles.length > 0 && jobRoles.every((j) => EXECUTOR_JOB_ROLES.includes(j));
+
+const EXECUTOR_MENU: NavSection[] = [{ items: [myTasks, attendance, time, myRequests, notificationsNav, settingsNav] }];
+/** Every staff page, to offer an executor the pages an administrator explicitly granted beyond their job role's defaults. */
+const ALL_STAFF_ITEMS: NavItem[] = [
+  dashboard, clients, projects, campaigns, meta, shopify, content, deliverables, approvals, requests, calendar, reports, files,
+  tasks, teamTasks, performance, teamOverview, workload, teamReports, onboarding, accounting, contracts, invoices,
+];
 
 /** A team member's job roles, main one first (older accounts only have the single `jobRole`). */
 export const jobRolesOf = (u: { jobRole?: JobRole | null; jobRoles?: JobRole[] | null }): JobRole[] =>
@@ -111,20 +138,37 @@ function mergedJobMenu(roles: JobRole[]): NavSection[] {
 }
 
 /** Sidebar sections for a role; `can` filters staff items by permission. */
-export function navSections(role: Role, can: (perm: string) => boolean, jobRoles: JobRole[] = []): NavSection[] {
-  const sections: NavSection[] =
+export function navSections(role: Role, can: (perm: string) => boolean, jobRoles: JobRole[] = [], permissions?: string[], client?: { businessModel?: string | null; hasShopify?: boolean } | null): NavSection[] {
+  let sections: NavSection[];
+  if (isExecutor(role, jobRoles)) {
+    // executors: only their daily tools, plus any page an administrator granted on purpose (beyond the job role's defaults)
+    const defaults = new Set<string>(defaultPermissionsFor(jobRoles));
+    const granted = (permissions ?? []).filter((p) => !defaults.has(p));
+    const extra = ALL_STAFF_ITEMS.filter((i) => (i.perm && granted.includes(i.perm)) || (i.anyPerm && i.anyPerm.some((p) => granted.includes(p))));
+    sections = [...EXECUTOR_MENU, ...(extra.length ? [{ title: 'nav.section.more' as TKey, items: extra }] : [])];
+  } else sections =
     role === 'CLIENT'
-      ? [{ items: [dashboard, clientMeta, clientShopify, projects, clientTasks, campaigns, content, approvals, requests, calendar, reports, files, contracts, invoices] }]
+      ? [{ items: [dashboard, chat, clientMeta, clientShopify, clientProfit, projects, clientTasks, campaigns, content, approvals, requests, calendar, reports, files, contracts, invoices, serviceMenu, serviceOrders] }]
       : role === 'TEAM' && jobRoles.length
         ? mergedJobMenu(jobRoles)
         : [
-            { items: [dashboard, clients, projects, campaigns, meta, shopify, content, deliverables, approvals, requests, calendar, reports, files] },
+            { items: [dashboard, chat, clients, projects, campaigns, meta, shopify, content, deliverables, approvals, requests, calendar, reports, files] },
             { title: 'nav.section.tasks', items: [myTasks, tasks, teamTasks] },
-            { title: 'nav.section.team', items: [performance, teamOverview, attendance, time, workload, teamReports, onboarding] },
-            { title: 'nav.section.finance', items: [accounting, contracts, invoices] },
+            { title: 'nav.section.team', items: [adminAccountManager, performance, teamOverview, attendance, time, workload, teamReports, onboarding] },
+            { title: 'nav.section.finance', items: [accounting, profit, contracts, invoices, serviceOrders, serviceMenu] },
             { title: 'shell.system', items: [users, auditNav] },
           ];
-  const allowed = (i: NavItem) => role === 'CLIENT' || ((!i.perm || can(i.perm)) && (!i.anyPerm || i.anyPerm.some((p) => can(p))));
+  if (role === 'TEAM' && !isExecutor(role, jobRoles)) {
+    const team = sections.find((s) => s.title === 'nav.section.team') ?? sections[sections.length - 1];
+    if (team && !team.items.some((i) => i.to === myRequests.to)) sections = sections.map((s) => (s === team ? { ...s, items: [...s.items, myRequests] } : s));
+  }
+  // every staff member has a job book (administrators open anybody's from there)
+  if (role !== 'CLIENT') {
+    const home = sections.find((s) => s.title === 'nav.section.team') ?? sections[sections.length - 1];
+    if (home && !home.items.some((i) => i.to === jobBook.to)) sections = sections.map((s) => (s === home ? { ...s, items: [...s.items, jobBook] } : s));
+  }
+  const ecommerce = !!client?.hasShopify && (!client.businessModel || client.businessModel === 'ECOMMERCE');
+  const allowed = (i: NavItem) => (role === 'CLIENT' && (!i.ecommerceClient || ecommerce)) || (role !== 'CLIENT' && (!i.perm || can(i.perm)) && (!i.anyPerm || i.anyPerm.some((p) => can(p))));
   return sections
     .map((s) => ({ ...s, items: s.items.filter((i) => (!i.roles || i.roles.includes(role)) && allowed(i)) }))
     .filter((s) => s.items.length > 0);
@@ -134,11 +178,12 @@ export function navSections(role: Role, can: (perm: string) => boolean, jobRoles
 export const JOB_BOTTOM: Record<JobRole, string[]> = {
   OPERATIONS_MANAGER: ['/', '/performance', '/team-tasks', '/attendance'],
   ACCOUNT_MANAGER: ['/', '/clients', '/meta', '/approvals'],
-  WEB_DEVELOPER: ['/', '/my-tasks', '/requests', '/attendance'],
-  DESIGNER: ['/', '/my-tasks', '/content', '/approvals'],
-  VIDEO_EDITOR: ['/', '/my-tasks', '/content', '/approvals'],
-  MEDIA_BUYER: ['/', '/campaigns', '/meta', '/reports'],
-  CONTENT_CREATOR: ['/', '/my-tasks', '/content', '/meta'],
+  // executors (see EXECUTOR_JOB_ROLES): their home is My Tasks
+  WEB_DEVELOPER: ['/my-tasks', '/attendance', '/my-requests', '/notifications'],
+  DESIGNER: ['/my-tasks', '/attendance', '/my-requests', '/notifications'],
+  VIDEO_EDITOR: ['/my-tasks', '/attendance', '/my-requests', '/notifications'],
+  MEDIA_BUYER: ['/my-tasks', '/attendance', '/my-requests', '/notifications'],
+  CONTENT_CREATOR: ['/my-tasks', '/attendance', '/my-requests', '/notifications'],
   ACCOUNTANT: ['/', '/accounting', '/invoices', '/contracts'],
 };
 

@@ -12,6 +12,7 @@ import { FilterBar, FilterSelect, SearchInput, useDebounced, useEnumOptions } fr
 import { Pagination } from '@/components/ui/Pagination';
 import { DeliverablePreview } from '@/components/shared/Media';
 import { useClientOptions } from '@/components/shared/options';
+import { EntityLink, EntityTrail } from '@/components/ui/EntityLink';
 
 export function DeliverableCard({ d, showClient }: { d: Deliverable; showClient?: boolean }) {
   const { t, fmt, label } = useI18n();
@@ -24,7 +25,7 @@ export function DeliverableCard({ d, showClient }: { d: Deliverable; showClient?
       </div>
       <div className="flex flex-1 flex-col p-4">
         <p className="line-clamp-2 text-[15px] font-semibold leading-snug text-zinc-900">{d.name}</p>
-        <p className="mt-1 truncate text-[13px] text-zinc-500">{[showClient ? d.client?.companyName : null, d.campaign?.name].filter(Boolean).join(' · ') || label('deliverableType', d.type)}</p>
+        <p className="mt-1 truncate text-[13px] text-zinc-500">{(showClient && d.client) || d.campaign ? <EntityTrail parts={[showClient && { kind: 'client', id: d.client?.id, name: d.client?.companyName }, { kind: 'campaign', id: d.campaign?.id, name: d.campaign?.name }]} /> : label('deliverableType', d.type)}</p>
         <div className="mt-auto flex items-center justify-between pt-3 text-xs text-zinc-500">
           <span className="inline-flex items-center gap-1.5"><Palette className="size-3.5" />{label('deliverableType', d.type)}</span>
           {d.dueDate && <span className="inline-flex items-center gap-1"><CalendarClock className="size-3.5" />{t('common.due', { date: fmt.date(d.dueDate) })}</span>}

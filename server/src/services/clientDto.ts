@@ -32,6 +32,7 @@ export function portalClientDto<T extends Client>(c: T) {
     phone: c.phone,
     status: c.status,
     industry: c.industry,
+    businessModel: c.businessModel, // picks the numbers the portal shows
     website: c.website,
     address: c.address,
     country: c.country,

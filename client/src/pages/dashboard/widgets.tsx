@@ -9,6 +9,7 @@ import { Card, CardHeader } from '@/components/ui/Card';
 import { cx } from '@/components/ui/cx';
 import { EmptyState } from '@/components/ui/Feedback';
 import { ProgressBar } from '@/components/ui/Progress';
+import { EntityLink, EntityTrail } from '@/components/ui/EntityLink';
 
 const rowCls = 'flex items-center gap-3 px-5 py-3.5 transition hover:bg-zinc-50 sm:px-6';
 
@@ -128,7 +129,7 @@ export function WaitingLongestCard({ d }: { d: NonNullable<DashboardExtras['appr
         <Link key={x.id} to={`/deliverables/${x.id}`} className={rowCls}>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium text-zinc-900">{x.name}</p>
-            <p className="truncate text-xs text-zinc-500">{x.client.companyName}</p>
+            <p className="truncate text-xs text-zinc-500"><EntityLink kind="client" id={x.client.id}>{x.client.companyName}</EntityLink></p>
           </div>
           <span className="shrink-0 text-xs text-amber-700 tabular">{x.submittedAt ? fmt.relative(x.submittedAt) : ''}</span>
         </Link>
@@ -181,7 +182,7 @@ export function ContractsExpiringCard({ d, showClient = true }: { d: NonNullable
         <Link key={c.id} to="/contracts" className={rowCls}>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium text-zinc-900">{c.name}</p>
-            {showClient && c.client && <p className="truncate text-xs text-zinc-500">{c.client.companyName}</p>}
+            {showClient && c.client && <p className="truncate text-xs text-zinc-500"><EntityLink kind="client" id={c.client.id}>{c.client.companyName}</EntityLink></p>}
           </div>
           <span className="shrink-0 text-xs text-amber-700 tabular">{fmt.date(c.endDate)}</span>
         </Link>
@@ -376,7 +377,7 @@ export function SharedTasksCard({ d }: { d: NonNullable<DashboardExtras['sharedT
     <Section title={t('dash.sharedTasks')} to="/tasks" subtitle={t('dash.sharedTasksHint', { n: fmt.number(d.open) })}>
       {d.items.length === 0 ? <Empty icon={ClipboardList} title={t('tasks.clientEmpty')} /> : d.items.map((x) => (
         <Link key={x.id} to={`/tasks?open=${x.id}`} className={rowCls}>
-          <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-zinc-900">{x.title}</p>{x.project && <p className="truncate text-xs text-zinc-500">{x.project.name}</p>}</div>
+          <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-zinc-900">{x.title}</p>{x.project && <p className="truncate text-xs text-zinc-500"><EntityLink kind="project" id={x.project.id}>{x.project.name}</EntityLink></p>}</div>
           <StatusBadge group="taskStatus" value={x.status} />
           {x.dueDate && <span className="shrink-0 text-xs text-zinc-500 tabular">{fmt.date(x.dueDate)}</span>}
         </Link>

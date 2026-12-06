@@ -13,6 +13,7 @@ import { BOTTOM, JOB_BOTTOM, jobRolesOf, navSections, type NavItem } from './nav
 import { TimerWidget } from './TimerWidget';
 import { NotificationBell } from './NotificationBell';
 import { UserMenu } from './UserMenu';
+import { ChatUnreadBadge } from '@/components/chat/Chat';
 
 function SideLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
   const { t } = useI18n();
@@ -34,6 +35,7 @@ function SideLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void
           {isActive && <span className="absolute inset-y-2 start-0 w-[3px] rounded-full bg-brand-400" />}
           <Icon className="size-[18px] shrink-0" strokeWidth={isActive ? 2.2 : 1.8} />
           {t(item.label)}
+          {item.to === '/chat' && <ChatUnreadBadge />}
         </>
       )}
     </NavLink>
@@ -44,7 +46,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { user, can } = useAuth();
   const { t, label } = useI18n();
   if (!user) return null;
-  const sections = navSections(user.role, can, jobRolesOf(user));
+  const sections = navSections(user.role, can, jobRolesOf(user), user.permissions, user.client);
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-3 px-5 pb-4 pt-6">
@@ -95,7 +97,7 @@ export function AppShell() {
   }, [drawer]);
 
   if (!user) return null;
-  const all = navSections(user.role, can, jobRolesOf(user)).flatMap((s) => s.items);
+  const all = navSections(user.role, can, jobRolesOf(user), user.permissions, user.client).flatMap((s) => s.items);
   const bottom = (user.role === 'TEAM' && user.jobRole ? JOB_BOTTOM[user.jobRole] : BOTTOM[user.role]).map((to) => all.find((i) => i.to === to)).filter((i): i is NavItem => !!i);
 
   return (

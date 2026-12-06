@@ -17,6 +17,7 @@ import { Textarea } from '@/components/ui/Form';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { ProgressBar } from '@/components/ui/Progress';
+import { Linkify } from '@/components/ui/Linkify';
 
 /** CLIENT view: only the tasks the agency explicitly shared (the API never returns anything else). */
 export function ClientTasksPage() {
@@ -74,7 +75,7 @@ function SharedTaskDrawer({ id, onClose, onOpen }: { id: string; onClose: () => 
             <StatusBadge group="priority" value={x.priority} />
             {x.dueDate && <span className={x.overdue ? 'text-sm font-medium text-rose-600' : 'text-sm text-zinc-600'}>{t('common.due', { date: fmt.date(x.dueDate) })}</span>}
           </div>
-          {x.description && <p className="whitespace-pre-line text-sm leading-relaxed text-zinc-700">{x.description}</p>}
+          {x.description && <p className="whitespace-pre-line text-sm leading-relaxed text-zinc-700"><Linkify text={x.description} /></p>}
           {x.subtasks.length > 0 && (
             <div>
               <h3 className="mb-2 text-sm font-semibold text-zinc-900">{t('tasks.subtasks')}</h3>
@@ -87,7 +88,7 @@ function SharedTaskDrawer({ id, onClose, onOpen }: { id: string; onClose: () => 
             <h3 className="mb-2 text-sm font-semibold text-zinc-900">{t('tasks.tab.comments')}</h3>
             <ul className="space-y-3">
               {x.comments.map((c) => (
-                <li key={c.id} className="flex gap-2.5"><Avatar name={c.user.name} size="sm" /><div><p className="text-sm font-semibold text-zinc-900">{c.user.name} <span className="text-xs font-normal text-zinc-400">{fmt.relative(c.createdAt)}</span></p><p className="mt-0.5 whitespace-pre-line text-sm text-zinc-700">{c.comment}</p></div></li>
+                <li key={c.id} className="flex gap-2.5"><Avatar name={c.user.name} size="sm" /><div><p className="text-sm font-semibold text-zinc-900">{c.user.name} <span className="text-xs font-normal text-zinc-400">{fmt.relative(c.createdAt)}</span></p><p className="mt-0.5 whitespace-pre-line text-sm text-zinc-700"><Linkify text={c.comment} /></p></div></li>
               ))}
               {x.comments.length === 0 && <p className="text-xs text-zinc-400">{t('review.commentsHint')}</p>}
             </ul>

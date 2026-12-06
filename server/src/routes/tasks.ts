@@ -6,6 +6,7 @@ import { Router, type Request } from 'express';
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
 import { PRIORITIES, RECURRENCE_FREQUENCIES, TASK_STATUSES, TASK_VISIBILITIES, type Priority, type TaskStatus } from '../../../shared/src/enums';
+import { WORK_TYPES } from '../../../shared/src/workTypes';
 import { authenticate } from '../auth/middleware';
 import { requirePerm } from '../authz/permissions';
 import { fileWhere, loadScope, taskWhere } from '../authz/scope';
@@ -25,7 +26,7 @@ import {
   assignedTo, assigneeIdsOf, findTask, loadTaskDto, loadTaskDtos, loadTaskMeta, resolveCustomStatus, resolveTaskLinks, resolveWorkLinks,
   taskAccess, taskDto, taskInclude, taskSummary, type TaskRow,
 } from '../services/tasks';
-import { afterCreate, applyTaskPatch, deleteTaskTree, insertTask, MAX_ASSIGNEES, taskAuditOpts, type TaskPatch } from '../services/taskWrite';
+import { afterCreate, afterReceived, applyTaskPatch, deleteTaskTree, insertTask, MAX_ASSIGNEES, taskAuditOpts, type TaskPatch } from '../services/taskWrite';
 
 export const tasksRouter = Router();
 tasksRouter.use(authenticate, requirePerm('tasks.view'));
@@ -61,6 +62,8 @@ const createSchema = z
     tags: tagList.optional(),
     blockOnDependencies: z.boolean().optional(),
     customFields: fieldValues.optional(),
+    workType: z.enum(WORK_TYPES).nullish(),
+    units: z.number().min(0).max(1000).nullish(),
   })
   .strict();
 
@@ -89,6 +92,8 @@ const updateSchema = z
     blockOnDependencies: z.boolean(),
     archived: z.boolean(),
     customFields: fieldValues,
+    workType: z.enum(WORK_TYPES).nullable(),
+    units: z.number().min(0).max(1000).nullable(),
   })
   .partial()
   .strict();
@@ -334,19 +339,27 @@ tasksRouter.get(
     const take = Math.min(20, Math.max(1, parseInt(qs(req.query, 'take') ?? '8', 10) || 8));
     const order: Prisma.TaskOrderByWithRelationInput[] = [{ dueDate: 'asc' }, { priority: 'desc' }, { createdAt: 'desc' }];
     const entries = Object.entries(buckets) as Array<[keyof typeof buckets, Prisma.TaskWhereInput]>;
-    const [counts, rows, assigned, completedCount, completedRows] = await Promise.all([
+    const dueTodayAll = and<Prisma.TaskWhereInput>(base, { dueDate: { gte: today, lt: tomorrow } });
+    const [counts, rows, assigned, completedCount, completedRows, dueTodayTotal, dueTodayDone, notReceived] = await Promise.all([
       Promise.all(entries.map(([, where]) => prisma.task.count({ where }))),
       Promise.all(entries.map(([, where]) => prisma.task.findMany({ where, include: taskInclude, orderBy: order, take }))),
       prisma.task.count({ where: open({}) }),
       prisma.task.count({ where: completed }),
       prisma.task.findMany({ where: completed, include: taskInclude, orderBy: { completedAt: 'desc' }, take }),
+      // executor counter: "3 of 5" = today's tasks done / today's tasks; plus received vs not received (open tasks)
+      prisma.task.count({ where: dueTodayAll }),
+      prisma.task.count({ where: and<Prisma.TaskWhereInput>(dueTodayAll, { status: 'DONE' }) }),
+      prisma.task.count({ where: open({ receivedAt: null }) }),
     ]);
     const all = [...rows.flat(), ...completedRows];
     const meta = await loadTaskMeta([...new Set(all.map((r) => r.id))]);
     const dto = (r: Row) => taskDto(r, meta.get(r.id)!, scope, today);
     const lists = Object.fromEntries(entries.map(([k], i) => [k, rows[i].map(dto)]));
     res.json({
-      counts: { assigned, completedThisWeek: completedCount, ...Object.fromEntries(entries.map(([k], i) => [k, counts[i]])) },
+      counts: {
+        assigned, completedThisWeek: completedCount, ...Object.fromEntries(entries.map(([k], i) => [k, counts[i]])),
+        dueTodayTotal, dueTodayDone, notReceived, received: assigned - notReceived,
+      },
       lists: { ...lists, completed: completedRows.map(dto) },
       weekStart: keyOf(week),
     });
@@ -451,6 +464,8 @@ async function createTaskFor(ctx: Ctx, body: z.infer<typeof createSchema>) {
   const field = body.assigneeIds ? 'assigneeIds' : 'assignedToId';
   for (const id of assignees) {
     if (id !== ctx.user.id && !ctx.scope.permissions.has('tasks.assign')) throw Errors.forbidden();
+    // a personal (client-less) task may be assigned to its creator: an assignee is required now, so a TEAM member must be able to own one
+    if (id === ctx.user.id && !links.clientId && !links.campaignId) continue;
     await assertStaffForClient(id, links.clientId, links.campaignId, field); // yourself too: still an active account on this client
   }
   if (body.reviewerId) await assertStaffForClient(body.reviewerId, links.clientId, links.campaignId, 'reviewerId');
@@ -465,7 +480,7 @@ async function createTaskFor(ctx: Ctx, body: z.infer<typeof createSchema>) {
       startDate: body.startDate ?? null, dueDate: body.dueDate ?? null, estimatedHours: body.estimatedHours ?? null, visibility: body.visibility,
       links, deliverableId: work.deliverableId ?? null, requestId: work.requestId ?? null, reviewerId: body.reviewerId ?? null,
       assigneeIds: assignees, primaryAssigneeId: body.assignedToId ?? null, tagNames: body.tags ?? [], blockOnDependencies: body.blockOnDependencies ?? false,
-      createdById: ctx.user.id, fieldValues: values,
+      createdById: ctx.user.id, fieldValues: values, workType: body.workType ?? null, units: body.units ?? null,
     }),
   );
   await afterCreate(ctx, id);
@@ -477,7 +492,15 @@ tasksRouter.post(
   requirePerm('tasks.create'),
   asyncHandler(async (req, res) => {
     const ctx = ctxOf(req);
-    const id = await createTaskFor(ctx, parse(createSchema, req.body));
+    const body = parse(createSchema, req.body);
+    // a top-level task a person creates must say who does it and by when (subtasks, templates and recurring copies are exempt)
+    if (!body.parentId) {
+      const missing: Record<string, string> = {};
+      if (!body.assignedToId && !body.assigneeIds?.length) missing[body.assigneeIds ? 'assigneeIds' : 'assignedToId'] = 'required';
+      if (!body.dueDate) missing.dueDate = 'required';
+      if (Object.keys(missing).length) throw Errors.validation(missing);
+    }
+    const id = await createTaskFor(ctx, body);
     res.status(201).json({ item: await loadTaskDto(ctx.scope, id) });
   }),
 );
@@ -648,6 +671,21 @@ tasksRouter.post(
       }
     }
     res.json({ item: await loadTaskDto(ctx.scope, existing.id) });
+  }),
+);
+
+/** "Received" (استلمت): an assignee confirms they saw the task and took it. Idempotent: a second press changes nothing. */
+tasksRouter.post(
+  '/:id/receive',
+  asyncHandler(async (req, res) => {
+    const ctx = ctxOf(req);
+    const t = await findTask(ctx.scope, idParam(req));
+    if (!assigneeIdsOf(t).includes(ctx.user.id)) throw Errors.forbidden();
+    if (!t.receivedAt) {
+      const flipped = await prisma.task.updateMany({ where: { id: t.id, receivedAt: null }, data: { receivedAt: new Date(), receivedById: ctx.user.id } });
+      if (flipped.count) await afterReceived(ctx, t);
+    }
+    res.json({ item: await loadTaskDto(ctx.scope, t.id) });
   }),
 );
 

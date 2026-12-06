@@ -13,6 +13,7 @@ import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { cx } from '@/components/ui/cx';
 import { Select, Textarea } from '@/components/ui/Form';
 import { Skeleton } from '@/components/ui/Feedback';
+import { Linkify } from '@/components/ui/Linkify';
 
 /**
  * Proofing = pinned (images) / timestamped (video) review comments on a deliverable's own files.
@@ -128,7 +129,7 @@ export function ProofingPanel({ deliverableId, files }: { deliverableId: string;
                           {c.resolved && <Badge tone="green" dot={false}><CheckCircle2 className="size-3" />{t('content.proofingResolved')}</Badge>}
                           <span className="text-xs text-zinc-400">{fmt.relative(c.createdAt)}</span>
                         </div>
-                        <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-zinc-700">{c.comment}</p>
+                        <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-zinc-700"><Linkify text={c.comment} /></p>
                       </div>
                       <div className="flex shrink-0 items-start gap-1">
                         {canResolve && (

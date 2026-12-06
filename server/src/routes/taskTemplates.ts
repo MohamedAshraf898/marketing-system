@@ -21,6 +21,9 @@ import { and } from '../services/serializers';
 import { parseConfig } from '../services/taskAutomations';
 import { findTask, loadTaskDto } from '../services/tasks';
 import { createTaskFor } from './tasks';
+import { WORK_TYPES } from '../../../shared/src/workTypes';
+import { assertStaffForClient } from '../services/projects';
+import { STANDARD_TEMPLATES } from '../services/capacity';
 
 const idField = z.string().min(1).max(64);
 const text = (max: number) => z.string().trim().max(max).transform((v) => (v === '' ? null : v));
@@ -45,6 +48,9 @@ const templateFields = {
   checklist: z.array(z.string().trim().min(1).max(300)).max(50).optional(),
   tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
   items: z.array(itemSchema).max(50).default([]),
+  reviewerId: idField.nullish(),
+  workType: z.enum(WORK_TYPES).nullish(),
+  units: z.number().min(0).max(1000).nullish(),
 };
 const templateSchema = z.object(templateFields).strict();
 const templateUpdateSchema = z.object(templateFields).partial().strict();
@@ -75,6 +81,12 @@ const json = (raw: string | null): string[] => {
 };
 const templateDto = (t: Prisma.TaskTemplateGetPayload<{ include: typeof templateInclude }>) => ({ ...t, checklist: json(t.checklist), tags: json(t.tags) });
 
+/** The default reviewer must be an active staff member (ADMIN / TEAM). */
+async function assertReviewer(id: string | null | undefined) {
+  if (!id) return;
+  if (!(await prisma.user.findFirst({ where: { id, status: 'ACTIVE', role: { in: ['ADMIN', 'TEAM'] } }, select: { id: true } }))) throw Errors.validation({ reviewerId: 'invalid_choice' });
+}
+
 async function findTemplate(id: string) {
   const t = await prisma.taskTemplate.findUnique({ where: { id }, include: templateInclude });
   if (!t) throw Errors.notFound();
@@ -97,8 +109,10 @@ taskTemplatesRouter.post(
   asyncHandler(async (req, res) => {
     const ctx = ctxOf(req);
     const b = parse(templateSchema, req.body);
+    await assertReviewer(b.reviewerId);
     const t = await prisma.taskTemplate.create({
       data: {
+        reviewerId: b.reviewerId ?? null, workType: b.workType ?? null, units: b.units ?? null,
         name: b.name, description: b.description ?? null, taskTitle: b.taskTitle, taskDescription: b.taskDescription ?? null, priority: b.priority,
         estimatedHours: b.estimatedHours ?? null, checklist: b.checklist?.length ? JSON.stringify(b.checklist) : null, tags: b.tags?.length ? JSON.stringify(b.tags) : null,
         createdById: ctx.user.id,
@@ -147,6 +161,7 @@ taskTemplatesRouter.patch(
     const ctx = ctxOf(req);
     const existing = await findTemplate(idParam(req));
     const b = parse(templateUpdateSchema, req.body);
+    await assertReviewer(b.reviewerId);
     await prisma.$transaction(async (tx) => {
       const data: Prisma.TaskTemplateUpdateInput = {};
       if (b.name !== undefined) data.name = b.name;
@@ -157,6 +172,9 @@ taskTemplatesRouter.patch(
       if (b.estimatedHours !== undefined) data.estimatedHours = b.estimatedHours;
       if (b.checklist !== undefined) data.checklist = b.checklist.length ? JSON.stringify(b.checklist) : null;
       if (b.tags !== undefined) data.tags = b.tags.length ? JSON.stringify(b.tags) : null;
+      if (b.reviewerId !== undefined) data.reviewerId = b.reviewerId;
+      if (b.workType !== undefined) data.workType = b.workType;
+      if (b.units !== undefined) data.units = b.units;
       await tx.taskTemplate.update({ where: { id: existing.id }, data });
       if (b.items !== undefined) {
         await tx.taskTemplateItem.deleteMany({ where: { templateId: existing.id } });
@@ -182,6 +200,40 @@ taskTemplatesRouter.delete(
   }),
 );
 
+async function reviewerFor(userId: string, taskId: string): Promise<string | null> {
+  const t = await prisma.task.findUnique({ where: { id: taskId }, select: { clientId: true, campaignId: true } });
+  if (!t) return null;
+  try {
+    await assertStaffForClient(userId, t.clientId, t.campaignId, 'reviewerId');
+    return userId;
+  } catch {
+    return null;
+  }
+}
+
+/** Adds the 8 standard templates (Reel, Static, ...) that do not exist yet (matched by name). Safe to run again. */
+taskTemplatesRouter.post(
+  '/standard',
+  requirePerm('tasks.templates'),
+  asyncHandler(async (req, res) => {
+    const ctx = ctxOf(req);
+    const existing = new Set((await prisma.taskTemplate.findMany({ select: { name: true } })).map((x) => x.name.trim().toLowerCase()));
+    const created: string[] = [];
+    for (const s of STANDARD_TEMPLATES) {
+      if (existing.has(s.name.toLowerCase())) continue;
+      const t = await prisma.taskTemplate.create({
+        data: {
+          name: s.name, description: s.description, taskTitle: s.taskTitle, priority: 'NORMAL', estimatedHours: s.estimatedHours,
+          checklist: JSON.stringify(s.checklist), workType: s.workType, units: 1, createdById: ctx.user.id,
+        },
+      });
+      created.push(t.name);
+      await audit(ctx, 'TASK_TEMPLATE_CREATED', 'task_template', t.id, { name: t.name, items: 0, standard: true });
+    }
+    res.status(created.length ? 201 : 200).json({ created: created.length, names: created });
+  }),
+);
+
 /** Creates the parent task + one subtask per template item. Every task goes through the normal create checks. */
 taskTemplatesRouter.post(
   '/:id/apply',
@@ -197,7 +249,10 @@ taskTemplatesRouter.post(
       listId: b.listId, projectId: b.projectId, clientId: b.clientId, campaignId: b.campaignId, parentId: b.parentId,
       startDate: start, dueDate: b.dueDate ?? (lastOffset ? new Date(start.getTime() + lastOffset * 86_400_000) : null),
       estimatedHours: tpl.estimatedHours, assigneeIds: b.assigneeIds, tags: json(tpl.tags),
+      workType: (tpl.workType as (typeof WORK_TYPES)[number] | null) ?? null, units: tpl.units ?? null,
     });
+    // the template's default reviewer, when they may review work of this client / campaign (otherwise left empty)
+    const reviewerId = tpl.reviewerId ? await reviewerFor(tpl.reviewerId, parentId) : null;
     const checklist = json(tpl.checklist);
     if (checklist.length) await prisma.taskChecklistItem.createMany({ data: checklist.map((text, position) => ({ taskId: parentId, text, position })) });
     for (const item of tpl.items) {
@@ -207,6 +262,7 @@ taskTemplatesRouter.post(
         estimatedHours: item.estimatedHours, assigneeIds: b.assignSubtasks ? b.assigneeIds : undefined,
       });
     }
+    if (reviewerId) await prisma.task.updateMany({ where: { OR: [{ id: parentId }, { parentId }] }, data: { reviewerId } });
     const parent = await findTask(ctx.scope, parentId);
     await audit(ctx, 'TASK_TEMPLATE_APPLIED', 'task', parentId, { title: parent.title, status: parent.status, template: tpl.name, subtasks: tpl.items.length }, { clientId: parent.clientId, projectId: parent.projectId });
     res.status(201).json({ item: await loadTaskDto(ctx.scope, parentId) });

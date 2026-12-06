@@ -20,6 +20,7 @@ import { useClientOptions } from '@/components/shared/options';
 import { DueHint, SharedBadge } from '@/components/finance/FinanceShared';
 import { InvoiceDrawer } from '@/components/finance/InvoiceDrawer';
 import { InvoiceFormModal } from '@/components/finance/InvoiceFormModal';
+import { EntityLink, EntityTrail } from '@/components/ui/EntityLink';
 
 export function InvoicesPage() {
   const { t, fmt } = useI18n();
@@ -97,7 +98,7 @@ export function InvoicesPage() {
                 cell: (i) => (
                   <div className="min-w-0">
                     <p className="font-medium text-zinc-900"><span dir="ltr" className="tabular">{i.invoiceNumber}</span></p>
-                    <p className="truncate text-xs font-normal text-zinc-500">{[staff ? i.client?.companyName : null, i.project?.name ?? i.description].filter(Boolean).join(' · ')}</p>
+                    <p className="truncate text-xs font-normal text-zinc-500"><EntityTrail parts={[staff && { kind: 'client', id: i.client?.id, name: i.client?.companyName }, i.project ? { kind: 'project', id: i.project.id, name: i.project.name } : null]} />{!i.project && i.description ? `${staff && i.client ? ' · ' : ''}${i.description}` : ''}</p>
                   </div>
                 ),
               },

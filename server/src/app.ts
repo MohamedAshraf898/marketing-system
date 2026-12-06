@@ -35,7 +35,11 @@ export function createApp() {
       crossOriginResourcePolicy: { policy: 'same-origin' },
     }),
   );
-  app.use(express.json({ limit: '200kb' }));
+  app.use(express.json({
+    limit: '200kb',
+    // payment webhooks are signed over the exact bytes received (see routes/catalog.ts)
+    verify: (req, _res, buf) => { if (req.url?.startsWith('/api/nomod/')) (req as { rawBody?: string }).rawBody = buf.toString('utf8'); },
+  }));
   app.use(cookieParser());
 
   app.use('/api', originCheck, api);

@@ -33,10 +33,13 @@ import { OnboardingPanel } from '@/components/panels/OnboardingPanel';
 import { InternalNotesPanel } from '@/components/panels/InternalNotesPanel';
 import { ActivityFeed } from '@/components/panels/ActivityFeed';
 import { IntegrationsPanel } from '@/components/panels/IntegrationsPanel';
+import { Linkify } from '@/components/ui/Linkify';
+import { PortalOverview } from '@/components/portal/PortalOverview';
+import { ChatThread, useChatUnread } from '@/components/chat/Chat';
 
 type Tab =
   | 'overview' | 'contacts' | 'projects' | 'campaigns' | 'tasks' | 'deliverables' | 'requests'
-  | 'reports' | 'files' | 'invoices' | 'contracts' | 'onboarding' | 'notes' | 'integrations' | 'activity';
+  | 'reports' | 'files' | 'invoices' | 'contracts' | 'onboarding' | 'notes' | 'integrations' | 'activity' | 'portal' | 'chat';
 
 function Info({ label, children, icon: Icon }: { label: string; children: React.ReactNode; icon?: React.ComponentType<{ className?: string }> }) {
   return (
@@ -87,7 +90,7 @@ function OverviewTab({ c, staff }: { c: ClientDetail; staff: boolean }) {
                 )) : <span className="text-sm text-zinc-400">{t('crm.client.noTags')}</span>}
               </div>
             </div>
-            {c.notes && <p className="mt-5 whitespace-pre-line border-t border-line pt-5 text-sm leading-relaxed text-zinc-600">{c.notes}</p>}
+            {c.notes && <p className="mt-5 whitespace-pre-line border-t border-line pt-5 text-sm leading-relaxed text-zinc-600"><Linkify text={c.notes} /></p>}
           </CardBody>
         </Card>
 
@@ -128,7 +131,7 @@ function OverviewTab({ c, staff }: { c: ClientDetail; staff: boolean }) {
             <Card>
               <CardHeader title={t('crm.client.internalPreview')} />
               <CardBody>
-                {c.internalNotes ? <p className="whitespace-pre-line text-sm text-zinc-600">{c.internalNotes}</p> : <p className="text-sm text-zinc-400">{t('crm.client.internalNoNotes')}</p>}
+                {c.internalNotes ? <p className="whitespace-pre-line text-sm text-zinc-600"><Linkify text={c.internalNotes} /></p> : <p className="text-sm text-zinc-400">{t('crm.client.internalNoNotes')}</p>}
               </CardBody>
             </Card>
           )}
@@ -161,10 +164,13 @@ export function ClientDetailPage() {
     ...(staff ? (['tasks'] as Tab[]) : []),
     'deliverables', 'requests', 'reports', 'files', 'invoices', 'contracts',
     ...(staff ? (['onboarding', 'notes'] as Tab[]) : []),
+    ...(staff ? (['chat'] as Tab[]) : []),
     ...(staff && (can('meta.view') || can('shopify.view')) ? (['integrations'] as Tab[]) : []),
     'activity',
+    ...(staff ? (['portal'] as Tab[]) : []),
   ];
   const tab: Tab = TABS.includes(params.get('tab') as Tab) ? (params.get('tab') as Tab) : 'overview';
+  const chatUnread = useChatUnread();
   const setTab = (v: Tab) => setParams(v === 'overview' ? {} : { tab: v }, { replace: true });
 
   if (q.isError) return <div><Link to="/clients" className="mb-4 inline-flex items-center gap-1.5 text-sm text-zinc-500 hover:text-zinc-800"><ArrowLeft className="size-4 rtl:rotate-180" />{t('nav.clients')}</Link><ErrorState onRetry={() => void q.refetch()} message={t('common.notFoundHint')} /></div>;
@@ -213,8 +219,10 @@ export function ClientDetailPage() {
           { id: 'contracts', label: t('crm.client.tabContracts') },
           ...(staff ? [{ id: 'onboarding' as Tab, label: t('crm.client.tabOnboarding') }] : []),
           ...(staff ? [{ id: 'notes' as Tab, label: t('crm.client.tabNotes') }] : []),
+          ...(staff ? [{ id: 'chat' as Tab, label: t('nav.chat'), count: chatUnread.data?.items.find((i) => i.clientId === c.id)?.unread || undefined }] : []),
           ...(staff && (can('meta.view') || can('shopify.view')) ? [{ id: 'integrations' as Tab, label: t('integrations.tab') }] : []),
           { id: 'activity', label: t('crm.client.tabActivity') },
+          ...(staff ? [{ id: 'portal' as Tab, label: t('portal.preview') }] : []),
         ]}
       />
 
@@ -237,8 +245,10 @@ export function ClientDetailPage() {
       {tab === 'contracts' && <ContractsPanel clientId={c.id} />}
       {tab === 'onboarding' && staff && <OnboardingPanel clientId={c.id} />}
       {tab === 'notes' && staff && <InternalNotesPanel clientId={c.id} />}
+      {tab === 'chat' && staff && <Card className="h-[min(70vh,640px)] min-h-[420px] overflow-hidden"><ChatThread clientId={c.id} header="client" className="h-full" /></Card>}
       {tab === 'integrations' && staff && <IntegrationsPanel clientId={c.id} />}
       {tab === 'activity' && <ActivityFeed clientId={c.id} />}
+      {tab === 'portal' && staff && <PortalOverview clientId={c.id} title={t('portal.previewHint')} />}
 
       {editing && <ClientFormModal open onClose={() => setEditing(false)} client={c} />}
       {newCampaign && <CampaignFormModal open onClose={() => setNewCampaign(false)} defaultClientId={c.id} />}

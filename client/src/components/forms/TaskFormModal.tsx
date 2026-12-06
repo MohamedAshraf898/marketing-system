@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { PRIORITIES, TASK_VISIBILITIES } from '@shared/enums';
+import { WORK_TYPES } from '@shared/workTypes';
 import { api } from '@/api/client';
 import { useAction, useApi } from '@/api/hooks';
 import type { SpaceTree } from '@/api/types.tasks';
@@ -24,7 +25,7 @@ export function TaskFormModal({ open, onClose, defaultClientId, defaultProjectId
     title: '', description: '', listId: defaultListId ?? '',
     clientId: defaultClientId ?? '', projectId: defaultProjectId ?? '', campaignId: '',
     assigneeIds: [] as string[], priority: 'NORMAL' as (typeof PRIORITIES)[number], startDate: '', dueDate: '', estimatedHours: '',
-    visibility: 'INTERNAL' as (typeof TASK_VISIBILITIES)[number], tags: [] as string[],
+    visibility: 'INTERNAL' as (typeof TASK_VISIBILITIES)[number], tags: [] as string[], workType: '', units: '',
   });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
   const tree = useApi<SpaceTree>(open && !parentId ? '/spaces/tree' : null);
@@ -48,19 +49,23 @@ export function TaskFormModal({ open, onClose, defaultClientId, defaultProjectId
       campaignId: parentId ? undefined : f.campaignId || null,
       assigneeIds: f.assigneeIds, priority: f.priority, startDate: f.startDate || null, dueDate: f.dueDate || null,
       estimatedHours: f.estimatedHours !== '' ? Number(f.estimatedHours) : null, visibility: f.visibility, tags: f.tags,
+      workType: f.workType || null, units: f.units !== '' ? Number(f.units) : null,
       ...(defaultStatus ? { status: defaultStatus } : {}),
     }),
     { success: t('work.task.created'), onSuccess: (res) => { onClose(); onCreated?.(res.item); } },
   );
+  // a top-level task needs who does it and by when (subtasks inherit from their parent)
+  const needsPlan = !parentId;
+  const planMissing = needsPlan && (f.assigneeIds.length === 0 || !f.dueDate);
   const errs = fieldErrors(save.error);
   const err = (k: string) => fieldText(t, errs[k]);
 
   return (
     <Modal
       open={open} onClose={onClose} size="lg" title={parentId ? t('tasks.newSubtask') : t('work.task.new')}
-      footer={<><Button variant="secondary" onClick={onClose} className="max-sm:h-11">{t('common.cancel')}</Button><Button onClick={() => save.mutate(undefined)} loading={save.isPending} disabled={!f.title.trim()} className="max-sm:h-11">{t('work.task.create')}</Button></>}
+      footer={<><Button variant="secondary" onClick={onClose} className="max-sm:h-11">{t('common.cancel')}</Button><Button onClick={() => save.mutate(undefined)} loading={save.isPending} disabled={!f.title.trim() || planMissing} className="max-sm:h-11">{t('work.task.create')}</Button></>}
     >
-      <form onSubmit={(e) => { e.preventDefault(); save.mutate(undefined); }} className="grid gap-4 sm:grid-cols-2">
+      <form onSubmit={(e) => { e.preventDefault(); if (!planMissing) save.mutate(undefined); }} className="grid gap-4 sm:grid-cols-2">
         <Field label={t('work.task.title')} required error={err('title')} className="sm:col-span-2">{(id) => <Input id={id} value={f.title} onChange={(e) => set('title', e.target.value)} invalid={!!errs.title} maxLength={200} />}</Field>
         {!parentId && (
           <Field label={t('tasks.list')} hint={t('common.optional')} error={err('listId')} className="sm:col-span-2">
@@ -102,12 +107,14 @@ export function TaskFormModal({ open, onClose, defaultClientId, defaultProjectId
             )}
           </Field>
         )}
-        <Field label={t('tasks.assignees')} hint={t('common.optional')} error={err('assigneeIds')} className="sm:col-span-2">{() => <PeoplePicker value={f.assigneeIds} people={people} onChange={(ids) => set('assigneeIds', ids)} />}</Field>
+        <Field label={t('tasks.assignees')} required={needsPlan} hint={needsPlan ? undefined : t('common.optional')} error={err('assigneeIds') ?? err('assignedToId')} className="sm:col-span-2">{() => <PeoplePicker value={f.assigneeIds} people={people} onChange={(ids) => set('assigneeIds', ids)} />}</Field>
         <Field label={t('common.priority')}>{(id) => <Select id={id} value={f.priority} onChange={(e) => set('priority', e.target.value as typeof f.priority)}>{PRIORITIES.map((s) => <option key={s} value={s}>{label('priority', s)}</option>)}</Select>}</Field>
         <Field label={t('tasks.visibility')} hint={t('tasks.visibilityHint')} error={err('visibility')}>{(id) => <Select id={id} value={f.visibility} onChange={(e) => set('visibility', e.target.value as typeof f.visibility)}>{TASK_VISIBILITIES.map((s) => <option key={s} value={s}>{label('taskVisibility', s)}</option>)}</Select>}</Field>
         <Field label={t('tasks.startDate')} hint={t('common.optional')} error={err('startDate')}>{(id) => <Input id={id} type="date" value={f.startDate} onChange={(e) => set('startDate', e.target.value)} />}</Field>
-        <Field label={t('common.dueDate')} error={err('dueDate')} hint={t('common.optional')}>{(id) => <Input id={id} type="date" value={f.dueDate} min={f.startDate || undefined} onChange={(e) => set('dueDate', e.target.value)} invalid={!!errs.dueDate} />}</Field>
+        <Field label={t('common.dueDate')} required={needsPlan} error={err('dueDate')} hint={needsPlan ? undefined : t('common.optional')}>{(id) => <Input id={id} type="date" value={f.dueDate} min={f.startDate || undefined} onChange={(e) => set('dueDate', e.target.value)} invalid={!!errs.dueDate} />}</Field>
         <Field label={t('work.task.estimatedHours')} error={err('estimatedHours')} hint={t('common.optional')}>{(id) => <Input id={id} type="number" min={0} step="0.25" dir="ltr" value={f.estimatedHours} onChange={(e) => set('estimatedHours', e.target.value)} invalid={!!errs.estimatedHours} className="text-start" />}</Field>
+        <Field label={t('cat.workType')} hint={t('common.optional')} error={err('workType')}>{(id) => <Select id={id} value={f.workType} onChange={(e) => set('workType', e.target.value)}><option value="">{t('cat.noWorkType')}</option>{WORK_TYPES.map((w) => <option key={w} value={w}>{label('workType', w)}</option>)}</Select>}</Field>
+        <Field label={t('cat.units')} hint={t('cat.unitsHint')} error={err('units')}>{(id) => <Input id={id} type="number" min={0} step="0.5" dir="ltr" placeholder="1" value={f.units} onChange={(e) => set('units', e.target.value)} className="text-start" />}</Field>
         <Field label={t('tasks.tags')} hint={t('common.optional')}>{() => <TagInput value={f.tags} onChange={(v) => set('tags', v)} />}</Field>
         <Field label={t('common.description')} error={err('description')} className="sm:col-span-2">{(id) => <Textarea id={id} value={f.description} onChange={(e) => set('description', e.target.value)} />}</Field>
         <button type="submit" className="hidden" />

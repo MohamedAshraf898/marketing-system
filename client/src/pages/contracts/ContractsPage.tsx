@@ -18,6 +18,7 @@ import { useClientOptions } from '@/components/shared/options';
 import { ContractDrawer } from '@/components/finance/ContractDrawer';
 import { ContractFormModal } from '@/components/finance/ContractFormModal';
 import { ExpiryHint, SharedBadge } from '@/components/finance/FinanceShared';
+import { EntityLink } from '@/components/ui/EntityLink';
 
 export function ContractsPage() {
   const { t, fmt } = useI18n();
@@ -77,7 +78,7 @@ export function ContractsPage() {
                 cell: (c) => (
                   <div className="min-w-0">
                     <p className="truncate font-medium text-zinc-900">{c.name}</p>
-                    <p className="text-xs font-normal text-zinc-500"><span dir="ltr" className="tabular">{c.contractNumber}</span>{staff && c.client ? ` · ${c.client.companyName}` : ''}</p>
+                    <p className="text-xs font-normal text-zinc-500"><span dir="ltr" className="tabular">{c.contractNumber}</span>{staff && c.client ? <> · <EntityLink kind="client" id={c.client.id}>{c.client.companyName}</EntityLink></> : ''}</p>
                   </div>
                 ),
               },

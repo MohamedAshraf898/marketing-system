@@ -13,6 +13,13 @@ import { phase3Ar } from './p2/phase3.ar';
 import { phase4Ar } from './p2/phase4.ar';
 import { appealsAr } from './p2/appeals.ar';
 import { shopifyAr } from './p2/shopify.ar';
+import { catalogRequestsAr } from './p2/catalogRequests.ar';
+import { catalogChatAr } from './p2/catalogChat.ar';
+import { catalogAmAr } from './p2/catalogAm.ar';
+import { catalogTasksAr } from './p2/catalogTasks.ar';
+import { catalogCapacityAr } from './p2/catalogCapacity.ar';
+import { catalogPortalAr } from './p2/catalogPortal.ar';
+import { catalogMenuAr } from './p2/catalogMenu.ar';
 export const ar: Record<TKey, string> = {
   ...coreAr,
   ...crmAr,
@@ -26,6 +33,13 @@ export const ar: Record<TKey, string> = {
   ...phase4Ar,
   ...appealsAr,
   ...shopifyAr,
+  ...catalogRequestsAr,
+  ...catalogChatAr,
+  ...catalogAmAr,
+  ...catalogTasksAr,
+  ...catalogCapacityAr,
+  ...catalogPortalAr,
+  ...catalogMenuAr,
 
   'app.name': 'فاموليا',
 

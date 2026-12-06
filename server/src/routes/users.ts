@@ -20,6 +20,7 @@ export const teamMembersRouter = Router();
 const userSelect = {
   id: true, name: true, email: true, role: true, clientId: true, avatar: true, locale: true, status: true,
   lastLoginAt: true, createdAt: true, updatedAt: true, permissions: true, jobRole: true, jobRoles: true, jobTitle: true, monthlySalary: true,
+  responsibilities: true, weeklyUnitsTarget: true,
   client: { select: { id: true, companyName: true } },
 } satisfies Prisma.UserSelect;
 
@@ -50,6 +51,8 @@ const createSchema = z.object({
   jobRoles: z.array(z.enum(JOB_ROLES)).max(JOB_ROLES.length).optional(),
   jobTitle: z.string().trim().max(100).nullish(),
   monthlySalary: z.number().min(0).max(1e9).nullish(),
+  responsibilities: z.string().trim().max(5000).transform((v) => (v === '' ? null : v)).nullish(),
+  weeklyUnitsTarget: z.number().int().min(0).max(1000).nullish(),
 });
 
 const updateSchema = z
@@ -65,6 +68,8 @@ const updateSchema = z
     jobRoles: z.array(z.enum(JOB_ROLES)).max(JOB_ROLES.length),
     jobTitle: z.string().trim().max(100).nullable(),
     monthlySalary: z.number().min(0).max(1e9).nullable(),
+    responsibilities: z.string().trim().max(5000).transform((v) => (v === '' ? null : v)).nullable(),
+    weeklyUnitsTarget: z.number().int().min(0).max(1000).nullable(),
   })
   .partial()
   .strict();
@@ -154,6 +159,8 @@ usersRouter.post(
         ...(body.role === 'TEAM' ? jobRoleData(body) ?? {} : {}),
         jobTitle: body.jobTitle ?? null,
         monthlySalary: body.role === 'CLIENT' ? null : (body.monthlySalary ?? null),
+        responsibilities: body.role === 'CLIENT' ? null : (body.responsibilities ?? null),
+        weeklyUnitsTarget: body.role === 'CLIENT' ? null : (body.weeklyUnitsTarget ?? null),
       },
       select: userSelect,
     });

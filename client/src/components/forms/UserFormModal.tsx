@@ -6,7 +6,7 @@ import type { Campaign, Paged, UserRow } from '@/api/types';
 import { useI18n } from '@/i18n';
 import { fieldErrors, fieldText } from '@/i18n/errors';
 import { Button } from '@/components/ui/Button';
-import { Checkbox, Field, Input, Select } from '@/components/ui/Form';
+import { Checkbox, Field, Input, Select, Textarea } from '@/components/ui/Form';
 import { Modal } from '@/components/ui/Modal';
 import { useClientOptions } from '@/components/shared/options';
 
@@ -19,7 +19,7 @@ export function UserFormModal({ open, onClose, user }: { open: boolean; onClose:
   const { clients } = useClientOptions(open);
   const campaignsQ = useApi<Paged<Campaign>>('/campaigns', { pageSize: 100 }, { enabled: open });
   const detail = useApi<{ item: UserRow }>(editing ? `/users/${user!.id}` : null, undefined, { enabled: open && editing });
-  const [f, setF] = useState({ name: user?.name ?? '', email: user?.email ?? '', password: '', role: (user?.role ?? 'TEAM') as Role, clientId: user?.clientId ?? '', status: user?.status ?? 'ACTIVE', locale: user?.locale ?? 'en', jobTitle: user?.jobTitle ?? '', monthlySalary: user?.monthlySalary != null ? String(user.monthlySalary) : '' });
+  const [f, setF] = useState({ name: user?.name ?? '', email: user?.email ?? '', password: '', role: (user?.role ?? 'TEAM') as Role, clientId: user?.clientId ?? '', status: user?.status ?? 'ACTIVE', locale: user?.locale ?? 'en', jobTitle: user?.jobTitle ?? '', monthlySalary: user?.monthlySalary != null ? String(user.monthlySalary) : '', responsibilities: user?.responsibilities ?? '', weeklyUnitsTarget: user?.weeklyUnitsTarget != null ? String(user.weeklyUnitsTarget) : '' });
   // job roles in the order they were picked: the first one is the main role
   const [jobRoles, setJobRoles] = useState<JobRole[]>(() => (user?.jobRoles?.length ? user.jobRoles : user?.jobRole ? [user.jobRole] : []));
   const toggleJobRole = (j: JobRole) => setJobRoles((l) => (l.includes(j) ? l.filter((x) => x !== j) : [...l, j]));
@@ -37,7 +37,7 @@ export function UserFormModal({ open, onClose, user }: { open: boolean; onClose:
     f.role === 'CLIENT' ? {} : {
       jobTitle: f.jobTitle.trim() || null,
       monthlySalary: f.monthlySalary === '' ? null : Number(f.monthlySalary),
-      ...(f.role === 'TEAM' ? { jobRoles } : {}),
+      ...(f.role === 'TEAM' ? { jobRoles, responsibilities: f.responsibilities.trim() || null, weeklyUnitsTarget: f.weeklyUnitsTarget === '' ? null : Number(f.weeklyUnitsTarget) } : {}),
     };
 
   const save = useAction(
@@ -96,6 +96,12 @@ export function UserFormModal({ open, onClose, user }: { open: boolean; onClose:
           <>
             <Field label={t('user.jobTitle')} error={err('jobTitle')}>{(id) => <Input id={id} value={f.jobTitle} onChange={(e) => set('jobTitle', e.target.value)} maxLength={100} />}</Field>
             <Field label={t('user.monthlySalary')} hint={t('user.monthlySalaryHint')} error={err('monthlySalary')}>{(id) => <Input id={id} type="number" min={0} step="0.01" dir="ltr" value={f.monthlySalary} onChange={(e) => set('monthlySalary', e.target.value)} />}</Field>
+          </>
+        )}
+        {f.role === 'TEAM' && (
+          <>
+            <Field label={t('user.responsibilities')} hint={t('user.responsibilitiesHint')} error={err('responsibilities')} className="sm:col-span-2">{(id) => <Textarea id={id} rows={3} value={f.responsibilities} onChange={(e) => set('responsibilities', e.target.value)} maxLength={5000} />}</Field>
+            <Field label={t('user.weeklyUnitsTarget')} hint={t('user.weeklyUnitsTargetHint')} error={err('weeklyUnitsTarget')}>{(id) => <Input id={id} type="number" min={0} step="1" dir="ltr" value={f.weeklyUnitsTarget} onChange={(e) => set('weeklyUnitsTarget', e.target.value)} />}</Field>
           </>
         )}
         {f.role === 'CLIENT' && (

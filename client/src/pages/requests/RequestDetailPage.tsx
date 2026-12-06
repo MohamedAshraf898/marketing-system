@@ -17,6 +17,7 @@ import { CommentsCard } from '@/components/shared/Comments';
 import { FileTypeIcon } from '@/components/shared/Media';
 import { useTeamMembers } from '@/components/shared/options';
 import { UploadFileModal } from '@/components/forms/UploadFileModal';
+import { Linkify } from '@/components/ui/Linkify';
 
 const OPEN = ['NEW', 'IN_PROGRESS', 'WAITING_CLIENT'];
 
@@ -64,7 +65,7 @@ export function RequestDetailPage() {
         <div className="min-w-0 space-y-5 lg:col-span-2">
           <Card>
             <CardHeader title={t('common.description')} />
-            <CardBody><p className="whitespace-pre-line text-sm leading-relaxed text-zinc-700">{r.description}</p></CardBody>
+            <CardBody><p className="whitespace-pre-line text-sm leading-relaxed text-zinc-700"><Linkify text={r.description} /></p></CardBody>
           </Card>
 
           <Card>

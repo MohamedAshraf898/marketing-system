@@ -22,6 +22,7 @@ import { StatCard } from '@/components/ui/StatCard';
 import { Tabs } from '@/components/ui/Tabs';
 import { useClientOptions, useTeamMembers } from '@/components/shared/options';
 import { TrendChart } from '@/components/shared/TrendChart';
+import { EntityLink } from '@/components/ui/EntityLink';
 
 type Tab = 'overview' | 'expenses' | 'budgets';
 const thisMonth = () => new Date().toISOString().slice(0, 7);
@@ -94,7 +95,7 @@ function Overview({ month }: { month: string }) {
         {q.isLoading || !d ? <SkeletonRows /> : d.items.length === 0 ? <div className="p-6"><EmptyState compact icon={Receipt} title={t('acc.noProfitData')} /></div> : (
           <div className="mt-3 border-t border-line">
             <DataList rows={d.items} rowKey={(r) => r.clientId} columns={[
-              { key: 'c', header: t('client.title'), primary: true, cell: (r) => <span className="font-medium text-zinc-900">{r.companyName}</span> },
+              { key: 'c', header: t('client.title'), primary: true, cell: (r) => <EntityLink kind="client" id={r.clientId} className="font-medium text-zinc-900">{r.companyName}</EntityLink> },
               { key: 'rev', header: t('acc.revenue'), align: 'end', cell: (r) => <span className="tabular">{fmt.money(r.revenue)}</span> },
               { key: 'dir', header: t('acc.directCosts'), align: 'end', hideOnTablet: true, cell: (r) => <span className="tabular text-zinc-600">{fmt.money(r.directCosts)}</span> },
               { key: 'team', header: t('acc.teamCost'), align: 'end', cell: (r) => <span className="tabular text-zinc-600" title={t('acc.hoursTracked', { h: fmt.number(r.hours) })}>{fmt.money(r.teamCost)}</span> },
@@ -205,7 +206,7 @@ function Budgets({ month }: { month: string }) {
           const pace = r.percent !== null && r.percent > q.data.monthElapsed + 15;
           return (
             <div key={r.clientId} className="grid items-center gap-3 px-5 py-3.5 sm:grid-cols-[1fr_2fr_auto] sm:px-6">
-              <p className="font-medium text-zinc-900">{r.companyName}</p>
+              <p className="font-medium text-zinc-900"><EntityLink kind="client" id={r.clientId}>{r.companyName}</EntityLink></p>
               <div>
                 <div className="mb-1 flex justify-between text-xs text-zinc-500">
                   <span className="tabular">{t('acc.spentOf', { spent: fmt.money(r.spent), budget: r.budget != null ? fmt.money(r.budget) : '—' })}</span>

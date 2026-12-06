@@ -10,7 +10,7 @@ export interface NotificationInput {
   // phase 3: TASK_MENTION | TASK_STATUS_CHANGED | TASK_REVIEW | TASK_DEPENDENCY_DONE | TASK_APPROVAL_REQUESTED | TASK_AUTOMATION
   //          LEAVE_REQUESTED | LEAVE_APPROVED | LEAVE_REJECTED | ATTENDANCE_CORRECTED
   //          LATE_APPEAL_SUBMITTED | LATE_APPEAL_APPROVED | LATE_APPEAL_REJECTED
-  entity: 'deliverable' | 'request' | 'campaign' | 'task' | 'project' | 'contract' | 'invoice' | 'report' | 'content' | 'client' | 'leave' | 'attendance' | 'late_appeal';
+  entity: 'deliverable' | 'request' | 'campaign' | 'task' | 'project' | 'contract' | 'invoice' | 'report' | 'content' | 'client' | 'leave' | 'attendance' | 'late_appeal' | 'chat' | 'staff_request' | 'job_book' | 'service_order';
   entityId: string;
   data: Record<string, unknown>;
 }

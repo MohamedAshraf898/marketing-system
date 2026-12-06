@@ -57,6 +57,8 @@ export interface Task {
   reviewerId: string | null; reviewer: TaskUserLite | null; deliverableId: string | null; deliverable: { id: string; name: string; status: string } | null;
   requestId: string | null; request: { id: string; title: string; status: string } | null; customStatusId: string | null; customStatus: CustomStatusRef | null;
   blockOnDependencies: boolean; archivedAt: string | null; recurrenceSourceId: string | null; occurrenceDate: string | null;
+  workType?: string | null; units?: number | null;
+  receivedAt?: string | null; receivedById?: string | null; // the assignee pressed "Received" (or started the task)
   list: TaskListRef | null; parent: { id: string; title: string } | null;
   assignees: TaskUserLite[]; tags: TagRef[]; recurrence: TaskRecurrenceRef | null; recurring: boolean;
   subtaskCounts: TaskChecklistProgress; subtaskCount: number; blocked: boolean; blockedByCount: number;

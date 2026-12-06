@@ -18,6 +18,7 @@ import { Skeleton } from '@/components/ui/Feedback';
 import { Checkbox, Field, Input, Select, Textarea } from '@/components/ui/Form';
 import { Modal } from '@/components/ui/Modal';
 import { cx } from '@/components/ui/cx';
+import { Linkify } from '@/components/ui/Linkify';
 
 /** 452 -> "7h 32m" */
 export function useMinutes() {
@@ -176,7 +177,7 @@ export function RecordDrawer({ id, virtual, onClose }: { id: string | null; virt
               <ul className="space-y-1 text-sm text-zinc-700">{r.breaks.map((b) => <li key={b.id} className="tabular">{clock(b.startAt)} – {clock(b.endAt)}</li>)}</ul>
             </div>
           )}
-          {r.notes && <div><h3 className="mb-1 text-sm font-semibold text-zinc-900">{t('common.notes')}</h3><p className="whitespace-pre-line text-sm text-zinc-700">{r.notes}</p></div>}
+          {r.notes && <div><h3 className="mb-1 text-sm font-semibold text-zinc-900">{t('common.notes')}</h3><p className="whitespace-pre-line text-sm text-zinc-700"><Linkify text={r.notes} /></p></div>}
           {id && (
             <div>
               <h3 className="mb-2 text-sm font-semibold text-zinc-900">{t('att.correctionHistory')}</h3>
@@ -185,7 +186,7 @@ export function RecordDrawer({ id, virtual, onClose }: { id: string | null; virt
                   {q.data!.corrections.map((c) => (
                     <li key={c.id} className="rounded-xl border border-line p-3">
                       <p className="text-xs text-zinc-500">{c.user?.name ?? t('audit.system')} · {fmt.dateTime(c.createdAt)}</p>
-                      {c.metadata?.reason && <p className="mt-1 text-sm text-zinc-800">“{c.metadata.reason}”</p>}
+                      {c.metadata?.reason && <p className="mt-1 text-sm text-zinc-800">“<Linkify text={c.metadata.reason} />”</p>}
                       <ul className="mt-2 space-y-0.5 text-xs text-zinc-600">
                         {Object.entries(c.metadata?.changes ?? {}).map(([k, v]) => (
                           <li key={k}><span className="font-medium">{t(`att.field.${k}` as 'att.field.checkInAt')}</span>: {fmtVal(k, v.from, clock, label)} → {fmtVal(k, v.to, clock, label)}</li>

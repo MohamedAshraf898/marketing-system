@@ -15,6 +15,7 @@ import { Checkbox, Select } from '@/components/ui/Form';
 import { ConfirmDialog } from '@/components/ui/Modal';
 import { Attachments, DetailRow, ExpiryHint, SharedBadge } from './FinanceShared';
 import { ContractFormModal } from './ContractFormModal';
+import { Linkify } from '@/components/ui/Linkify';
 
 /** Details of one contract (drawer). Staff with contracts.manage can edit / share / change the status; clients get a read-only view. */
 export function ContractDrawer({ id, onClose }: { id: string | null; onClose: () => void }) {
@@ -79,7 +80,7 @@ export function ContractDrawer({ id, onClose }: { id: string | null; onClose: ()
           {staff && c.notes && (
             <section>
               <h3 className="mb-2 text-[13px] font-semibold text-zinc-700">{t('finance.internalNotes')} <span className="ms-1 text-xs font-normal text-zinc-400">{t('common.internalOnly')}</span></h3>
-              <p className="whitespace-pre-wrap rounded-xl bg-amber-50/60 p-3.5 text-sm leading-relaxed text-zinc-800 ring-1 ring-inset ring-amber-100">{c.notes}</p>
+              <p className="whitespace-pre-wrap rounded-xl bg-amber-50/60 p-3.5 text-sm leading-relaxed text-zinc-800 ring-1 ring-inset ring-amber-100"><Linkify text={c.notes} /></p>
             </section>
           )}
 

@@ -16,6 +16,7 @@ import { Pagination } from '@/components/ui/Pagination';
 import { ProgressBar } from '@/components/ui/Progress';
 import { useClientOptions } from '@/components/shared/options';
 import { ProjectFormModal } from '@/components/forms/ProjectFormModal';
+import { EntityLink } from '@/components/ui/EntityLink';
 
 export function ProjectsPage() {
   const { t, fmt } = useI18n();
@@ -67,7 +68,7 @@ export function ProjectsPage() {
             rowKey={(p) => p.id}
             href={(p) => `/projects/${p.id}`}
             columns={[
-              { key: 'name', header: t('work.project.name'), primary: true, cell: (p) => <div><p className="font-medium text-zinc-900">{p.name}</p>{staff && <p className="text-xs font-normal text-zinc-500">{p.client.companyName}</p>}</div> },
+              { key: 'name', header: t('work.project.name'), primary: true, cell: (p) => <div><p className="font-medium text-zinc-900">{p.name}</p>{staff && <p className="text-xs font-normal text-zinc-500"><EntityLink kind="client" id={p.client.id}>{p.client.companyName}</EntityLink></p>}</div> },
               { key: 'status', header: t('common.status'), cell: (p) => <StatusBadge group="projectStatus" value={p.status} /> },
               { key: 'priority', header: t('common.priority'), hideOnTablet: true, cell: (p) => <StatusBadge group="priority" value={p.priority} /> },
               { key: 'progress', header: t('work.project.progress'), cell: (p) => <div className="min-w-32"><ProgressBar value={p.progress} label={`${fmt.number(p.progress)}%`} size="sm" /></div> },

@@ -1,0 +1,163 @@
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { prisma } from '../db';
+import { runCapacityAlerts, weekRange } from '../services/capacity';
+import { buildWorld, loginAs, type Agent, type World } from './helpers';
+
+let w: World;
+let admin: Agent;
+let teamA: Agent;
+let teamB: Agent;
+
+const day = (d: Date) => d.toISOString().slice(0, 10);
+const week = weekRange();
+const midWeek = new Date(week.from.getTime() + 2 * 86_400_000); // Wednesday 00:00 UTC
+
+beforeAll(async () => {
+  w = await buildWorld();
+  [admin, teamA, teamB] = await Promise.all(['admin@t.test', 'teama@t.test', 'teamb@t.test'].map((e) => loginAs(e)));
+  await prisma.user.update({ where: { id: w.teamA.id }, data: { jobRole: 'DESIGNER', jobRoles: ['DESIGNER'] } });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  delete process.env.RESEND_API_KEY;
+  delete process.env.MAIL_FROM;
+});
+
+describe('task templates: reviewer, work type, pieces', () => {
+  it('a task made from a template inherits reviewer, work type and units', async () => {
+    const bad = await admin.post('/api/task-templates').send({ name: 'Bad', taskTitle: 'x', workType: 'PODCAST' });
+    expect(bad.status).toBe(400);
+    const badReviewer = await admin.post('/api/task-templates').send({ name: 'Bad2', taskTitle: 'x', reviewerId: w.userA.id });
+    expect(badReviewer.body.error.fields.reviewerId).toBe('invalid_choice');
+
+    const tpl = await admin.post('/api/task-templates').send({
+      name: '3 reels', taskTitle: 'Reels pack', reviewerId: w.admin.id, workType: 'REEL', units: 3, items: [{ title: 'Script' }],
+    });
+    expect(tpl.status).toBe(201);
+    expect(tpl.body.item).toMatchObject({ reviewerId: w.admin.id, workType: 'REEL', units: 3 });
+
+    const applied = await admin.post(`/api/task-templates/${tpl.body.item.id}/apply`).send({ clientId: w.clientA.id, assigneeIds: [w.teamA.id] });
+    expect(applied.status).toBe(201);
+    expect(applied.body.item).toMatchObject({ reviewerId: w.admin.id, workType: 'REEL', units: 3 });
+    const sub = await prisma.task.findFirst({ where: { parentId: applied.body.item.id } });
+    expect(sub).toMatchObject({ reviewerId: w.admin.id, workType: null, units: null });
+
+    const patched = await admin.patch(`/api/task-templates/${tpl.body.item.id}`).send({ workType: 'STATIC', units: null });
+    expect(patched.body.item).toMatchObject({ workType: 'STATIC', units: null });
+  });
+
+  it('a task\'s work type and units can be set on create and edit', async () => {
+    const t = await admin.post('/api/tasks').send({ title: 'Carousel', clientId: w.clientA.id, assignedToId: w.teamA.id, dueDate: day(week.to), workType: 'CAROUSEL', units: 2 });
+    expect(t.status, JSON.stringify(t.body)).toBe(201);
+    expect(t.body.item).toMatchObject({ workType: 'CAROUSEL', units: 2 });
+    const p = await admin.patch(`/api/tasks/${t.body.item.id}`).send({ workType: null, units: 1.5 });
+    expect(p.body.item).toMatchObject({ workType: null, units: 1.5 });
+    expect((await admin.patch(`/api/tasks/${t.body.item.id}`).send({ workType: 'NOPE' })).status).toBe(400);
+  });
+
+  it('adds the 8 standard templates once (idempotent) and needs tasks.templates', async () => {
+    await prisma.taskTemplate.create({ data: { name: 'Reel', taskTitle: 'My own reel' } });
+    const first = await admin.post('/api/task-templates/standard').send({});
+    expect(first.status).toBe(201);
+    expect(first.body.created).toBe(7); // "Reel" already existed
+    const again = await admin.post('/api/task-templates/standard').send({});
+    expect(again.body.created).toBe(0);
+    const names = (await prisma.taskTemplate.findMany({ where: { workType: { not: null } }, select: { name: true } })).map((x) => x.name);
+    for (const n of ['Static', 'Carousel', 'Shopify store', 'Landing page', 'Page edit', 'Content plan', 'Free Audit']) expect(names).toContain(n);
+    const store = await prisma.taskTemplate.findFirst({ where: { name: 'Shopify store' } });
+    expect(store).toMatchObject({ workType: 'SHOPIFY_STORE', estimatedHours: 24 });
+    expect(JSON.parse(store!.checklist!).length).toBeGreaterThan(3);
+
+    await prisma.user.update({ where: { id: w.teamB.id }, data: { permissions: JSON.stringify(['tasks.view']) } });
+    expect((await teamB.post('/api/task-templates/standard').send({})).status).toBe(403);
+    await prisma.user.update({ where: { id: w.teamB.id }, data: { permissions: null } });
+  });
+});
+
+describe('job profiles + capacity by pieces', () => {
+  it('only administrators edit job profiles; members read their own roles', async () => {
+    expect((await teamA.put('/api/job-profiles/DESIGNER').send({ weeklyUnitsTarget: 99 })).status).toBe(403);
+    const r = await admin.put('/api/job-profiles/DESIGNER').send({ responsibilities: 'Design posts\nReview copy', weeklyUnitsTarget: 10, unitLabel: 'designs' });
+    expect(r.status).toBe(200);
+    expect(r.body.item).toMatchObject({ jobRole: 'DESIGNER', weeklyUnitsTarget: 10, unitLabel: 'designs' });
+    expect((await admin.put('/api/job-profiles/NOPE').send({ weeklyUnitsTarget: 1 })).status).toBe(404);
+    expect((await admin.get('/api/job-profiles')).body.items).toHaveLength(8);
+    const mine = await teamA.get('/api/job-profiles');
+    expect(mine.body.items.map((x: { jobRole: string }) => x.jobRole)).toEqual(['DESIGNER']);
+  });
+
+  it('workload shows pieces used against the weekly target', async () => {
+    await prisma.task.updateMany({ data: { archivedAt: new Date() } }); // start clean
+    const due = new Date(week.from.getTime() + 3 * 86_400_000);
+    await prisma.task.create({ data: { title: 'Reels', clientId: w.clientA.id, assignedToId: w.teamA.id, dueDate: due, units: 3 } });
+    await prisma.task.create({ data: { title: 'Post', clientId: w.clientA.id, assignedToId: w.teamA.id, dueDate: due, status: 'DONE', completedAt: new Date() } });
+    await prisma.task.create({ data: { title: 'Next month', clientId: w.clientA.id, assignedToId: w.teamA.id, dueDate: new Date(week.to.getTime() + 30 * 86_400_000), units: 5 } });
+    const res = await admin.get('/api/workload').query({ from: day(week.from), to: day(new Date(week.to.getTime() - 1)) });
+    expect(res.status).toBe(200);
+    const row = res.body.items.find((x: { user: { id: string } }) => x.user.id === w.teamA.id);
+    expect(row).toMatchObject({ pieces: 4, weeklyUnitsTarget: 10, piecesTarget: 10, piecesPercent: 40, unitLabel: 'designs' });
+
+    // a personal target overrides the role's
+    const u = await admin.patch(`/api/users/${w.teamA.id}`).send({ weeklyUnitsTarget: 8, responsibilities: 'Own the brand kit' });
+    expect(u.status).toBe(200);
+    expect(u.body.item).toMatchObject({ weeklyUnitsTarget: 8, responsibilities: 'Own the brand kit' });
+    const res2 = await admin.get('/api/workload').query({ from: day(week.from), to: day(new Date(week.to.getTime() - 1)) });
+    expect(res2.body.items.find((x: { user: { id: string } }) => x.user.id === w.teamA.id)).toMatchObject({ pieces: 4, weeklyUnitsTarget: 8, piecesPercent: 50 });
+  });
+});
+
+describe('job book', () => {
+  it('shows a member their own book; only administrators open somebody else\'s', async () => {
+    const mine = await teamA.get('/api/job-book');
+    expect(mine.status).toBe(200);
+    const b = mine.body.item;
+    expect(b.user.id).toBe(w.teamA.id);
+    expect(b.roles[0]).toMatchObject({ jobRole: 'DESIGNER', responsibilities: 'Design posts\nReview copy' });
+    expect(b.personalResponsibilities).toBe('Own the brand kit');
+    expect(b.weeklyTarget).toMatchObject({ target: 8, source: 'personal' });
+    expect(b.month.piecesDone).toBe(1);
+    expect(b.month.monthlyTarget).toBeGreaterThanOrEqual(32);
+
+    expect((await teamA.get('/api/job-book').query({ user: w.teamB.id })).status).toBe(404);
+    expect((await admin.get('/api/job-book').query({ user: w.teamA.id })).body.item.user.id).toBe(w.teamA.id);
+    const client = await loginAs('alice@alpha.test');
+    expect((await client.get('/api/job-book')).status).toBe(403);
+  });
+
+  it('"email me a copy" needs email to be configured, then mails the member', async () => {
+    const off = await teamA.post('/api/job-book/email').send({});
+    expect(off.status).toBe(400);
+    expect(off.body.error.code).toBe('EMAIL_NOT_CONFIGURED');
+
+    process.env.RESEND_API_KEY = 're_test';
+    process.env.MAIL_FROM = 'OG <x@og.test>';
+    const fetchMock = vi.fn(async () => new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const ok = await teamA.post('/api/job-book/email').send({});
+    expect(ok.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const sent = JSON.parse((fetchMock.mock.calls[0] as unknown as [string, { body: string }])[1].body);
+    expect(sent.to).toEqual(['teama@t.test']);
+    expect(sent.html).toContain('Own the brand kit');
+  });
+});
+
+describe('CAPACITY_LOW alert', () => {
+  it('from Wednesday, a member below half of the target alerts admins and operations managers once a week', async () => {
+    await prisma.user.update({ where: { id: w.teamC.id }, data: { jobRole: 'OPERATIONS_MANAGER', jobRoles: ['OPERATIONS_MANAGER'] } });
+    await prisma.user.update({ where: { id: w.teamA.id }, data: { weeklyUnitsTarget: 10 } }); // 4 of 10 pieces = below half
+    const monday = new Date(week.from.getTime() + 12 * 3_600_000);
+    expect(await runCapacityAlerts(monday)).toBe(0);
+    expect(await runCapacityAlerts(midWeek)).toBe(1);
+    const notes = await prisma.notification.findMany({ where: { type: 'CAPACITY_LOW', entityId: w.teamA.id } });
+    expect(notes.map((n) => n.userId).sort()).toEqual([w.admin.id, w.teamC.id].sort());
+    expect(JSON.parse(notes[0].data ?? "{}")).toMatchObject({ pieces: 4, target: 10, percent: 40 });
+    expect(await runCapacityAlerts(new Date(midWeek.getTime() + 86_400_000))).toBe(0); // de-duplicated
+
+    // at or above half: no alert
+    await prisma.notification.deleteMany({ where: { type: 'CAPACITY_LOW' } });
+    await prisma.user.update({ where: { id: w.teamA.id }, data: { weeklyUnitsTarget: 8 } });
+    expect(await runCapacityAlerts(midWeek)).toBe(0);
+  });
+});

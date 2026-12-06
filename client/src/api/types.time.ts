@@ -66,6 +66,7 @@ export interface WorkloadRow {
   capacityHours: number;
   utilization: number;
   indicator: LoadIndicator;
+  pieces?: number; weeklyUnitsTarget?: number; piecesTarget?: number; piecesPercent?: number | null; unitLabel?: string | null;
 }
 export interface WorkloadResponse {
   window: { from: string; to: string; days: number; weeks: number };

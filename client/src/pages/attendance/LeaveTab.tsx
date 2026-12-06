@@ -16,6 +16,7 @@ import { FilterSelect, useEnumOptions } from '@/components/ui/Filters';
 import { Field, Input, Select, Textarea } from '@/components/ui/Form';
 import { ConfirmDialog, Modal } from '@/components/ui/Modal';
 import { Pagination } from '@/components/ui/Pagination';
+import { Linkify } from '@/components/ui/Linkify';
 
 function LeaveList({ rows, showPerson, onReject }: { rows: LeaveRow[]; showPerson: boolean; onReject: (r: LeaveRow) => void }) {
   const { t, fmt, label } = useI18n();
@@ -30,7 +31,7 @@ function LeaveList({ rows, showPerson, onReject }: { rows: LeaveRow[]; showPerso
           {showPerson && <Avatar name={r.user.name} size="sm" />}
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium text-zinc-900">{showPerson && <span>{r.user.name} · </span>}{label('leaveType', r.type)} · {r.startDate === r.endDate ? d(r.startDate) : `${d(r.startDate)} – ${d(r.endDate)}`}</p>
-            <p className="mt-0.5 text-xs text-zinc-500">{t('leave.days', { n: fmt.number(r.days) })}{r.reason ? ` · ${r.reason}` : ''}</p>
+            <p className="mt-0.5 text-xs text-zinc-500">{t('leave.days', { n: fmt.number(r.days) })}{r.reason ? <> · <Linkify text={r.reason} /></> : ''}</p>
             {r.status === 'REJECTED' && r.rejectionReason && <p className="mt-1 text-xs text-rose-700">{t('leave.rejectedBecause', { reason: r.rejectionReason })}</p>}
             {r.reviewedBy && <p className="mt-0.5 text-xs text-zinc-400">{t('leave.reviewedBy', { name: r.reviewedBy.name, when: fmt.dateTime(r.reviewedAt) })}</p>}
           </div>

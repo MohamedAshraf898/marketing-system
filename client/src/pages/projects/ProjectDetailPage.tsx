@@ -28,6 +28,7 @@ import { TaskTimeline } from '@/components/tasks/TaskViews';
 import { Avatar } from '@/components/ui/Avatar';
 import type { SharedTasksResponse } from '@/api/types.tasks';
 import type { Task } from '@/api/types.work';
+import { Linkify } from '@/components/ui/Linkify';
 
 type Tab = 'overview' | 'tasks' | 'timeline' | 'team' | 'milestones' | 'campaigns' | 'deliverables' | 'files' | 'activity';
 const TABS: Tab[] = ['overview', 'tasks', 'timeline', 'team', 'milestones', 'campaigns', 'deliverables', 'files', 'activity'];
@@ -91,7 +92,7 @@ function MilestonesTab({ project }: { project: Project }) {
                     </button>
                     <div className="min-w-0 flex-1">
                       <p className={m.completedAt ? 'text-sm font-medium text-zinc-400 line-through' : 'text-sm font-medium text-zinc-900'}>{m.title}</p>
-                      {m.description && <p className="mt-0.5 text-xs text-zinc-500">{m.description}</p>}
+                      {m.description && <p className="mt-0.5 text-xs text-zinc-500"><Linkify text={m.description} /></p>}
                       {m.dueDate && <p className="mt-1 text-xs text-zinc-400">{fmt.date(m.dueDate)}</p>}
                     </div>
                     {project.permissions?.canEdit && (
@@ -232,7 +233,7 @@ export function ProjectDetailPage() {
                   {staff && <Info label={t('work.project.manager')}>{p.projectManager?.name}</Info>}
                   {staff && p.budget != null && <Info label={t('work.project.budget')}>{fmt.money(p.budget)}</Info>}
                 </dl>
-                {p.description && <p className="mt-6 whitespace-pre-line border-t border-line pt-5 text-sm leading-relaxed text-zinc-600">{p.description}</p>}
+                {p.description && <p className="mt-6 whitespace-pre-line border-t border-line pt-5 text-sm leading-relaxed text-zinc-600"><Linkify text={p.description} /></p>}
               </CardBody>
             </Card>
             <Card>

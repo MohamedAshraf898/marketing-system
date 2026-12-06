@@ -54,6 +54,8 @@ export interface NewTask {
   fieldValues?: Array<{ fieldId: string; value: string }>;
   recurrenceSourceId?: string | null;
   occurrenceDate?: Date | null;
+  workType?: string | null;
+  units?: number | null;
 }
 
 /** Inserts a task + its assignees / tags / checklist / field values. The caller has validated everything. */
@@ -87,6 +89,8 @@ export async function insertTask(db: Db, t: NewTask): Promise<string> {
       blockOnDependencies: t.blockOnDependencies,
       recurrenceSourceId: t.recurrenceSourceId ?? null,
       occurrenceDate: t.occurrenceDate ?? null,
+      workType: t.workType ?? null,
+      units: t.units ?? null,
     },
   });
   if (assignees.length) await db.taskAssignee.createMany({ data: assignees.map((userId) => ({ taskId: row.id, userId })) });
@@ -143,12 +147,15 @@ export interface TaskPatch {
   blockOnDependencies?: boolean;
   archived?: boolean;
   customFields?: FieldInput;
+  workType?: string | null;
+  units?: number | null;
 }
 
 /** Fields that need `tasks.edit_all` or being the creator. Everything else only needs "may work on it". */
 const PLANNING_FIELDS: Array<keyof TaskPatch> = [
   'title', 'priority', 'startDate', 'dueDate', 'assignedToId', 'assigneeIds', 'addAssigneeIds', 'reviewerId', 'projectId', 'campaignId', 'listId',
   'parentId', 'estimatedHours', 'visibility', 'deliverableId', 'requestId', 'blockOnDependencies', 'archived',
+  'workType', 'units',
 ];
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
@@ -238,6 +245,7 @@ export async function applyTaskPatch(ctx: Ctx, existing: TaskRow, body: TaskPatc
   const field = body.assigneeIds !== undefined ? 'assigneeIds' : 'assignedToId';
   for (const id of added) {
     if (id !== ctx.user.id && !access.canAssign) throw Errors.forbidden();
+    if (id === ctx.user.id && !links.clientId && !links.campaignId) continue; // yourself on a personal task (see createTaskFor)
     await assertStaffForClient(id, links.clientId, links.campaignId, field);
   }
   if (body.reviewerId) await assertStaffForClient(body.reviewerId, links.clientId, links.campaignId, 'reviewerId');
@@ -280,10 +288,15 @@ export async function applyTaskPatch(ctx: Ctx, existing: TaskRow, body: TaskPatc
   if (body.priority !== undefined) data.priority = body.priority;
   if (body.estimatedHours !== undefined) data.estimatedHours = body.estimatedHours;
   if (body.reviewerId !== undefined) data.reviewerId = body.reviewerId;
+  if (body.workType !== undefined) data.workType = body.workType;
+  if (body.units !== undefined) data.units = body.units;
   if (body.blockOnDependencies !== undefined) data.blockOnDependencies = body.blockOnDependencies;
   if (work.deliverableId !== undefined) data.deliverableId = work.deliverableId;
   if (work.requestId !== undefined) data.requestId = work.requestId;
   if (statusChanged) data.completedAt = status === 'DONE' ? new Date() : null;
+  // starting (or delivering) a task counts as having received it
+  const autoReceived = statusChanged && STARTED.includes(status) && !existing.receivedAt;
+  if (autoReceived) Object.assign(data, { receivedAt: new Date(), receivedById: nextAssignees.includes(ctx.user.id) ? ctx.user.id : (primary ?? ctx.user.id) });
   const archiving = body.archived !== undefined && body.archived !== !!existing.archivedAt;
   if (archiving) data.archivedAt = body.archived ? new Date() : null;
 
@@ -344,6 +357,7 @@ export async function applyTaskPatch(ctx: Ctx, existing: TaskRow, body: TaskPatc
   }
   if (added.length || removed.length) await audit(ctx, 'TASK_ASSIGNED', 'task', existing.id, { title, status, assigneeId: primary, added, removed }, opt);
   if (archiving) await audit(ctx, body.archived ? 'TASK_ARCHIVED' : 'TASK_UNARCHIVED', 'task', existing.id, { title, status }, opt);
+  if (autoReceived) await audit(ctx, 'TASK_RECEIVED', 'task', existing.id, { title, status, auto: true }, opt);
 
   // ── notifications + automations ──
   if (added.length) await notify(added, { type: 'TASK_ASSIGNED', entity: 'task', entityId: existing.id, data: { title, by: ctx.user.name } }, ctx.user.id);
@@ -351,6 +365,14 @@ export async function applyTaskPatch(ctx: Ctx, existing: TaskRow, body: TaskPatc
   const depth = opts.automationDepth ?? 0;
   if (statusChanged) await runAutomations(ctx, 'STATUS_CHANGED', existing.id, { depth, fromStatus: existing.status });
   if (added.length) await runAutomations(ctx, 'TASK_ASSIGNED', existing.id, { depth, assigneeIds: added });
+}
+
+/** After an assignee pressed "Received": activity row + tell the creator and the client's account manager. */
+export async function afterReceived(ctx: Ctx, t: { id: string; title: string; status: TaskStatus; clientId: string | null; projectId: string | null; createdById: string | null }) {
+  await audit(ctx, 'TASK_RECEIVED', 'task', t.id, { title: t.title, status: t.status }, taskAuditOpts(t));
+  const am = t.clientId ? (await prisma.client.findUnique({ where: { id: t.clientId }, select: { accountManagerId: true } }))?.accountManagerId : null;
+  const to = [t.createdById, am].filter((id): id is string => !!id);
+  await notify(to, { type: 'TASK_RECEIVED', entity: 'task', entityId: t.id, data: { title: t.title, by: ctx.user.name } }, ctx.user.id);
 }
 
 /** Built-in rules that always run on a status change (the configurable ones live in taskAutomations.ts). */

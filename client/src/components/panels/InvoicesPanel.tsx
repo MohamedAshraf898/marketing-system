@@ -13,6 +13,7 @@ import { StatusBadge } from '@/components/ui/Badge';
 import { DueHint, SharedBadge } from '@/components/finance/FinanceShared';
 import { InvoiceDrawer } from '@/components/finance/InvoiceDrawer';
 import { InvoiceFormModal } from '@/components/finance/InvoiceFormModal';
+import { EntityLink, EntityTrail } from '@/components/ui/EntityLink';
 
 /**
  * Compact invoices list embedded in the client detail page. A CLIENT user only ever sees their own shared, non-draft
@@ -57,7 +58,7 @@ export function InvoicesPanel({ clientId }: { clientId: string }) {
                 cell: (i) => (
                   <div className="min-w-0">
                     <p className="font-medium text-zinc-900"><span dir="ltr" className="tabular">{i.invoiceNumber}</span></p>
-                    <p className="truncate text-xs font-normal text-zinc-500">{i.project?.name ?? i.description}</p>
+                    <p className="truncate text-xs font-normal text-zinc-500">{i.project ? <EntityLink kind="project" id={i.project.id}>{i.project.name}</EntityLink> : i.description}</p>
                   </div>
                 ),
               },

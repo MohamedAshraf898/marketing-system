@@ -15,6 +15,7 @@ import { cx } from '@/components/ui/cx';
 import { FilterBar, FilterSelect } from '@/components/ui/Filters';
 import { useClientOptions, useProjectOptions } from '@/components/shared/options';
 import { addDays, localDateStr, tzOffsetMin, useTimeFormat } from '@/components/shared/timer';
+import { EntityLink, EntityTrail } from '@/components/ui/EntityLink';
 
 type Preset = 'today' | 'thisWeek' | 'nextWeek' | 'thisMonth';
 
@@ -70,6 +71,8 @@ function MemberCard({ row, onOpen }: { row: WorkloadRow; onOpen: () => void }) {
             <ProgressBar value={row.estimatedHours} max={Math.max(row.capacityHours, 1)} tone={tone.bar} label={`${pct}%`} />
           </div>
 
+          <PiecesBar row={row} />
+
           <div className="grid grid-cols-3 gap-3 border-t border-line pt-3">
             <Stat icon={ClipboardList} label={t('workload.open')} value={row.openTasks} />
             <Stat icon={AlertTriangle} label={t('workload.overdue')} value={row.overdueTasks} tone={row.overdueTasks > 0 ? 'red' : undefined} />
@@ -91,6 +94,24 @@ function MemberCard({ row, onOpen }: { row: WorkloadRow; onOpen: () => void }) {
   );
 }
 
+/** Pieces (units) due in the period against the weekly pieces target. */
+function PiecesBar({ row }: { row: WorkloadRow }) {
+  const { t, fmt } = useI18n();
+  if (row.pieces === undefined) return null;
+  const target = row.piecesTarget ?? 0;
+  const pct = row.piecesPercent ?? 0;
+  const bar = target <= 0 ? 'blue' : pct < 50 ? 'red' : pct < 90 ? 'amber' : pct <= 110 ? 'green' : 'red';
+  return (
+    <div title={t('cat.piecesHint')}>
+      <div className="mb-1.5 flex items-baseline justify-between text-[13px]">
+        <span className="text-zinc-500">{t('cat.pieces')}{row.unitLabel ? ` · ${row.unitLabel}` : ''}</span>
+        <span className="font-medium text-zinc-800 tabular">{target > 0 ? t('cat.piecesOfTarget', { used: fmt.number(row.pieces), target: fmt.number(target) }) : t('cat.piecesNoTarget', { used: fmt.number(row.pieces) })}</span>
+      </div>
+      {target > 0 && <ProgressBar value={row.pieces} max={Math.max(target, 1)} tone={bar} label={`${pct}%`} />}
+    </div>
+  );
+}
+
 function MemberTasks({ userId, from, to }: { userId: string; from: string; to: string }) {
   const { t, fmt } = useI18n();
   const q = useApi<WorkloadTasksResponse>(`/workload/${userId}`, { from, to });
@@ -105,7 +126,7 @@ function MemberTasks({ userId, from, to }: { userId: string; from: string; to: s
             <p className="min-w-0 font-medium text-zinc-900">{task.title}</p>
             <StatusBadge group="taskStatus" value={task.status} />
           </div>
-          <p className="mt-1 truncate text-xs text-zinc-500">{[task.project?.name, task.client?.companyName].filter(Boolean).join(' · ') || '—'}</p>
+          <p className="mt-1 truncate text-xs text-zinc-500">{task.project || task.client ? <EntityTrail parts={[{ kind: 'project', id: task.project?.id, name: task.project?.name }, { kind: 'client', id: task.client?.id, name: task.client?.companyName }]} /> : '—'}</p>
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-600">
             <span className={cx('tabular', task.overdue && 'font-semibold text-rose-600')}>{task.dueDate ? t('common.due', { date: fmt.date(task.dueDate) }) : t('workload.noDueDate')}{task.overdue ? ` · ${t('common.overdue')}` : ''}</span>
             {task.estimatedHours !== null && <span className="tabular">{t('workload.estimate', { n: fmt.number(task.estimatedHours) })}</span>}

@@ -37,7 +37,7 @@ async function publicUser(userId: string) {
     where: { id: userId },
     select: {
       id: true, name: true, email: true, role: true, clientId: true, avatar: true, locale: true, lastLoginAt: true, jobTitle: true, permissions: true, jobRole: true, jobRoles: true,
-      client: { select: { id: true, name: true, companyName: true, logo: true, status: true } },
+      client: { select: { id: true, name: true, companyName: true, logo: true, status: true, businessModel: true, shopifyStore: { select: { id: true } } } },
     },
   });
   const { client, permissions, jobRoles, ...rest } = u;
@@ -46,7 +46,7 @@ async function publicUser(userId: string) {
     jobRoles: jobRolesOf({ jobRole: u.jobRole, jobRoles }),
     // effective permissions (the web app only uses them to hide buttons; the API enforces them)
     permissions: [...effectivePermissions({ role: u.role, permissions, jobRole: u.jobRole, jobRoles })],
-    client: client ? { id: client.id, name: client.name, companyName: client.companyName, status: client.status, hasLogo: !!client.logo } : null,
+    client: client ? { id: client.id, name: client.name, companyName: client.companyName, status: client.status, hasLogo: !!client.logo, businessModel: client.businessModel, hasShopify: !!client.shopifyStore } : null,
   };
 }
 

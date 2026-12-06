@@ -15,6 +15,7 @@ import { Errors } from '../lib/errors';
 import { asyncHandler, idParam, qs } from '../lib/http';
 import { and } from '../services/serializers';
 import { assignedTo, assigneeIdsOf } from '../services/tasks';
+import { jobProfiles, percentOf, piecesByUser, weeklyTargetOf } from '../services/capacity';
 import { DAY_MS, DEFAULT_WEEKLY_CAPACITY_HOURS, UTILIZATION_THRESHOLDS, dayStartMs, hoursOf, indicatorFor, round2, weekStartMs } from '../services/time';
 
 export const workloadRouter = Router();
@@ -26,7 +27,7 @@ const TASK_CAP = 20_000;
 
 /** People the caller may see. ADMIN: every active staff member. TEAM: themselves + team members who share at least one of their assigned clients. */
 async function visibleMembers(scope: Scope) {
-  const select = { id: true, name: true, role: true, jobTitle: true, avatar: true, weeklyCapacityHours: true } satisfies Prisma.UserSelect;
+  const select = { id: true, name: true, role: true, jobTitle: true, avatar: true, weeklyCapacityHours: true, weeklyUnitsTarget: true, jobRole: true, jobRoles: true } satisfies Prisma.UserSelect;
   if (scope.role === 'ADMIN') {
     return prisma.user.findMany({ where: { role: { in: ['ADMIN', 'TEAM'] }, status: 'ACTIVE' }, select, orderBy: { name: 'asc' } });
   }
@@ -139,6 +140,8 @@ workloadRouter.get(
         acc.set(key, a);
       }
     }
+    // pieces: a task counts for its units (1 when not set), for each assignee, due in the window (open or done)
+    const [pieces, profiles] = await Promise.all([piecesByUser(ids, and<Prisma.TaskWhereInput>(workFilter, { dueDate: { gte: w.from, lte: w.to } })), jobProfiles()]);
     const managedBy = new Map(managed.map((m) => [m.projectManagerId, m._count._all]));
     const loggedBy = new Map(logged.map((l) => [l.userId, l._sum.durationSec ?? 0]));
 
@@ -164,6 +167,12 @@ workloadRouter.get(
         capacityHours,
         utilization: Math.round(utilization * 1000) / 1000,
         indicator: indicatorFor(utilization),
+        ...(() => {
+          const tg = weeklyTargetOf(m, profiles);
+          const used = pieces.get(m.id) ?? 0;
+          const target = Math.round(tg.target * w.weeks * 10) / 10;
+          return { pieces: used, weeklyUnitsTarget: tg.target, piecesTarget: target, piecesPercent: percentOf(used, target), unitLabel: tg.unitLabel };
+        })(),
       };
     });
 

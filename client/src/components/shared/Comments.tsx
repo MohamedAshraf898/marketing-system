@@ -12,6 +12,7 @@ import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { cx } from '@/components/ui/cx';
 import { Skeleton } from '@/components/ui/Feedback';
 import { Textarea } from '@/components/ui/Form';
+import { Linkify } from '@/components/ui/Linkify';
 
 /** Comment thread + composer for a deliverable or a request (`basePath` = /deliverables/:id or /requests/:id). */
 export function CommentsCard({ basePath }: { basePath: string }) {
@@ -38,7 +39,7 @@ export function CommentsCard({ basePath }: { basePath: string }) {
                       <Badge tone={c.authorType === 'CLIENT' ? 'teal' : 'blue'} dot={false}>{c.authorType === 'CLIENT' ? t('review.authorClient') : t('review.authorTeam')}</Badge>
                       <span className="text-xs text-zinc-400">{fmt.relative(c.createdAt)}</span>
                     </div>
-                    <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-zinc-700">{c.comment}</p>
+                    <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-zinc-700"><Linkify text={c.comment} /></p>
                   </div>
                 </li>
               );

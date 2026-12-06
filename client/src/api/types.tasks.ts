@@ -23,6 +23,7 @@ export interface TemplateItem { id: string; title: string; description: string |
 export interface TaskTemplate {
   id: string; name: string; description: string | null; taskTitle: string; taskDescription: string | null; priority: Priority;
   estimatedHours: number | null; checklist: string[]; tags: string[]; items: TemplateItem[]; createdAt: string;
+  reviewerId?: string | null; workType?: string | null; units?: number | null;
 }
 
 export interface AutomationConfig { userId?: string; priority?: Priority; title?: string; description?: string; dueInDays?: number; assign?: 'same' | 'none' | 'user'; asSubtask?: boolean; message?: string }
@@ -32,7 +33,10 @@ export interface Automation {
 }
 
 export interface MyOverview {
-  counts: { assigned: number; completedThisWeek: number; overdue: number; dueToday: number; upcoming: number; highPriority: number; urgent: number; noDueDate: number };
+  counts: {
+    assigned: number; completedThisWeek: number; overdue: number; dueToday: number; upcoming: number; highPriority: number; urgent: number; noDueDate: number;
+    dueTodayTotal?: number; dueTodayDone?: number; received?: number; notReceived?: number;
+  };
   lists: { overdue: Task[]; dueToday: Task[]; upcoming: Task[]; highPriority: Task[]; urgent: Task[]; noDueDate: Task[]; completed: Task[] };
   weekStart: string;
 }

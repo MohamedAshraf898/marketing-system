@@ -24,6 +24,8 @@ import {
   ActivityCard, ClientProjectsCard, DeadlinesCard, MyTasksCard, OverdueByPersonCard, SharedTasksCard, TeamAttendanceCard, UpcomingContentCard,
 } from './widgets';
 import { RoleWidgets } from './RoleWidgets';
+import { PortalOverview } from '@/components/portal/PortalOverview';
+import { EntityLink, EntityTrail } from '@/components/ui/EntityLink';
 
 type Modal = 'client' | 'user' | 'campaign' | 'deliverable' | 'upload' | 'request' | 'report' | null;
 
@@ -119,6 +121,8 @@ export function DashboardPage() {
             {kpis.map((c) => <StatCard key={c.label} label={c.label} value={c.value} icon={c.icon} tone={c.tone} loading={q.isLoading} />)}
           </div>
 
+          {isClient && <PortalOverview />}
+
           {!q.isLoading && d && <PhaseThree d={d} role={role} />}
 
           {q.isLoading || !d ? <SkeletonCards count={4} className="mt-6 lg:grid-cols-2" /> : (
@@ -163,8 +167,8 @@ export function DashboardPage() {
                     : d.recentReports.map((r) => (
                         <Link key={r.id} to={`/campaigns/${r.campaignId}`} className="flex items-center gap-3 px-5 py-3.5 transition hover:bg-zinc-50 sm:px-6">
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-medium text-zinc-900">{r.campaign?.name}</p>
-                            <p className="mt-0.5 text-xs text-zinc-500">{fmt.date(r.date)}{showClient && r.client ? ` · ${r.client.companyName}` : ''}</p>
+                            <p className="truncate text-sm font-medium text-zinc-900"><EntityLink kind="campaign" id={r.campaign?.id}>{r.campaign?.name}</EntityLink></p>
+                            <p className="mt-0.5 text-xs text-zinc-500">{fmt.date(r.date)}{showClient && r.client ? <> · <EntityLink kind="client" id={r.client.id}>{r.client.companyName}</EntityLink></> : ''}</p>
                           </div>
                           <div className="text-end text-xs tabular text-zinc-600">
                             <p className="font-medium text-zinc-900">{fmt.money(r.spend)}</p>

@@ -13,6 +13,7 @@ import { cx } from '@/components/ui/cx';
 import { Field, Input } from '@/components/ui/Form';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { BrandingCard } from './settings/BrandingCard';
+import { JobProfilesCard } from './settings/JobProfilesCard';
 
 function ProfileCard() {
   const { t } = useI18n();
@@ -95,7 +96,7 @@ export function SettingsPage() {
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader title={t('settings.title')} subtitle={t('settings.subtitle')} />
-      <div className="space-y-5"><ProfileCard /><LanguageCard />{user?.role === 'ADMIN' && <BrandingCard />}<PasswordCard /></div>
+      <div className="space-y-5"><ProfileCard /><LanguageCard />{user?.role === 'ADMIN' && <BrandingCard />}{user?.role === 'ADMIN' && <JobProfilesCard />}<PasswordCard /></div>
     </div>
   );
 }

@@ -28,6 +28,7 @@ import { DeliverableFormModal } from '@/components/forms/DeliverableFormModal';
 import { ReportFormModal } from '@/components/forms/ReportFormModal';
 import { RequestFormModal } from '@/components/forms/RequestFormModal';
 import { UploadFileModal } from '@/components/forms/UploadFileModal';
+import { Linkify } from '@/components/ui/Linkify';
 
 type Tab = 'overview' | 'creatives' | 'deliverables' | 'reports' | 'files' | 'requests';
 const TABS: Tab[] = ['overview', 'creatives', 'deliverables', 'reports', 'files', 'requests'];
@@ -127,7 +128,7 @@ export function CampaignDetailPage() {
                   <Info label={t('campaign.endDate')}>{c.endDate ? fmt.date(c.endDate) : null}</Info>
                   {staff && <Info label={t('campaign.externalId')}>{c.campaignExternalId ? <span dir="ltr" className="font-mono text-[13px]">{c.campaignExternalId}</span> : null}</Info>}
                 </dl>
-                {c.description && <p className="mt-6 whitespace-pre-line border-t border-line pt-5 text-sm leading-relaxed text-zinc-600">{c.description}</p>}
+                {c.description && <p className="mt-6 whitespace-pre-line border-t border-line pt-5 text-sm leading-relaxed text-zinc-600"><Linkify text={c.description} /></p>}
               </CardBody>
             </Card>
             <Card>

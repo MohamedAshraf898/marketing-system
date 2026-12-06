@@ -16,6 +16,7 @@ import { Field, Textarea } from '@/components/ui/Form';
 import { ConfirmDialog, Modal } from '@/components/ui/Modal';
 import { Pagination } from '@/components/ui/Pagination';
 import { useClockTime, useMinutes } from '@/components/attendance/attendanceUi';
+import { Linkify } from '@/components/ui/Linkify';
 
 function AppealList({ rows, showPerson, onReject }: { rows: LateAppealRow[]; showPerson: boolean; onReject: (r: LateAppealRow) => void }) {
   const { t, fmt } = useI18n();
@@ -32,7 +33,7 @@ function AppealList({ rows, showPerson, onReject }: { rows: LateAppealRow[]; sho
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium text-zinc-900">{showPerson && <span>{r.user.name} · </span>}{fmt.date(`${r.date}T00:00:00Z`)}</p>
             <p className="mt-0.5 text-xs text-amber-700">{t('appeal.lateBy', { late: mins(r.lateMinutes), time: clock(r.checkInAt) })}</p>
-            <p className="mt-1 whitespace-pre-line text-sm text-zinc-700">{r.reason}</p>
+            <p className="mt-1 whitespace-pre-line text-sm text-zinc-700"><Linkify text={r.reason} /></p>
             {r.status === 'REJECTED' && r.rejectionReason && <p className="mt-1 text-xs text-rose-700">{t('appeal.rejectedBecause', { reason: r.rejectionReason })}</p>}
             {r.reviewedBy && <p className="mt-0.5 text-xs text-zinc-400">{t('appeal.reviewedBy', { name: r.reviewedBy.name, when: fmt.dateTime(r.reviewedAt) })}</p>}
           </div>

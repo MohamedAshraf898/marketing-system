@@ -9,6 +9,7 @@ import { useI18n } from '@/i18n';
 import { fieldErrors, fieldText } from '@/i18n/errors';
 import { Button } from '@/components/ui/Button';
 import { Field, Input, Select, Textarea } from '@/components/ui/Form';
+import { BUSINESS_MODELS } from '@/components/portal/PortalOverview';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
 import { CompanyMark } from '@/components/shared/Media';
@@ -61,6 +62,7 @@ export function ClientFormModal({ open, onClose, client, onCreated }: { open: bo
     industry: client?.industry ?? '', website: client?.website ?? '', clientType: client?.clientType ?? 'BUSINESS', address: client?.address ?? '', city: client?.city ?? '', country: client?.country ?? '',
     leadSource: client?.leadSource ?? '', accountManagerId: client?.accountManagerId ?? '', clientSince: dayInput(client?.clientSince), contractStart: dayInput(client?.contractStart), contractEnd: dayInput(client?.contractEnd),
     monthlyRetainer: client?.monthlyRetainer != null ? String(client.monthlyRetainer) : '', notes: client?.notes ?? '', internalNotes: client?.internalNotes ?? '',
+    businessModel: client?.businessModel ?? '',
   });
   const [tags, setTags] = useState<string[]>(client?.tags ?? []);
   const [logo, setLogo] = useState<File | null>(null);
@@ -77,7 +79,7 @@ export function ClientFormModal({ open, onClose, client, onCreated }: { open: bo
       const body: Record<string, unknown> = {
         companyName: f.companyName, name: f.name, email: f.email, phone: blank(f.phone), status: f.status,
         industry: blank(f.industry), website: blank(f.website), clientType: f.clientType, address: blank(f.address), city: blank(f.city), country: blank(f.country),
-        leadSource: blank(f.leadSource), accountManagerId: f.accountManagerId || null, tags, notes: blank(f.notes),
+        leadSource: blank(f.leadSource), accountManagerId: f.accountManagerId || null, tags, notes: blank(f.notes), businessModel: f.businessModel || null,
         clientSince: f.clientSince || null, contractStart: f.contractStart || null, contractEnd: f.contractEnd || null,
         ...(canMoney ? { monthlyRetainer: f.monthlyRetainer === '' ? null : Number(f.monthlyRetainer) } : {}),
         ...(canInternal ? { internalNotes: blank(f.internalNotes) } : {}),
@@ -121,6 +123,7 @@ export function ClientFormModal({ open, onClose, client, onCreated }: { open: bo
         <Field label={t('crm.field.website')} hint={t('common.optional')} error={err('website')}>{(id) => <Input id={id} type="url" dir="ltr" placeholder="https://" value={f.website} onChange={(e) => set('website', e.target.value)} invalid={!!errs.website} maxLength={300} />}</Field>
         <Field label={t('crm.field.industry')} hint={t('common.optional')} error={err('industry')}>{(id) => <Input id={id} value={f.industry} onChange={(e) => set('industry', e.target.value)} maxLength={120} />}</Field>
         <Field label={t('crm.field.clientType')}>{(id) => <Select id={id} value={f.clientType} onChange={(e) => set('clientType', e.target.value)}>{CLIENT_TYPES.map((v) => <option key={v} value={v}>{label('clientType', v)}</option>)}</Select>}</Field>
+        <Field label={t('portal.businessModel')} hint={t('portal.businessModelHint')}>{(id) => <Select id={id} value={f.businessModel} onChange={(e) => set('businessModel', e.target.value)}><option value="">{t('portal.model.none')}</option>{BUSINESS_MODELS.map((v) => <option key={v} value={v}>{t(`portal.model.${v}`)}</option>)}</Select>}</Field>
         <Field label={t('crm.field.country')} hint={t('common.optional')} error={err('country')}>{(id) => <Input id={id} value={f.country} onChange={(e) => set('country', e.target.value)} maxLength={80} />}</Field>
         <Field label={t('crm.field.city')} hint={t('common.optional')} error={err('city')}>{(id) => <Input id={id} value={f.city} onChange={(e) => set('city', e.target.value)} maxLength={80} />}</Field>
         <Field label={t('crm.field.address')} hint={t('common.optional')} error={err('address')} className="sm:col-span-2">{(id) => <Input id={id} value={f.address} onChange={(e) => set('address', e.target.value)} maxLength={300} />}</Field>

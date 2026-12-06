@@ -21,6 +21,8 @@ import { useClientOptions, useTeamMembers } from '@/components/shared/options';
 import { TimerStarter } from '@/components/shared/TimeTarget';
 import { addDays, formatClock, formatHM, tzOffsetMin, useElapsedSec, useTimeFormat, useTimer } from '@/components/shared/timer';
 import { EntryModal } from './EntryModal';
+import { Linkify } from '@/components/ui/Linkify';
+import { EntityLink, EntityTrail } from '@/components/ui/EntityLink';
 
 const EMPTY = { from: '', to: '', clientId: '', projectId: '', userId: '' };
 
@@ -66,8 +68,8 @@ export function MyTimeTab({ viewAll, creating, setCreating }: { viewAll: boolean
               <div className="min-w-0">
                 <p className="tabular text-4xl font-semibold tracking-tight text-zinc-900">{formatClock(elapsed)}</p>
                 <p className="mt-1 truncate text-sm font-medium text-zinc-700">{runLabel}</p>
-                {(run.project || run.client) && <p className="truncate text-xs text-zinc-500">{[run.project?.name, run.client?.companyName].filter(Boolean).join(' · ')}</p>}
-                {run.notes && <p className="mt-1 truncate text-xs text-zinc-500">{run.notes}</p>}
+                {(run.project || run.client) && <p className="truncate text-xs text-zinc-500"><EntityTrail parts={[{ kind: 'project', id: run.project?.id, name: run.project?.name }, { kind: 'client', id: run.client?.id, name: run.client?.companyName }]} /></p>}
+                {run.notes && <p className="mt-1 truncate text-xs text-zinc-500"><Linkify text={run.notes} /></p>}
               </div>
               <Button variant="danger" size="lg" loading={tm.stop.isPending} onClick={() => tm.stop.mutate(undefined)} icon={<Square className="size-4 fill-current" />} className="max-sm:w-full">{t('time.stop')}</Button>
             </div>
@@ -153,7 +155,7 @@ export function MyTimeTab({ viewAll, creating, setCreating }: { viewAll: boolean
                   cell: (e) => (
                     <div className="min-w-0">
                       <p className="truncate font-medium text-zinc-900">{e.task?.title ?? e.project?.name ?? e.client?.companyName ?? t('time.noTask')}</p>
-                      {(e.task || e.project) && <p className="truncate text-xs font-normal text-zinc-500">{[e.task ? e.project?.name : null, e.client?.companyName].filter(Boolean).join(' · ')}</p>}
+                      {(e.task || e.project) && <p className="truncate text-xs font-normal text-zinc-500"><EntityTrail parts={[!!e.task && { kind: 'project', id: e.project?.id, name: e.project?.name }, { kind: 'client', id: e.client?.id, name: e.client?.companyName }]} /></p>}
                     </div>
                   ),
                 },

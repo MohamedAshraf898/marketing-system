@@ -15,6 +15,7 @@ import { StatusBadge } from '@/components/ui/Badge';
 import { BudgetBar } from '@/components/shared/Media';
 import { useClientOptions } from '@/components/shared/options';
 import { CampaignFormModal } from '@/components/forms/CampaignFormModal';
+import { EntityLink } from '@/components/ui/EntityLink';
 
 export function CampaignsPage() {
   const { t, fmt, label } = useI18n();
@@ -56,7 +57,7 @@ export function CampaignsPage() {
             rowKey={(c) => c.id}
             href={(c) => `/campaigns/${c.id}`}
             columns={[
-              { key: 'name', header: t('campaign.name'), primary: true, cell: (c) => <div><p className="font-medium text-zinc-900">{c.name}</p>{staff && <p className="text-xs font-normal text-zinc-500">{c.client?.companyName}</p>}</div> },
+              { key: 'name', header: t('campaign.name'), primary: true, cell: (c) => <div><p className="font-medium text-zinc-900">{c.name}</p>{staff && <p className="text-xs font-normal text-zinc-500"><EntityLink kind="client" id={c.client?.id}>{c.client?.companyName}</EntityLink></p>}</div> },
               { key: 'platform', header: t('campaign.platform'), hideOnTablet: true, cell: (c) => <div><p>{label('platform', c.platform)}</p><p className="text-xs text-zinc-500">{label('objective', c.objective)}</p></div> },
               { key: 'status', header: t('common.status'), cell: (c) => <StatusBadge group="campaignStatus" value={c.status} /> },
               { key: 'budget', header: t('campaign.budgetSpent'), cell: (c) => (<div className="min-w-36"><p className="mb-1.5 text-xs tabular text-zinc-600">{fmt.money(c.spent, { compact: true })} / {fmt.money(c.budget, { compact: true })}</p><BudgetBar spent={c.spent} budget={c.budget} /></div>) },

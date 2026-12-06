@@ -2,6 +2,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import type { Role } from '@shared/enums';
 import { useAuth } from './auth/AuthContext';
 import { AppShell } from './components/layout/AppShell';
+import { isExecutor, jobRolesOf } from './components/layout/nav';
 import { BrandingProvider } from './components/layout/BrandingProvider';
 import { Spinner } from './components/ui/Feedback';
 import { ApprovalsPage } from './pages/approvals/ApprovalsPage';
@@ -9,6 +10,7 @@ import { AttendancePage } from './pages/attendance/AttendancePage';
 import { AuditLogPage } from './pages/audit/AuditLogPage';
 import { CampaignDetailPage } from './pages/campaigns/CampaignDetailPage';
 import { CampaignsPage } from './pages/campaigns/CampaignsPage';
+import { ChatPage } from './pages/chat/ChatPage';
 import { ClientDetailPage } from './pages/clients/ClientDetailPage';
 import { CalendarPage } from './pages/calendar/CalendarPage';
 import { ClientsPage } from './pages/clients/ClientsPage';
@@ -29,6 +31,9 @@ import { ReportPrintPage } from './pages/reports/ReportPrintPage';
 import { ReportsPage } from './pages/reports/ReportsPage';
 import { RequestDetailPage } from './pages/requests/RequestDetailPage';
 import { RequestsPage } from './pages/requests/RequestsPage';
+import { MyRequestsPage } from './pages/staffRequests/MyRequestsPage';
+import { MenuPage } from './pages/catalog/MenuPage';
+import { OrdersPage } from './pages/catalog/OrdersPage';
 import { SearchPage } from './pages/search/SearchPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { MyTasksPage } from './pages/tasks/MyTasksPage';
@@ -39,8 +44,11 @@ import { TeamOverviewPage } from './pages/team/TeamOverviewPage';
 import { TeamReportsPage } from './pages/team/TeamReportsPage';
 import { TimePage } from './pages/time/TimePage';
 import { WorkloadPage } from './pages/workload/WorkloadPage';
+import { JobBookPage } from './pages/jobBook/JobBookPage';
+import { AccountManagerRoute } from './pages/accountManager/AccountManagerPage';
 import { MetaPage } from './pages/meta/MetaPage';
 import { ShopifyPage } from './pages/shopify/ShopifyPage';
+import { ProfitPage } from './pages/profit/ProfitPage';
 import { AccountingPage } from './pages/accounting/AccountingPage';
 import { PerformancePage } from './pages/team/PerformancePage';
 import { UsersPage } from './pages/users/UsersPage';
@@ -86,6 +94,13 @@ function Only({ roles, children }: { roles: Role[]; children: React.ReactNode })
   return <>{children}</>;
 }
 
+/** Home: executors (designers, video editors, content creators, web developers, media buyers) land on My Tasks. */
+function Home() {
+  const { user, can } = useAuth();
+  if (user && isExecutor(user.role, jobRolesOf(user)) && can('tasks.view')) return <Navigate to="/my-tasks" replace />;
+  return <DashboardPage />;
+}
+
 export function App() {
   const { user, loading } = useAuth();
   return (
@@ -93,7 +108,7 @@ export function App() {
     <Routes>
       <Route path="/login" element={loading ? <FullScreenSpinner /> : user ? <Navigate to="/" replace /> : <LoginPage />} />
       <Route element={<RequireAuth />}>
-        <Route index element={<DashboardPage />} />
+        <Route index element={<Home />} />
         <Route path="clients" element={<Needs perm="clients.view"><ClientsPage /></Needs>} />
         <Route path="clients/:id" element={<Needs perm="clients.view"><ClientDetailPage /></Needs>} />
         <Route path="onboarding" element={<Needs perm="clients.view"><OnboardingPage /></Needs>} />
@@ -108,9 +123,12 @@ export function App() {
         <Route path="team-reports" element={<NeedsAny perms={['attendance.view_all', 'tasks.view_team']}><TeamReportsPage /></NeedsAny>} />
         <Route path="time" element={<Needs perm="time.track"><TimePage /></Needs>} />
         <Route path="workload" element={<Needs perm="workload.view"><WorkloadPage /></Needs>} />
+        <Route path="job-book" element={<Only roles={['ADMIN', 'TEAM']}><JobBookPage /></Only>} />
+        <Route path="account-manager" element={<AccountManagerRoute />} />
         <Route path="performance" element={<Needs perm="performance.view"><PerformancePage /></Needs>} />
         <Route path="meta" element={<StaffOrClient perm="meta.view"><MetaPage /></StaffOrClient>} />
         <Route path="shopify" element={<StaffOrClient perm="shopify.view"><ShopifyPage /></StaffOrClient>} />
+        <Route path="profit" element={<ProfitPage />} />
         <Route path="accounting" element={<NeedsAny perms={['profit.view', 'expenses.view', 'budgets.manage']}><AccountingPage /></NeedsAny>} />
         <Route path="content" element={<ContentPage />} />
         <Route path="calendar" element={<CalendarPage />} />
@@ -126,9 +144,13 @@ export function App() {
         <Route path="approvals" element={<ApprovalsPage />} />
         <Route path="requests" element={<RequestsPage />} />
         <Route path="requests/:id" element={<RequestDetailPage />} />
+        <Route path="my-requests" element={<Only roles={['ADMIN', 'TEAM']}><MyRequestsPage /></Only>} />
         <Route path="reports" element={<ReportsPage />} />
         <Route path="files" element={<FilesPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
+        <Route path="chat" element={<ChatPage />} />
+        <Route path="menu" element={<MenuPage />} />
+        <Route path="orders" element={<OrdersPage />} />
         <Route path="audit-log" element={<Only roles={['ADMIN']}><AuditLogPage /></Only>} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<NotFoundPage />} />

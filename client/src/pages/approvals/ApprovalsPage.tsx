@@ -13,6 +13,7 @@ import { Pagination } from '@/components/ui/Pagination';
 import { Tabs } from '@/components/ui/Tabs';
 import { DeliverablePreview } from '@/components/shared/Media';
 import { LinkButton } from '@/components/ui/Button';
+import { EntityLink, EntityTrail } from '@/components/ui/EntityLink';
 
 type Tab = 'pending' | 'history';
 
@@ -33,7 +34,7 @@ function PendingList() {
             <DeliverablePreview fileId={d.previewFileId} previewUrl={d.previewUrl} name={d.name} className="aspect-[16/10] w-full shrink-0 rounded-xl sm:size-24 sm:aspect-square sm:w-24" />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2"><p className="truncate text-[15px] font-semibold text-zinc-900">{d.name}</p><span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-semibold text-zinc-600 tabular">v{d.version}</span></div>
-              <p className="mt-0.5 truncate text-[13px] text-zinc-500">{[!isClient ? d.client?.companyName : null, d.campaign?.name, label('deliverableType', d.type)].filter(Boolean).join(' · ')}</p>
+              <p className="mt-0.5 truncate text-[13px] text-zinc-500"><EntityTrail parts={[!isClient && { kind: 'client', id: d.client?.id, name: d.client?.companyName }, { kind: 'campaign', id: d.campaign?.id, name: d.campaign?.name }]} />{d.client && !isClient || d.campaign ? ' · ' : ''}{label('deliverableType', d.type)}</p>
               <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-zinc-400"><CalendarClock className="size-3.5" />{d.submittedAt ? t('approvals.submittedAgo', { when: fmt.relative(d.submittedAt) }) : ''}</p>
             </div>
             <LinkButton to={`/deliverables/${d.id}`} variant={isClient ? 'brand' : 'secondary'} className="max-sm:h-11" icon={undefined}>{isClient ? t('approvals.review') : t('approvals.view')}<ArrowRight className="size-4 rtl:rotate-180" /></LinkButton>

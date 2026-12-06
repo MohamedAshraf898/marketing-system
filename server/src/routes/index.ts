@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authRouter, meRouter } from '../auth/routes';
 import { accountingRouter } from './accounting';
+import { accountManagerRouter } from './accountManager';
 import { activityRouter } from './activity';
 import { analyticsRouter } from './analytics';
 import { approvalsRouter } from './approvals';
@@ -9,6 +10,7 @@ import { auditLogsRouter } from './auditLogs';
 import { brandingRouter } from './branding';
 import { calendarRouter } from './calendar';
 import { campaignsRouter } from './campaigns';
+import { chatRouter } from './chat';
 import { clientsRouter } from './clients';
 import { clientTasksRouter } from './clientTasks';
 import { clientContactsRouter, contactsRouter } from './contacts';
@@ -19,10 +21,12 @@ import { deliverablesRouter } from './deliverables';
 import { filesRouter } from './files';
 import { clientNotesRouter, internalNotesRouter } from './internalNotes';
 import { invoicesRouter } from './invoices';
+import { nomodRouter, serviceItemsRouter, serviceOrdersRouter } from './catalog';
 import { leaveRouter } from './leave';
 import { lateAppealsRouter } from './lateAppeals';
 import { metaRouter } from './meta';
 import { shopifyRouter } from './shopify';
+import { portalRouter, profitRouter } from './portal';
 import { notificationsRouter } from './notifications';
 import { clientOnboardingRouter, onboardingRouter } from './onboarding';
 import { performanceRouter } from './performance';
@@ -30,6 +34,7 @@ import { permissionsRouter } from './permissions';
 import { projectsRouter } from './projects';
 import { reportsRouter } from './reports';
 import { requestsRouter } from './requests';
+import { staffRequestsRouter } from './staffRequests';
 import { searchRouter } from './search';
 import { tasksRouter } from './tasks';
 import { teamReportsRouter } from './teamReports';
@@ -38,6 +43,7 @@ import { taskAutomationsRouter, taskTemplatesRouter } from './taskTemplates';
 import { timeRouter } from './time';
 import { teamMembersRouter, usersRouter } from './users';
 import { workloadRouter } from './workload';
+import { jobBookRouter, jobProfilesRouter } from './jobBook';
 import { holidaysRouter, workSchedulesRouter } from './workSchedules';
 
 export const api = Router();
@@ -74,15 +80,21 @@ api.use('/task-automations', taskAutomationsRouter);
 api.use('/client-tasks', clientTasksRouter);
 api.use('/time', timeRouter);
 api.use('/workload', workloadRouter);
+api.use('/job-profiles', jobProfilesRouter);
+api.use('/job-book', jobBookRouter);
 api.use('/team-reports', teamReportsRouter);
+api.use('/account-manager', accountManagerRouter);
 api.use('/campaigns', campaignsRouter);
 api.use('/content', contentRouter);
 api.use('/deliverables', deliverablesRouter);
 api.use('/approvals', approvalsRouter);
 api.use('/requests', requestsRouter);
+api.use('/staff-requests', staffRequestsRouter);
 api.use('/files', filesRouter);
 api.use('/meta', metaRouter);
 api.use('/shopify', shopifyRouter);
+api.use('/portal', portalRouter);
+api.use('/profit', profitRouter);
 api.use('/accounting', accountingRouter);
 api.use('/team-performance', performanceRouter);
 
@@ -96,6 +108,9 @@ api.use('/holidays', holidaysRouter);
 // money
 api.use('/contracts', contractsRouter);
 api.use('/invoices', invoicesRouter);
+api.use('/service-items', serviceItemsRouter);
+api.use('/service-orders', serviceOrdersRouter);
+api.use('/nomod', nomodRouter); // payment webhook: no session, signature-checked
 
 // insight
 api.use('/reports', reportsRouter);
@@ -103,6 +118,7 @@ api.use('/analytics', analyticsRouter);
 api.use('/search', searchRouter);
 api.use('/calendar', calendarRouter);
 api.use('/notifications', notificationsRouter);
+api.use('/chat', chatRouter); // catalogChat: client <-> agency chat
 api.use('/audit-logs', auditLogsRouter);
 
 // unknown API routes -> JSON 404 (never the SPA HTML)

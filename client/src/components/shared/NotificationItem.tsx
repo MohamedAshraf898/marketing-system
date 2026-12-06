@@ -2,6 +2,7 @@ import { AtSign, CalendarCheck2, CheckCircle2, Eye, GitBranch, MessageSquare, Pa
 import type { NotificationRow } from '@/api/types';
 import { useI18n, type TKey } from '@/i18n';
 import { cx } from '@/components/ui/cx';
+import { Gauge } from 'lucide-react';
 
 const ICONS: Record<string, { icon: LucideIcon; tone: string }> = {
   NEW_REQUEST: { icon: LifeBuoy, tone: 'bg-sky-50 text-sky-700' },
@@ -19,8 +20,11 @@ const ICONS: Record<string, { icon: LucideIcon; tone: string }> = {
   TASK_DEPENDENCY_DONE: { icon: GitBranch, tone: 'bg-emerald-50 text-emerald-700' },
   TASK_DUE_SOON: { icon: AlarmClock, tone: 'bg-amber-50 text-amber-700' },
   TASK_OVERDUE: { icon: AlarmClock, tone: 'bg-rose-50 text-rose-700' },
+  TASK_OVERDUE_MANAGER: { icon: AlarmClock, tone: 'bg-rose-50 text-rose-700' },
   TASK_AUTOMATION: { icon: Workflow, tone: 'bg-violet-50 text-violet-700' },
   TASK_APPROVAL_REQUESTED: { icon: Send, tone: 'bg-amber-50 text-amber-700' },
+  TASK_RECEIVED: { icon: CheckCircle2, tone: 'bg-teal-50 text-teal-700' },
+  TASK_NOT_RECEIVED: { icon: AlarmClock, tone: 'bg-rose-50 text-rose-700' },
   LEAVE_REQUESTED: { icon: Palmtree, tone: 'bg-violet-50 text-violet-700' },
   LEAVE_APPROVED: { icon: Palmtree, tone: 'bg-emerald-50 text-emerald-700' },
   LEAVE_REJECTED: { icon: Palmtree, tone: 'bg-rose-50 text-rose-700' },
@@ -28,6 +32,10 @@ const ICONS: Record<string, { icon: LucideIcon; tone: string }> = {
   LATE_APPEAL_SUBMITTED: { icon: Scale, tone: 'bg-violet-50 text-violet-700' },
   LATE_APPEAL_APPROVED: { icon: Scale, tone: 'bg-emerald-50 text-emerald-700' },
   LATE_APPEAL_REJECTED: { icon: Scale, tone: 'bg-rose-50 text-rose-700' },
+  CAPACITY_LOW: { icon: Gauge, tone: 'bg-amber-50 text-amber-700' },
+  CHAT_MESSAGE: { icon: MessageSquare, tone: 'bg-brand-50 text-brand-700' },
+  STAFF_REQUEST_CREATED: { icon: Send, tone: 'bg-amber-50 text-amber-700' },
+  STAFF_REQUEST_DECIDED: { icon: CheckCircle2, tone: 'bg-emerald-50 text-emerald-700' },
 };
 
 /** Where a notification leads. `?open=<id>` opens the item's details panel on list pages. */
@@ -48,6 +56,10 @@ export const notificationLink = (n: Pick<NotificationRow, 'entity' | 'entityId'>
     case 'leave': return '/attendance?tab=leave';
     case 'attendance': return '/attendance';
     case 'late_appeal': return '/attendance?tab=appeals';
+    case 'job_book': return `/job-book?user=${id}`;
+    case 'chat': return `/chat?client=${id}`;
+    case 'staff_request': return '/my-requests';
+    case 'service_order': return `/orders?open=${id}`;
     default: return null;
   }
 };
@@ -59,7 +71,7 @@ export function useNotificationText() {
     if (!has(key)) return n.type;
     const params: Record<string, string | number> = {};
     for (const [k, v] of Object.entries(n.data ?? {})) {
-      params[k] = k === 'status' ? label('requestStatus', String(v)) : k === 'taskStatus' || (k === 'from' && n.type === 'TASK_STATUS_CHANGED') ? label('taskStatus', String(v)) : v;
+      params[k] = k === 'status' ? label('requestStatus', String(v)) : k === 'kind' && n.type.startsWith('STAFF_REQUEST_') ? label('staffRequestType', String(v)) : k === 'decision' ? label('leaveStatus', String(v)) : k === 'taskStatus' || (k === 'from' && n.type === 'TASK_STATUS_CHANGED') ? label('taskStatus', String(v)) : v;
     }
     return t(key, params);
   };

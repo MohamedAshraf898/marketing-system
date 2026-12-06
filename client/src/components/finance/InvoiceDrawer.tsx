@@ -15,6 +15,7 @@ import { Checkbox, Field, Input, Select } from '@/components/ui/Form';
 import { ConfirmDialog, Modal } from '@/components/ui/Modal';
 import { Attachments, DetailRow, DueHint, SharedBadge, todayStr } from './FinanceShared';
 import { InvoiceFormModal } from './InvoiceFormModal';
+import { Linkify } from '@/components/ui/Linkify';
 
 type Action = 'paid' | 'cancel' | 'delete' | 'reverse' | null;
 const OPEN = ['SENT', 'PENDING', 'OVERDUE'];
@@ -82,7 +83,7 @@ export function InvoiceDrawer({ id, onClose }: { id: string | null; onClose: () 
             {i.project && <DetailRow label={t('common.project')}>{staff ? <Link to={`/projects/${i.project.id}`} className="font-medium text-brand-700 hover:underline">{i.project.name}</Link> : i.project.name}</DetailRow>}
             {staff && i.client && <DetailRow label={t('common.client')}><Link to={`/clients/${i.client.id}`} className="font-medium text-brand-700 hover:underline">{i.client.companyName}</Link></DetailRow>}
             {staff && i.createdBy && <DetailRow label={t('finance.createdBy')}>{i.createdBy.name}</DetailRow>}
-            {i.description && <DetailRow label={t('common.description')} className="col-span-2"><span className="whitespace-pre-wrap">{i.description}</span></DetailRow>}
+            {i.description && <DetailRow label={t('common.description')} className="col-span-2"><span className="whitespace-pre-wrap"><Linkify text={i.description} /></span></DetailRow>}
           </dl>
 
           {staff && manage && (
@@ -106,7 +107,7 @@ export function InvoiceDrawer({ id, onClose }: { id: string | null; onClose: () 
           {staff && i.notes && (
             <section>
               <h3 className="mb-2 text-[13px] font-semibold text-zinc-700">{t('finance.internalNotes')} <span className="ms-1 text-xs font-normal text-zinc-400">{t('common.internalOnly')}</span></h3>
-              <p className="whitespace-pre-wrap rounded-xl bg-amber-50/60 p-3.5 text-sm leading-relaxed text-zinc-800 ring-1 ring-inset ring-amber-100">{i.notes}</p>
+              <p className="whitespace-pre-wrap rounded-xl bg-amber-50/60 p-3.5 text-sm leading-relaxed text-zinc-800 ring-1 ring-inset ring-amber-100"><Linkify text={i.notes} /></p>
             </section>
           )}
 

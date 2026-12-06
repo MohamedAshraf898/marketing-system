@@ -22,6 +22,7 @@ import { Segmented } from '@/components/ui/Tabs';
 import { useCampaignOptions, useClientOptions, useTeamMembers } from '@/components/shared/options';
 import { ContentDetailDrawer } from '@/components/content/ContentDetailDrawer';
 import { ContentFormModal } from '@/components/content/ContentFormModal';
+import { EntityLink, EntityTrail } from '@/components/ui/EntityLink';
 
 type Row = ContentItem | ClientContentItem;
 
@@ -105,7 +106,7 @@ export function ContentPage() {
       cell: (r: Row) => (
         <div>
           <p className="font-medium text-zinc-900">{r.title}</p>
-          <p className="text-xs font-normal text-zinc-500">{isStaffContentItem(r) ? [r.client?.companyName, r.campaign?.name].filter(Boolean).join(' · ') : label('contentType', r.contentType)}</p>
+          <p className="text-xs font-normal text-zinc-500">{isStaffContentItem(r) ? <EntityTrail parts={[{ kind: 'client', id: r.client?.id, name: r.client?.companyName }, { kind: 'campaign', id: r.campaign?.id, name: r.campaign?.name }]} /> : label('contentType', r.contentType)}</p>
         </div>
       ),
     },
@@ -166,7 +167,7 @@ export function ContentPage() {
             renderCard={(it) => (
               <button type="button" onClick={() => openDrawer(it.id)} className="w-full rounded-xl border border-line bg-white p-3 text-start shadow-card transition hover:shadow-[var(--shadow-pop)]">
                 <p className="line-clamp-2 text-[13px] font-semibold leading-snug text-zinc-900">{it.title}</p>
-                <p className="mt-1 truncate text-[11.5px] text-zinc-500">{[it.client?.companyName, it.campaign?.name].filter(Boolean).join(' · ')}</p>
+                <p className="mt-1 truncate text-[11.5px] text-zinc-500"><EntityTrail parts={[{ kind: 'client', id: it.client?.id, name: it.client?.companyName }, { kind: 'campaign', id: it.campaign?.id, name: it.campaign?.name }]} /></p>
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
                   <Badge tone="neutral" dot={false} className="px-1.5 py-0.5 text-[10.5px]">{label('socialPlatform', it.platform)}</Badge>
                   {it.deliverableId && <Badge tone={CONTENT_TONE[it.status] === 'red' ? 'red' : 'blue'} dot={false} className="px-1.5 py-0.5 text-[10.5px]">{label('approvalStatus', it.approvalStatus)}</Badge>}

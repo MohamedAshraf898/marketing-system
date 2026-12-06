@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { AUTOMATION_ACTIONS, AUTOMATION_TRIGGERS, CUSTOM_FIELD_TYPES, PRIORITIES, TASK_STATUSES } from '@shared/enums';
+import { WORK_TYPES } from '@shared/workTypes';
 import { api } from '@/api/client';
 import { useAction, useApi } from '@/api/hooks';
 import type { Automation, AutomationConfig, CustomField, SpaceTree, TaskTemplate } from '@/api/types.tasks';
@@ -53,12 +54,15 @@ export function TemplateEditor({ template, onClose }: { template?: TaskTemplate;
     name: template?.name ?? '', description: template?.description ?? '', taskTitle: template?.taskTitle ?? '', taskDescription: template?.taskDescription ?? '',
     priority: template?.priority ?? 'NORMAL', estimatedHours: template?.estimatedHours?.toString() ?? '', checklist: (template?.checklist ?? []).join('\n'), tags: (template?.tags ?? []).join(', '),
     items: template?.items.map((i) => ({ title: i.title, dueOffsetDays: i.dueOffsetDays?.toString() ?? '', estimatedHours: i.estimatedHours?.toString() ?? '' })) ?? [{ title: '', dueOffsetDays: '', estimatedHours: '' }],
+    reviewerId: template?.reviewerId ?? '', workType: template?.workType ?? '', units: template?.units?.toString() ?? '',
   });
+  const reviewers = useAssignable(undefined);
   const body = () => ({
     name: f.name, description: f.description || null, taskTitle: f.taskTitle, taskDescription: f.taskDescription || null, priority: f.priority,
     estimatedHours: f.estimatedHours ? Number(f.estimatedHours) : null, checklist: f.checklist.split('\n').map((x) => x.trim()).filter(Boolean),
     tags: f.tags.split(',').map((x) => x.trim()).filter(Boolean),
     items: f.items.filter((i) => i.title.trim()).map((i) => ({ title: i.title.trim(), dueOffsetDays: i.dueOffsetDays ? Number(i.dueOffsetDays) : null, estimatedHours: i.estimatedHours ? Number(i.estimatedHours) : null })),
+    reviewerId: f.reviewerId || null, workType: f.workType || null, units: f.units !== '' ? Number(f.units) : null,
   });
   const save = useAction(() => (template ? api.patch(`/task-templates/${template.id}`, body()) : api.post('/task-templates', body())), { success: t('tasks.templateSaved'), onSuccess: onClose });
   const errs = fieldErrors(save.error);
@@ -70,6 +74,9 @@ export function TemplateEditor({ template, onClose }: { template?: TaskTemplate;
         <Field label={t('tasks.parentTitle')} required error={fieldText(t, errs.taskTitle)}>{(id) => <Input id={id} value={f.taskTitle} onChange={(e) => setF((s) => ({ ...s, taskTitle: e.target.value }))} maxLength={200} />}</Field>
         <Field label={t('common.priority')}>{(id) => <Select id={id} value={f.priority} onChange={(e) => setF((s) => ({ ...s, priority: e.target.value as typeof f.priority }))}>{PRIORITIES.map((p) => <option key={p} value={p}>{label('priority', p)}</option>)}</Select>}</Field>
         <Field label={t('work.task.estimatedHours')}>{(id) => <Input id={id} type="number" min={0} step="0.25" value={f.estimatedHours} onChange={(e) => setF((s) => ({ ...s, estimatedHours: e.target.value }))} />}</Field>
+        <Field label={t('cat.workType')} error={fieldText(t, errs.workType)}>{(id) => <Select id={id} value={f.workType} onChange={(e) => setF((s) => ({ ...s, workType: e.target.value }))}><option value="">{t('cat.noWorkType')}</option>{WORK_TYPES.map((w) => <option key={w} value={w}>{label('workType', w)}</option>)}</Select>}</Field>
+        <Field label={t('cat.units')} hint={t('cat.unitsHint')} error={fieldText(t, errs.units)}>{(id) => <Input id={id} type="number" min={0} step="0.5" placeholder="1" value={f.units} onChange={(e) => setF((s) => ({ ...s, units: e.target.value }))} />}</Field>
+        <Field label={t('cat.defaultReviewer')} error={fieldText(t, errs.reviewerId)}>{(id) => <Select id={id} value={f.reviewerId} onChange={(e) => setF((s) => ({ ...s, reviewerId: e.target.value }))}><option value="">{t('cat.noReviewer')}</option>{reviewers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select>}</Field>
         <Field label={t('common.description')} className="sm:col-span-2">{(id) => <Textarea id={id} rows={2} value={f.taskDescription} onChange={(e) => setF((s) => ({ ...s, taskDescription: e.target.value }))} />}</Field>
         <Field label={t('tasks.templateChecklist')} hint={t('tasks.onePerLine')}>{(id) => <Textarea id={id} rows={4} value={f.checklist} onChange={(e) => setF((s) => ({ ...s, checklist: e.target.value }))} />}</Field>
         <Field label={t('tasks.tags')} hint={t('tasks.commaSeparated')}>{(id) => <Input id={id} value={f.tags} onChange={(e) => setF((s) => ({ ...s, tags: e.target.value }))} />}</Field>

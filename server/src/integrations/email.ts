@@ -23,7 +23,7 @@ export function notificationSentence(locale: string, type: string, data: Record<
   let s = tr(`notif.${type}`);
   if (!s) return type;
   for (const [k, v] of Object.entries(data ?? {})) {
-    const val = k === 'status' ? label('requestStatus', v) : k === 'taskStatus' || (k === 'from' && type === 'TASK_STATUS_CHANGED') ? label('taskStatus', v) : String(v ?? '');
+    const val = k === 'status' ? label('requestStatus', v) : k === 'kind' && type.startsWith('STAFF_REQUEST_') ? label('staffRequestType', v) : k === 'decision' ? label('leaveStatus', v) : k === 'taskStatus' || (k === 'from' && type === 'TASK_STATUS_CHANGED') ? label('taskStatus', v) : String(v ?? '');
     s = s.replaceAll(`{${k}}`, val);
   }
   return s;
@@ -35,7 +35,10 @@ export function notificationPath(entity: string, id: string | null | undefined):
   const paths: Record<string, string> = {
     deliverable: `/deliverables/${id}`, request: `/requests/${id}`, campaign: `/campaigns/${id}`, project: `/projects/${id}`,
     client: `/clients/${id}`, task: `/tasks?open=${id}`, content: `/content?open=${id}`, contract: `/contracts?open=${id}`,
-    invoice: `/invoices?open=${id}`, report: '/reports', leave: '/attendance?tab=leave', attendance: '/attendance', late_appeal: '/attendance?tab=appeals',
+    invoice: `/invoices?open=${id}`, report: '/reports', leave: '/attendance?tab=leave', attendance: '/attendance', late_appeal: '/attendance?tab=appeals', job_book: `/job-book?user=${id}`,
+    chat: `/chat?client=${id}`,
+    staff_request: '/my-requests',
+    service_order: `/orders?open=${id}`,
   };
   return paths[entity] ?? '/notifications';
 }

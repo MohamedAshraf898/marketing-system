@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { ArrowLeft, LayoutTemplate, Pencil, Plus, SlidersHorizontal, Tag, Trash2, Workflow } from 'lucide-react';
+import { ArrowLeft, LayoutTemplate, Pencil, Plus, SlidersHorizontal, Sparkles, Tag, Trash2, Workflow } from 'lucide-react';
 import { api } from '@/api/client';
 import { useAction, useApi } from '@/api/hooks';
 import type { Automation, CustomField, TagRow, TaskTemplate } from '@/api/types.tasks';
 import { useAuth } from '@/auth/AuthContext';
 import { useI18n } from '@/i18n';
+import { useToast } from '@/components/ui/Toast';
 import { Badge } from '@/components/ui/Badge';
 import { Button, IconButton, LinkButton } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -36,6 +37,8 @@ export function TaskSettingsPage() {
   const tags = useApi<{ items: TagRow[] }>(tab === 'tags' ? '/task-tags' : null);
   const toggle = useAction((r: Automation) => api.patch(`/task-automations/${r.id}`, { enabled: !r.enabled }));
   const del = useAction((path: string) => api.del(path), { success: t('tasks.deleted'), onSuccess: () => setDeleting(null) });
+  const toastStandard = useStandardToast();
+  const addStandard = useAction(() => api.post<{ created: number }>('/task-templates/standard', {}), { onSuccess: (r) => toastStandard(r.created) });
   const recolor = useAction((v: { id: string; color: string }) => api.patch(`/task-tags/${v.id}`, { color: v.color }));
 
   const row = 'flex items-center gap-3 px-5 py-3.5';
@@ -45,12 +48,18 @@ export function TaskSettingsPage() {
         actions={tab !== 'tags' && <Button variant="brand" icon={<Plus className="size-4" />} onClick={() => setEditing({ kind: tab })}>{tab === 'templates' ? t('tasks.newTemplate') : tab === 'automations' ? t('tasks.newRule') : t('tasks.newField')}</Button>} />
       <Tabs<Tab> value={tab} onChange={setTab} className="mb-5" tabs={tabs.map((x) => ({ id: x.id, label: x.label }))} />
 
+      {tab === 'templates' && (
+        <div className="mb-3 flex justify-end">
+          <Button variant="secondary" size="sm" icon={<Sparkles className="size-4" />} loading={addStandard.isPending} onClick={() => addStandard.mutate(undefined)}>{t('cat.addStandard')}</Button>
+        </div>
+      )}
       {tab === 'templates' && (templates.isLoading ? <SkeletonRows /> : !templates.data?.items.length ? <EmptyState icon={LayoutTemplate} title={t('tasks.noTemplates')} description={t('tasks.noTemplatesHint')} /> : (
         <Card className="divide-y divide-line">
           {templates.data.items.map((x) => (
             <div key={x.id} className={row}>
               <LayoutTemplate className="size-5 shrink-0 text-brand-600" />
               <div className="min-w-0 flex-1"><p className="font-medium text-zinc-900">{x.name}</p><p className="truncate text-xs text-zinc-500">{x.taskTitle} · {x.items.map((i) => i.title).join(', ')}</p></div>
+              {x.workType && <Badge dot={false} tone="violet">{label('workType', x.workType)}{x.units != null && x.units !== 1 ? ` ×${fmt.number(x.units)}` : ''}</Badge>}
               <Badge dot={false}>{t('tasks.nSubtasks', { n: fmt.number(x.items.length) })}</Badge>
               <IconButton label={t('common.edit')} className="size-8" onClick={() => setEditing({ kind: 'templates', item: x })}><Pencil className="size-4" /></IconButton>
               <IconButton label={t('common.delete')} className="size-8 hover:text-rose-600" onClick={() => setDeleting({ path: `/task-templates/${x.id}`, name: x.name })}><Trash2 className="size-4" /></IconButton>
@@ -108,4 +117,11 @@ export function TaskSettingsPage() {
       <ConfirmDialog open={!!deleting} onClose={() => setDeleting(null)} onConfirm={() => deleting && del.mutate(deleting.path)} loading={del.isPending} title={t('tasks.deleteNodeTitle', { name: deleting?.name ?? '' })} message={t('tasks.deleteSettingMessage')} confirmLabel={t('common.delete')} />
     </div>
   );
+}
+
+/** "N standard templates added" / "all exist already". */
+function useStandardToast() {
+  const { t, fmt } = useI18n();
+  const toast = useToast();
+  return (n: number) => toast.success(n > 0 ? t('cat.standardAdded', { n: fmt.number(n) }) : t('cat.standardNone'));
 }

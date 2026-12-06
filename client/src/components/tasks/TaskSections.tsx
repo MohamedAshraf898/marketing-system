@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, Ban, Download, GitBranch, Link2, Lock, Paperclip, Plus, Repeat, Trash2, X } from 'lucide-react';
 import { PRIORITIES, RECURRENCE_FREQUENCIES, TASK_STATUSES, TASK_VISIBILITIES } from '@shared/enums';
+import { WORK_TYPES } from '@shared/workTypes';
 import { api, fileUrl } from '@/api/client';
 import { useAction, useApi } from '@/api/hooks';
 import type { SpaceTree, StatusOption } from '@/api/types.tasks';
@@ -77,6 +78,8 @@ export function TaskProperties({ task, onPatch, busy }: { task: Task; onPatch: P
           ? <Select id={id} value={task.reviewerId ?? ''} disabled={busy} onChange={(e) => onPatch({ reviewerId: e.target.value || null })}><option value="">—</option>{(people.length ? people : task.reviewer ? [task.reviewer] : []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select>
           : <p className="flex h-10 items-center text-sm text-zinc-700">{task.reviewer?.name ?? '—'}</p>}
       </Field>
+      <Field label={t('cat.workType')}>{(id) => <Select id={id} value={task.workType ?? ''} disabled={!a.canEditFields || busy} onChange={(e) => onPatch({ workType: e.target.value || null })}><option value="">{t('cat.noWorkType')}</option>{WORK_TYPES.map((w) => <option key={w} value={w}>{label('workType', w)}</option>)}</Select>}</Field>
+      <Field label={t('cat.units')}>{(id) => <Input id={id} type="number" min={0} step="0.5" dir="ltr" placeholder="1" title={t('cat.unitsHint')} defaultValue={task.units ?? ''} key={`${task.id}-u-${task.units}`} disabled={!a.canEditFields || busy} onBlur={(e) => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== (task.units ?? null)) onPatch({ units: v }); }} className="text-start" />}</Field>
       {!task.parentId && (
         <Field label={t('tasks.list')} className="col-span-2 sm:col-span-3">
           {(id) => a.canEditFields

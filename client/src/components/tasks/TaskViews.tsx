@@ -20,6 +20,8 @@ import { Segmented } from '@/components/ui/Tabs';
 import { useToast } from '@/components/ui/Toast';
 import { cx } from '@/components/ui/cx';
 import { AssigneeStack, PeoplePicker, STATUS_TONE, TaskStatusPill, useAssignable, useHours } from './taskUi';
+import { EntityLink, EntityTrail } from '@/components/ui/EntityLink';
+import { ReceivedBadge } from './TaskReceive';
 
 export type SortKey = 'title' | 'priority' | 'status' | 'startDate' | 'dueDate' | 'createdAt' | 'position';
 export const COLUMNS = ['assignee', 'priority', 'status', 'startDate', 'dueDate', 'tracked', 'estimate', 'list', 'tags'] as const;
@@ -51,7 +53,7 @@ function Row({ task, cols, onOpen, depth = 0, selected, onSelect }: { task: Task
             <div className="min-w-0">
               <p className={cx('truncate font-medium', task.status === 'DONE' ? 'text-zinc-400 line-through' : 'text-zinc-900')}>{task.title}</p>
               <p className="flex items-center gap-2 truncate text-xs text-zinc-500">
-                {[task.client?.companyName, task.project?.name].filter(Boolean).join(' · ')}
+                <EntityTrail parts={[{ kind: 'client', id: task.client?.id, name: task.client?.companyName }, { kind: 'project', id: task.project?.id, name: task.project?.name }]} />
                 {task.subtaskCount > 0 && <span className="inline-flex items-center gap-0.5"><GitBranch className="size-3" />{task.subtaskCounts.done}/{task.subtaskCounts.total}</span>}
                 {task.commentCount > 0 && <span className="inline-flex items-center gap-0.5"><MessageSquare className="size-3" />{task.commentCount}</span>}
                 {task.blocked && <Lock className="size-3 text-rose-500" />}
@@ -63,7 +65,7 @@ function Row({ task, cols, onOpen, depth = 0, selected, onSelect }: { task: Task
         </td>
         {cols.includes('assignee') && <td className="px-3"><AssigneeStack task={task} /></td>}
         {cols.includes('priority') && <td className="px-3"><StatusBadge group="priority" value={task.priority} /></td>}
-        {cols.includes('status') && <td className="px-3"><TaskStatusPill status={task.status} custom={task.customStatus} /></td>}
+        {cols.includes('status') && <td className="px-3"><span className="inline-flex flex-wrap items-center gap-1.5"><TaskStatusPill status={task.status} custom={task.customStatus} /><ReceivedBadge task={task} /></span></td>}
         {cols.includes('startDate') && <td className="px-3 text-xs text-zinc-500 tabular">{task.startDate ? fmt.date(task.startDate) : '—'}</td>}
         {cols.includes('dueDate') && <td className={cx('px-3 text-xs tabular', task.overdue ? 'font-medium text-rose-600' : 'text-zinc-500')}>{task.dueDate ? fmt.date(task.dueDate) : '—'}</td>}
         {cols.includes('tracked') && <td className="px-3 text-xs text-zinc-600 tabular">{task.actualHours ? hours(task.actualHours) : '—'}</td>}
@@ -137,8 +139,8 @@ export function TaskTable({ items, cols, sort, dir, onSort, selected, onSelect, 
             <input type="checkbox" className="mt-1 size-4 accent-[var(--color-brand-600)]" checked={selected.has(task.id)} onClick={(e) => e.stopPropagation()} onChange={(e) => onSelect([task.id], e.target.checked)} aria-label={task.title} />
             <div className="min-w-0 flex-1">
               <p className="font-medium text-zinc-900">{task.title}</p>
-              <p className="truncate text-xs text-zinc-500">{[task.client?.companyName, task.project?.name].filter(Boolean).join(' · ')}</p>
-              <div className="mt-2 flex flex-wrap items-center gap-2"><TaskStatusPill status={task.status} custom={task.customStatus} /><StatusBadge group="priority" value={task.priority} />{task.dueDate && <span className={cx('text-xs tabular', task.overdue ? 'text-rose-600' : 'text-zinc-500')}>{fmt.date(task.dueDate)}</span>}<span className="ms-auto"><AssigneeStack task={task} /></span></div>
+              <p className="truncate text-xs text-zinc-500"><EntityTrail parts={[{ kind: 'client', id: task.client?.id, name: task.client?.companyName }, { kind: 'project', id: task.project?.id, name: task.project?.name }]} /></p>
+              <div className="mt-2 flex flex-wrap items-center gap-2"><TaskStatusPill status={task.status} custom={task.customStatus} /><ReceivedBadge task={task} /><StatusBadge group="priority" value={task.priority} />{task.dueDate && <span className={cx('text-xs tabular', task.overdue ? 'text-rose-600' : 'text-zinc-500')}>{fmt.date(task.dueDate)}</span>}<span className="ms-auto"><AssigneeStack task={task} /></span></div>
             </div>
           </li>
         ))}
@@ -185,10 +187,10 @@ function BoardCard({ task, onOpen }: { task: Task; onOpen: () => void }) {
   return (
     <button type="button" onClick={onOpen} className="w-full rounded-xl border border-line bg-white p-3 text-start shadow-card transition hover:shadow-[var(--shadow-pop)]">
       <p className="text-[13px] font-semibold leading-snug text-zinc-900">{task.title}</p>
-      {(task.project?.name || task.client?.companyName) && <p className="mt-0.5 truncate text-[11px] text-zinc-500">{[task.client?.companyName, task.project?.name].filter(Boolean).join(' · ')}</p>}
+      {(task.project?.name || task.client?.companyName) && <p className="mt-0.5 truncate text-[11px] text-zinc-500"><EntityTrail parts={[{ kind: 'client', id: task.client?.id, name: task.client?.companyName }, { kind: 'project', id: task.project?.id, name: task.project?.name }]} /></p>}
       {task.tags.length > 0 && <div className="mt-1.5 flex flex-wrap gap-1">{task.tags.slice(0, 3).map((tg) => <span key={tg.id} className="rounded-full px-1.5 py-0.5 text-[10px] font-medium" style={{ backgroundColor: `${tg.color}22`, color: tg.color }}>{tg.name}</span>)}</div>}
       <div className="mt-2 flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5"><AssigneeStack task={task} max={2} /><StatusBadge group="priority" value={task.priority} className="!px-1.5 !py-0.5 text-[10px]" /></span>
+        <span className="inline-flex items-center gap-1.5"><AssigneeStack task={task} max={2} /><StatusBadge group="priority" value={task.priority} className="!px-1.5 !py-0.5 text-[10px]" /><ReceivedBadge task={task} compact /></span>
         {task.dueDate && <span className={task.overdue ? 'text-[11px] font-medium text-rose-600' : 'text-[11px] text-zinc-500'}>{fmt.date(task.dueDate)}</span>}
       </div>
       <div className="mt-1.5 flex items-center gap-2 text-[11px] text-zinc-400">

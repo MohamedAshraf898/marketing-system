@@ -16,6 +16,7 @@ import { ProgressBar } from '@/components/ui/Progress';
 import { cx } from '@/components/ui/cx';
 import { useTeamMembers } from '@/components/shared/options';
 import { useOnboardingTitle } from './onboardingTitle';
+import { Linkify } from '@/components/ui/Linkify';
 
 const dayInput = (d: string | null) => (d ? d.slice(0, 10) : '');
 const isOverdue = (i: OnboardingItemRow) => !i.done && !!i.dueDate && new Date(i.dueDate).getTime() < new Date().setUTCHours(0, 0, 0, 0);
@@ -89,13 +90,13 @@ export function OnboardingPanel({ clientId }: { clientId: string }) {
               </button>
               <div className="min-w-0 flex-1">
                 <p className={cx('text-sm font-medium', i.done ? 'text-zinc-400 line-through' : 'text-zinc-900')}>{title(i.title)}</p>
-                {i.description && <p className="mt-0.5 text-[13px] text-zinc-500">{i.description}</p>}
+                {i.description && <p className="mt-0.5 text-[13px] text-zinc-500"><Linkify text={i.description} /></p>}
                 <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-zinc-500">
                   <span>{i.assignedTo ? t('crm.onb.assignedTo', { name: i.assignedTo.name }) : t('common.unassigned')}</span>
                   {i.dueDate && <span className={cx(isOverdue(i) && 'font-medium text-rose-600')}>{isOverdue(i) ? t('crm.onb.overdueOn', { date: fmt.date(i.dueDate) }) : t('common.due', { date: fmt.date(i.dueDate) })}</span>}
                   {i.done && i.completedAt && <span className="text-emerald-700">{t('crm.onb.completedBy', { name: i.completedBy?.name ?? '—', date: fmt.date(i.completedAt) })}</span>}
                 </p>
-                {i.notes && <p className="mt-1.5 whitespace-pre-line rounded-lg bg-amber-50/70 px-2.5 py-1.5 text-xs text-zinc-600">{i.notes}</p>}
+                {i.notes && <p className="mt-1.5 whitespace-pre-line rounded-lg bg-amber-50/70 px-2.5 py-1.5 text-xs text-zinc-600"><Linkify text={i.notes} /></p>}
               </div>
               {canManage && (
                 <div className="-me-1 flex shrink-0">

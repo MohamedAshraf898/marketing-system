@@ -16,6 +16,8 @@ import { Checkbox, Textarea } from '@/components/ui/Form';
 import { ConfirmDialog, Modal } from '@/components/ui/Modal';
 import { Pagination } from '@/components/ui/Pagination';
 import { cx } from '@/components/ui/cx';
+import { Linkify } from '@/components/ui/Linkify';
+import { EntityLink, EntityTrail } from '@/components/ui/EntityLink';
 
 /** Staff-only notes about a client (optionally one project). Renders nothing for client users; the API refuses them anyway. */
 export function InternalNotesPanel({ clientId, projectId }: { clientId: string; projectId?: string }) {
@@ -71,9 +73,9 @@ export function InternalNotesPanel({ clientId, projectId }: { clientId: string; 
                         <time dateTime={n.createdAt} title={fmt.dateTime(n.createdAt)}>{fmt.relative(n.createdAt)}</time>
                         {n.updatedAt !== n.createdAt && new Date(n.updatedAt).getTime() - new Date(n.createdAt).getTime() > 1000 && <span className="text-zinc-400">· {t('crm.note.edited')}</span>}
                         {n.pinned && <Badge tone="amber" dot={false}><Pin className="size-3" />{t('crm.note.pinned')}</Badge>}
-                        {!projectId && n.project && <Badge dot={false}>{n.project.name}</Badge>}
+                        {!projectId && n.project && <Badge dot={false}><EntityLink kind="project" id={n.project.id}>{n.project.name}</EntityLink></Badge>}
                       </p>
-                      <p className="mt-2 whitespace-pre-line break-words text-sm leading-relaxed text-zinc-800">{n.body}</p>
+                      <p className="mt-2 whitespace-pre-line break-words text-sm leading-relaxed text-zinc-800"><Linkify text={n.body} /></p>
                     </div>
                     {canChange(n) && (
                       <div className="-me-2 -mt-1 flex shrink-0">

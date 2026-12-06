@@ -19,6 +19,7 @@ import { DeliverablePreview, FileTypeIcon } from '@/components/shared/Media';
 import { ProofingPanel } from '@/components/shared/ProofingPanel';
 import { DeliverableFormModal } from '@/components/forms/DeliverableFormModal';
 import { UploadFileModal } from '@/components/forms/UploadFileModal';
+import { Linkify } from '@/components/ui/Linkify';
 
 type Dialog = 'approve' | 'changes' | 'submit' | 'newVersion' | 'publish' | 'edit' | 'upload' | null;
 
@@ -69,7 +70,7 @@ function Timeline({ items }: { items: Approval[] }) {
               <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-semibold text-zinc-600 tabular">v{a.version}</span>
             </div>
             <p className="mt-0.5 text-xs text-zinc-500">{a.user.name} · {fmt.dateTime(a.decidedAt ?? a.submittedAt ?? a.createdAt)}</p>
-            {a.comment && <p className="mt-2 whitespace-pre-line rounded-xl bg-zinc-50 px-3.5 py-2.5 text-sm leading-relaxed text-zinc-700">{a.comment}</p>}
+            {a.comment && <p className="mt-2 whitespace-pre-line rounded-xl bg-zinc-50 px-3.5 py-2.5 text-sm leading-relaxed text-zinc-700"><Linkify text={a.comment} /></p>}
           </li>
         );
       })}
@@ -156,7 +157,7 @@ export function DeliverableReviewPage() {
       {latestFeedback && (
         <div className="mb-5 flex gap-3 rounded-2xl border border-rose-200 bg-rose-50/70 p-4">
           <PencilLine className="mt-0.5 size-5 shrink-0 text-rose-600" />
-          <div><p className="text-sm font-semibold text-rose-900">{t('review.changesRequestedBanner')}</p><p className="mt-1 whitespace-pre-line text-sm text-rose-900/80">{latestFeedback}</p></div>
+          <div><p className="text-sm font-semibold text-rose-900">{t('review.changesRequestedBanner')}</p><p className="mt-1 whitespace-pre-line text-sm text-rose-900/80"><Linkify text={latestFeedback} /></p></div>
         </div>
       )}
       {d.status === 'DRAFT' && staff && (
@@ -177,7 +178,7 @@ export function DeliverableReviewPage() {
 
           {(d.description || files.length > 0) && (
             <Card>
-              {d.description && (<><CardHeader title={t('common.description')} /><CardBody><p className="whitespace-pre-line text-sm leading-relaxed text-zinc-700">{d.description}</p></CardBody></>)}
+              {d.description && (<><CardHeader title={t('common.description')} /><CardBody><p className="whitespace-pre-line text-sm leading-relaxed text-zinc-700"><Linkify text={d.description} /></p></CardBody></>)}
               {files.length > 0 && (<><CardHeader title={t('review.files')} className={d.description ? 'border-t border-line pt-5' : ''} /><CardBody><FilesByVersion files={files} /></CardBody></>)}
             </Card>
           )}
