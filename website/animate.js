@@ -54,7 +54,7 @@
   // ══════════════ LOADER → INTRO ══════════════
   const intro = gsap.timeline({ paused: true, defaults: { ease: 'expo.out' } });
   intro
-    .from('.nav', { yPercent: -100, duration: 1 })
+    .from('.nav .nav-row > *', { y: -110, autoAlpha: 0, duration: 1.1, stagger: 0.1 })
     .from('.eyebrow', { y: 30, autoAlpha: 0, scale: 0.9, duration: 0.9 }, '<.1')
     .fromTo(heroWords(), { yPercent: 120, rotate: 7 }, { yPercent: 0, rotate: 0, duration: 1.3, stagger: 0.09 }, '<.1')
     .to('.hero-title em', { '--u': 1, duration: 1, ease: 'expo.inOut' }, '-=.7')
@@ -123,13 +123,15 @@
   gsap.to('.progress', { scaleX: 1, ease: 'none', scrollTrigger: { start: 0, end: 'max', scrub: 0.3 } });
 
   const nav = $('.nav');
+  let navHidden = false;
   ScrollTrigger.create({
-    start: 'top -120',
+    start: 0, end: 'max',
     onUpdate: (self) => {
-      if ($('#burger').getAttribute('aria-expanded') === 'true') return;
-      gsap.to(nav, { yPercent: self.direction === 1 ? -100 : 0, duration: 0.4, ease: 'power3.out', overwrite: 'auto' });
+      const hide = self.direction === 1 && self.scroll() > 140 && $('#burger').getAttribute('aria-expanded') !== 'true';
+      if (hide === navHidden) return;
+      navHidden = hide;
+      gsap.to(nav, { yPercent: hide ? -180 : 0, duration: 0.45, ease: 'power3.out', overwrite: 'auto' });
     },
-    onLeaveBack: () => gsap.to(nav, { yPercent: 0, duration: 0.4, overwrite: 'auto' }),
   });
 
   if (fine) {
