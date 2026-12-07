@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { JOB_ROLES, LOCALES, ROLES, USER_STATUSES, type JobRole } from '@shared/enums';
+import { JOB_ROLES, LOCALES, ROLES, TARGET_KINDS, TARGET_PERIODS, USER_STATUSES, type JobRole } from '@shared/enums';
 import { api } from '@/api/client';
 import { useAction, useApi } from '@/api/hooks';
 import type { Campaign, Paged, UserRow } from '@/api/types';
@@ -19,7 +19,7 @@ export function UserFormModal({ open, onClose, user }: { open: boolean; onClose:
   const { clients } = useClientOptions(open);
   const campaignsQ = useApi<Paged<Campaign>>('/campaigns', { pageSize: 100 }, { enabled: open });
   const detail = useApi<{ item: UserRow }>(editing ? `/users/${user!.id}` : null, undefined, { enabled: open && editing });
-  const [f, setF] = useState({ name: user?.name ?? '', email: user?.email ?? '', password: '', role: (user?.role ?? 'TEAM') as Role, clientId: user?.clientId ?? '', status: user?.status ?? 'ACTIVE', locale: user?.locale ?? 'en', jobTitle: user?.jobTitle ?? '', monthlySalary: user?.monthlySalary != null ? String(user.monthlySalary) : '', responsibilities: user?.responsibilities ?? '', weeklyUnitsTarget: user?.weeklyUnitsTarget != null ? String(user.weeklyUnitsTarget) : '' });
+  const [f, setF] = useState({ name: user?.name ?? '', email: user?.email ?? '', password: '', role: (user?.role ?? 'TEAM') as Role, clientId: user?.clientId ?? '', status: user?.status ?? 'ACTIVE', locale: user?.locale ?? 'en', jobTitle: user?.jobTitle ?? '', monthlySalary: user?.monthlySalary != null ? String(user.monthlySalary) : '', responsibilities: user?.responsibilities ?? '', weeklyUnitsTarget: user?.weeklyUnitsTarget != null ? String(user.weeklyUnitsTarget) : '', targetKind: user?.targetKind ?? '', targetPeriod: user?.targetPeriod ?? '', monthlyTarget: user?.monthlyTarget != null ? String(user.monthlyTarget) : '' });
   // job roles in the order they were picked: the first one is the main role
   const [jobRoles, setJobRoles] = useState<JobRole[]>(() => (user?.jobRoles?.length ? user.jobRoles : user?.jobRole ? [user.jobRole] : []));
   const toggleJobRole = (j: JobRole) => setJobRoles((l) => (l.includes(j) ? l.filter((x) => x !== j) : [...l, j]));
@@ -37,7 +37,7 @@ export function UserFormModal({ open, onClose, user }: { open: boolean; onClose:
     f.role === 'CLIENT' ? {} : {
       jobTitle: f.jobTitle.trim() || null,
       monthlySalary: f.monthlySalary === '' ? null : Number(f.monthlySalary),
-      ...(f.role === 'TEAM' ? { jobRoles, responsibilities: f.responsibilities.trim() || null, weeklyUnitsTarget: f.weeklyUnitsTarget === '' ? null : Number(f.weeklyUnitsTarget) } : {}),
+      ...(f.role === 'TEAM' ? { jobRoles, responsibilities: f.responsibilities.trim() || null, weeklyUnitsTarget: f.weeklyUnitsTarget === '' ? null : Number(f.weeklyUnitsTarget), targetKind: f.targetKind || null, targetPeriod: f.targetPeriod || null, monthlyTarget: f.monthlyTarget === '' ? null : Number(f.monthlyTarget) } : {}),
     };
 
   const save = useAction(
@@ -101,7 +101,12 @@ export function UserFormModal({ open, onClose, user }: { open: boolean; onClose:
         {f.role === 'TEAM' && (
           <>
             <Field label={t('user.responsibilities')} hint={t('user.responsibilitiesHint')} error={err('responsibilities')} className="sm:col-span-2">{(id) => <Textarea id={id} rows={3} value={f.responsibilities} onChange={(e) => set('responsibilities', e.target.value)} maxLength={5000} />}</Field>
-            <Field label={t('user.weeklyUnitsTarget')} hint={t('user.weeklyUnitsTargetHint')} error={err('weeklyUnitsTarget')}>{(id) => <Input id={id} type="number" min={0} step="1" dir="ltr" value={f.weeklyUnitsTarget} onChange={(e) => set('weeklyUnitsTarget', e.target.value)} />}</Field>
+            <div className="grid grid-cols-3 gap-3 sm:col-span-2">
+              <Field label={t('user.target')} hint={t('user.targetHint')} error={err('weeklyUnitsTarget')}>{(id) => <Input id={id} type="number" min={0} step="1" dir="ltr" value={f.weeklyUnitsTarget} onChange={(e) => set('weeklyUnitsTarget', e.target.value)} />}</Field>
+              <Field label={t('jobProfiles.targetKind')} error={err('targetKind')}>{(id) => <Select id={id} value={f.targetKind} onChange={(e) => set('targetKind', e.target.value)}><option value="">{t('user.sameAsRole')}</option>{TARGET_KINDS.map((k) => <option key={k} value={k}>{label('targetKind', k)}</option>)}</Select>}</Field>
+              <Field label={t('jobProfiles.targetPeriod')} error={err('targetPeriod')}>{(id) => <Select id={id} value={f.targetPeriod} onChange={(e) => set('targetPeriod', e.target.value)}><option value="">{t('user.sameAsRole')}</option>{TARGET_PERIODS.map((k) => <option key={k} value={k}>{label('targetPeriod', k)}</option>)}</Select>}</Field>
+            </div>
+            <Field label={t('jobProfiles.monthlyTarget')} hint={t('jobProfiles.monthlyTargetHint')} error={err('monthlyTarget')}>{(id) => <Input id={id} type="number" min={0} step="1" dir="ltr" value={f.monthlyTarget} onChange={(e) => set('monthlyTarget', e.target.value)} />}</Field>
           </>
         )}
         {f.role === 'CLIENT' && (

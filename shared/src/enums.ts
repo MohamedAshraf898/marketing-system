@@ -38,6 +38,8 @@ export const CUSTOM_FIELD_TYPES = ['TEXT', 'NUMBER', 'DATE', 'SELECT', 'CHECKBOX
 export const AUTOMATION_TRIGGERS = ['TASK_CREATED', 'STATUS_CHANGED', 'TASK_ASSIGNED', 'TASK_OVERDUE'] as const;
 export const AUTOMATION_ACTIONS = ['NOTIFY_ASSIGNEES', 'NOTIFY_REVIEWER', 'NOTIFY_USER', 'CREATE_TASK', 'SET_PRIORITY', 'ASSIGN_USER', 'REQUEST_CLIENT_APPROVAL'] as const;
 // ── phase 4: job roles, Meta, accounting ──
+export const TARGET_KINDS = ['PIECES', 'ACCOUNTS', 'SITES'] as const;
+export const TARGET_PERIODS = ['DAILY', 'WEEKLY', 'MONTHLY'] as const;
 export const JOB_ROLES = ['OPERATIONS_MANAGER', 'ACCOUNT_MANAGER', 'WEB_DEVELOPER', 'DESIGNER', 'CONTENT_CREATOR', 'ACCOUNTANT', 'VIDEO_EDITOR', 'MEDIA_BUYER'] as const;
 export const SOCIAL_CHANNELS = ['FACEBOOK', 'INSTAGRAM'] as const;
 export const EXPENSE_CATEGORIES = ['SALARY', 'FREELANCER', 'SOFTWARE', 'AD_SPEND', 'RENT', 'EQUIPMENT', 'MARKETING', 'TAX', 'OTHER'] as const;
@@ -93,5 +95,7 @@ export const ACTIVE_PROJECT_STATUSES: ProjectStatus[] = ['PLANNING', 'IN_PROGRES
 /** Invoices that still expect money. */
 export const OUTSTANDING_INVOICE_STATUSES: InvoiceStatus[] = ['SENT', 'PENDING', 'OVERDUE'];
 export type JobRole = (typeof JOB_ROLES)[number];
+export type TargetKind = (typeof TARGET_KINDS)[number];
+export type TargetPeriod = (typeof TARGET_PERIODS)[number];
 export type SocialChannel = (typeof SOCIAL_CHANNELS)[number];
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];

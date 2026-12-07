@@ -1,7 +1,7 @@
 import type {
   ClientType, OnboardingStatus,
   ApprovalDecision, CampaignStatus, ClientStatus, DeliverableStatus, DeliverableType, Objective, Platform,
-  RequestPriority, RequestStatus, RequestType, Role, UserStatus, JobRole,
+  RequestPriority, RequestStatus, RequestType, Role, UserStatus, JobRole, TargetKind, TargetPeriod,
 } from '@shared/enums';
 
 export interface Meta { page: number; pageSize: number; total: number; totalPages: number }
@@ -42,7 +42,7 @@ export interface Client {
 export interface UserRow {
   id: string; name: string; email: string; role: Role; clientId: string | null; status: UserStatus; locale: string; lastLoginAt: string | null; createdAt: string;
   jobRole?: JobRole | null; jobRoles?: JobRole[]; jobTitle?: string | null; monthlySalary?: number | null;
-  responsibilities?: string | null; weeklyUnitsTarget?: number | null;
+  responsibilities?: string | null; weeklyUnitsTarget?: number | null; targetKind?: TargetKind | null; targetPeriod?: TargetPeriod | null; monthlyTarget?: number | null;
   client: ClientLite | null;
   clients?: ClientLite[];
   campaigns?: Array<{ id: string; name: string; client: ClientLite }>;

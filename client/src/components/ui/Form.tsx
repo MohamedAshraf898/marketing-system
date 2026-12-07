@@ -27,7 +27,7 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
 });
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement> & { invalid?: boolean }>(function Textarea({ className, invalid, ...rest }, ref) {
-  return <textarea ref={ref} rows={4} className={cx(base, 'resize-y py-2.5 leading-relaxed', invalid ? 'border-rose-400' : 'border-line-strong', className)} {...rest} />;
+  return <textarea ref={ref} rows={4} dir="auto" className={cx(base, 'resize-y py-2.5 leading-relaxed', invalid ? 'border-rose-400' : 'border-line-strong', className)} {...rest} />;
 });
 
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean }>(function Select({ className, invalid, children, ...rest }, ref) {

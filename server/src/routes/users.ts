@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
-import { JOB_ROLES, LOCALES, ROLES, USER_STATUSES, type JobRole } from '../../../shared/src/enums';
+import { JOB_ROLES, LOCALES, ROLES, TARGET_KINDS, TARGET_PERIODS, USER_STATUSES, type JobRole } from '../../../shared/src/enums';
 import { isPermission, jobRolesOf, type Permission } from '../../../shared/src/permissions';
 import { effectivePermissions, parsePermissions, sanitizePermissionList } from '../authz/permissions';
 import { hashPassword, passwordProblem } from '../auth/password';
@@ -21,7 +21,7 @@ export const teamMembersRouter = Router();
 const userSelect = {
   id: true, name: true, email: true, role: true, clientId: true, avatar: true, locale: true, status: true,
   lastLoginAt: true, createdAt: true, updatedAt: true, permissions: true, jobRole: true, jobRoles: true, jobTitle: true, monthlySalary: true,
-  responsibilities: true, weeklyUnitsTarget: true,
+  responsibilities: true, weeklyUnitsTarget: true, targetKind: true, targetPeriod: true, monthlyTarget: true,
   client: { select: { id: true, companyName: true } },
 } satisfies Prisma.UserSelect;
 
@@ -53,7 +53,10 @@ const createSchema = z.object({
   jobTitle: z.string().trim().max(100).nullish(),
   monthlySalary: z.number().min(0).max(1e9).nullish(),
   responsibilities: z.string().trim().max(5000).transform((v) => (v === '' ? null : v)).nullish(),
-  weeklyUnitsTarget: z.number().int().min(0).max(1000).nullish(),
+  weeklyUnitsTarget: z.number().int().min(0).max(10000).nullish(),
+  targetKind: z.enum(TARGET_KINDS).nullish(),
+  targetPeriod: z.enum(TARGET_PERIODS).nullish(),
+  monthlyTarget: z.number().int().min(0).max(100000).nullish(),
 });
 
 const updateSchema = z
@@ -70,7 +73,10 @@ const updateSchema = z
     jobTitle: z.string().trim().max(100).nullable(),
     monthlySalary: z.number().min(0).max(1e9).nullable(),
     responsibilities: z.string().trim().max(5000).transform((v) => (v === '' ? null : v)).nullable(),
-    weeklyUnitsTarget: z.number().int().min(0).max(1000).nullable(),
+    weeklyUnitsTarget: z.number().int().min(0).max(10000).nullable(),
+    targetKind: z.enum(TARGET_KINDS).nullable(),
+    targetPeriod: z.enum(TARGET_PERIODS).nullable(),
+    monthlyTarget: z.number().int().min(0).max(100000).nullable(),
   })
   .partial()
   .strict();
@@ -162,6 +168,9 @@ usersRouter.post(
         monthlySalary: body.role === 'CLIENT' ? null : (body.monthlySalary ?? null),
         responsibilities: body.role === 'CLIENT' ? null : (body.responsibilities ?? null),
         weeklyUnitsTarget: body.role === 'CLIENT' ? null : (body.weeklyUnitsTarget ?? null),
+        targetKind: body.role === 'CLIENT' ? null : (body.targetKind ?? null),
+        targetPeriod: body.role === 'CLIENT' ? null : (body.targetPeriod ?? null),
+        monthlyTarget: body.role === 'CLIENT' ? null : (body.monthlyTarget ?? null),
       },
       select: userSelect,
     });

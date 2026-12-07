@@ -6,8 +6,8 @@
 // Administrators may open anybody's (?user=ID). "Email me a copy" mails it to the member.
 import { Router } from 'express';
 import { z } from 'zod';
-import type { JobRole } from '@prisma/client';
-import { JOB_ROLES } from '../../../shared/src/enums';
+import type { JobRole, TargetKind, TargetPeriod } from '@prisma/client';
+import { JOB_ROLES, TARGET_KINDS, TARGET_PERIODS } from '../../../shared/src/enums';
 import { jobRolesOf } from '../../../shared/src/permissions';
 import { en } from '../../../client/src/i18n/en';
 import { ar } from '../../../client/src/i18n/ar';
@@ -17,7 +17,7 @@ import { ctxOf } from '../lib/context';
 import { ApiError, Errors } from '../lib/errors';
 import { asyncHandler, parse, qs } from '../lib/http';
 import { audit } from '../services/audit';
-import { jobProfiles, monthRange, percentOf, piecesByUser, weekRange, weeklyTargetOf } from '../services/capacity';
+import { jobProfiles, monthRange, percentOf, piecesByUser, SITE_WORK_TYPES, targetOf, targetPer, weekRange, workDaysPerMonth } from '../services/capacity';
 import { DAY_MS, round2 } from '../services/time';
 
 // ───────────────────────── job profiles ─────────────────────────
@@ -28,14 +28,19 @@ jobProfilesRouter.use(authenticate);
 const profileSchema = z
   .object({
     responsibilities: z.string().trim().max(5000).transform((v) => (v === '' ? null : v)).nullable(),
-    weeklyUnitsTarget: z.number().int().min(0).max(1000),
+    weeklyUnitsTarget: z.number().int().min(0).max(10000),
+    targetKind: z.enum(TARGET_KINDS),
+    targetPeriod: z.enum(TARGET_PERIODS),
+    monthlyTarget: z.number().int().min(0).max(100000).nullable(),
     unitLabel: z.string().trim().max(40).transform((v) => (v === '' ? null : v)).nullable(),
   })
   .partial()
   .strict();
 
-const profileDto = (role: JobRole, p: { responsibilities: string | null; weeklyUnitsTarget: number; unitLabel: string | null } | undefined) => ({
-  jobRole: role, responsibilities: p?.responsibilities ?? null, weeklyUnitsTarget: p?.weeklyUnitsTarget ?? 0, unitLabel: p?.unitLabel ?? null,
+type ProfileRow = { responsibilities: string | null; weeklyUnitsTarget: number; targetKind: TargetKind; targetPeriod: TargetPeriod; monthlyTarget: number | null; unitLabel: string | null };
+const profileDto = (role: JobRole, p: ProfileRow | undefined) => ({
+  jobRole: role, responsibilities: p?.responsibilities ?? null, weeklyUnitsTarget: p?.weeklyUnitsTarget ?? 0,
+  targetKind: p?.targetKind ?? 'PIECES', targetPeriod: p?.targetPeriod ?? 'WEEKLY', monthlyTarget: p?.monthlyTarget ?? null, unitLabel: p?.unitLabel ?? null,
 });
 
 jobProfilesRouter.get(
@@ -62,7 +67,7 @@ jobProfilesRouter.put(
     const b = parse(profileSchema, req.body);
     const row = await prisma.jobProfile.upsert({
       where: { jobRole: role },
-      create: { jobRole: role, responsibilities: b.responsibilities ?? null, weeklyUnitsTarget: b.weeklyUnitsTarget ?? 0, unitLabel: b.unitLabel ?? null },
+      create: { jobRole: role, responsibilities: b.responsibilities ?? null, weeklyUnitsTarget: b.weeklyUnitsTarget ?? 0, targetKind: b.targetKind ?? 'PIECES', targetPeriod: b.targetPeriod ?? 'WEEKLY', monthlyTarget: b.monthlyTarget ?? null, unitLabel: b.unitLabel ?? null },
       update: b,
     });
     await audit(ctx, 'JOB_PROFILE_UPDATED', 'job_profile', role, { jobRole: role, fields: Object.keys(b) });
@@ -86,22 +91,26 @@ export async function buildJobBook(userId: string, now = new Date()) {
   const user = await prisma.user.findFirst({
     where: { id: userId, role: { in: ['ADMIN', 'TEAM'] } },
     select: {
-      id: true, name: true, email: true, locale: true, role: true, status: true, jobTitle: true, jobRole: true, jobRoles: true, responsibilities: true, weeklyUnitsTarget: true,
+      id: true, name: true, email: true, locale: true, role: true, status: true, jobTitle: true, jobRole: true, jobRoles: true, responsibilities: true, weeklyUnitsTarget: true, targetKind: true, targetPeriod: true, monthlyTarget: true,
       workSchedule: { select: { name: true, timezone: true, workDays: true, startTime: true, endTime: true, breakMinutes: true } },
     },
   });
   if (!user) throw Errors.notFound();
   const profiles = await jobProfiles();
   const roles = jobRolesOf(user);
-  const target = weeklyTargetOf(user, profiles);
+  const target = targetOf(user, profiles);
   const schedule = user.workSchedule ?? (await prisma.workSchedule.findFirst({ where: { isDefault: true }, select: { name: true, timezone: true, workDays: true, startTime: true, endTime: true, breakMinutes: true } }));
   const workDays = (schedule?.workDays ?? '').split(',').map((x) => parseInt(x, 10)).filter((x) => x >= 0 && x <= 6);
 
   const week = weekRange(now.getTime());
   const month = monthRange(now);
-  const [weekPieces, donePieces, att, logged, leaves] = await Promise.all([
+  const perWeek = workDays.length || 7;
+  const per = targetPer(target, perWeek);
+  const [weekPieces, donePieces, doneSites, accounts, att, logged, leaves] = await Promise.all([
     piecesByUser([user.id], { dueDate: { gte: week.from, lte: week.to } }),
     piecesByUser([user.id], { status: 'DONE', completedAt: { gte: month.from, lte: month.to } }),
+    target.kind === 'SITES' ? piecesByUser([user.id], { status: 'DONE', completedAt: { gte: month.from, lte: month.to }, workType: { in: [...SITE_WORK_TYPES] } }) : null,
+    target.kind === 'ACCOUNTS' ? prisma.clientAssignment.count({ where: { userId: user.id, client: { status: { in: ['ONBOARDING', 'ACTIVE'] } } } }) : 0,
     prisma.attendance.aggregate({ where: { userId: user.id, date: { gte: month.from, lte: month.to } }, _sum: { workedMinutes: true } }),
     prisma.timeEntry.aggregate({ where: { userId: user.id, endedAt: { not: null }, startedAt: { gte: month.from, lte: month.to } }, _sum: { durationSec: true } }),
     prisma.leaveRequest.findMany({ where: { userId: user.id, status: 'APPROVED', startDate: { lte: month.to }, endDate: { gte: month.from } }, select: { startDate: true, endDate: true, days: true } }),
@@ -115,18 +124,27 @@ export async function buildJobBook(userId: string, now = new Date()) {
   }, 0);
   const weekUsed = weekPieces.get(user.id) ?? 0;
   const done = donePieces.get(user.id) ?? 0;
-  const monthlyTarget = Math.round((target.target * month.days) / 7);
+  // progress this month in the target's own unit: finished pieces, finished sites, or the accounts (clients) they're on now
+  const progress = target.kind === 'ACCOUNTS' ? accounts : target.kind === 'SITES' ? (doneSites?.get(user.id) ?? 0) : done;
+  // an accounts target is how many accounts at a time, not a sum over the month
+  const monthlyTarget = target.kind === 'ACCOUNTS' && target.period !== 'MONTHLY' && !target.monthlyOverride ? target.amount : per.monthly;
+  const hasTarget = target.amount > 0 || !!target.monthlyOverride;
 
   return {
     user: { id: user.id, name: user.name, email: user.email, locale: user.locale, role: user.role, jobTitle: user.jobTitle, jobRoles: roles },
     roles: roles.map((r) => profileDto(r, profiles.get(r))),
     personalResponsibilities: user.responsibilities,
-    weeklyTarget: { target: target.target, source: target.source, unitLabel: target.unitLabel, personal: user.weeklyUnitsTarget },
-    week: { from: week.from.toISOString().slice(0, 10), to: week.to.toISOString().slice(0, 10), pieces: weekUsed, percent: percentOf(weekUsed, target.target) },
+    target: {
+      amount: target.amount, kind: target.kind, period: target.period, source: target.source, unitLabel: target.unitLabel, monthlyOverride: target.monthlyOverride,
+      daily: hasTarget ? per.daily : 0, weekly: hasTarget ? per.weekly : 0, monthly: hasTarget ? monthlyTarget : 0, workDaysPerMonth: workDaysPerMonth(perWeek),
+    },
+    // weekly PIECES target, kept for the capacity view (0 when the target counts accounts / sites)
+    weeklyTarget: { target: target.kind === 'PIECES' && hasTarget ? per.weekly : 0, source: target.source, unitLabel: target.unitLabel, personal: user.weeklyUnitsTarget },
+    week: { from: week.from.toISOString().slice(0, 10), to: week.to.toISOString().slice(0, 10), pieces: weekUsed, percent: target.kind === 'PIECES' && hasTarget ? percentOf(weekUsed, per.weekly) : null },
     schedule: schedule ? { name: schedule.name, timezone: schedule.timezone, workDays, startTime: schedule.startTime, endTime: schedule.endTime, breakMinutes: schedule.breakMinutes } : null,
     month: {
       from: month.from.toISOString().slice(0, 10), to: month.to.toISOString().slice(0, 10),
-      piecesDone: done, monthlyTarget, percent: percentOf(done, monthlyTarget),
+      piecesDone: done, done: progress, monthlyTarget: hasTarget ? monthlyTarget : 0, percent: hasTarget ? percentOf(progress, monthlyTarget) : null,
       hoursWorked: round2((att._sum.workedMinutes ?? 0) / 60), hoursLogged: round2((logged._sum.durationSec ?? 0) / 3600), leaveDays,
     },
   };
@@ -162,9 +180,9 @@ export function jobBookEmail(b: JobBook) {
   const dict = (isAr ? ar : en) as Dict;
   const tr = (k: string, p: Record<string, string | number> = {}) => Object.entries(p).reduce((s, [k2, v]) => s.replaceAll(`{${k2}}`, String(v)), dict[k] ?? (en as Dict)[k] ?? k);
   const dayNames = isAr ? ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'] : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const unit = b.weeklyTarget.unitLabel || tr('jobBook.unit');
+  const unit = b.target.unitLabel || tr(`jobBook.kindUnit.${b.target.kind}`);
   const lines = (s: string | null) => (s ?? '').split('\n').map((x) => x.trim()).filter(Boolean);
-  const list = (items: string[]) => (items.length ? `<ul style="margin:4px 0 12px;padding-${isAr ? 'right' : 'left'}:20px">${items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>` : '');
+  const list = (items: string[]) => (items.length ? `<ul style="margin:4px 0 12px;padding-${isAr ? 'right' : 'left'}:20px">${items.map((i) => `<li dir="auto">${esc(i)}</li>`).join('')}</ul>` : '');
   const h = (s: string) => `<h3 style="font-size:14px;margin:18px 0 6px;color:#18181b">${esc(s)}</h3>`;
   const row = (k: string, v: string | number) => `<tr><td style="padding:4px 0;color:#71717a">${esc(k)}</td><td style="padding:4px 0;font-weight:600;text-align:${isAr ? 'left' : 'right'}">${esc(String(v))}</td></tr>`;
   const resp = b.roles.map((r) => (lines(r.responsibilities).length ? `<p style="margin:6px 0 0;color:#3f3f46">${esc(tr('jobBook.roleResponsibilities', { role: tr(`jobRole.${r.jobRole}`) }))}</p>${list(lines(r.responsibilities))}` : '')).join('')
@@ -178,11 +196,11 @@ export function jobBookEmail(b: JobBook) {
 <h2 style="font-size:18px;margin:0 0 4px">${esc(title)}</h2>
 <p style="margin:0;color:#71717a">${esc(b.roles.map((r) => tr(`jobRole.${r.jobRole}`)).join(' · ') || tr('jobBook.noRoles'))}</p>
 ${h(tr('jobBook.responsibilities'))}${resp || `<p style="color:#71717a">${esc(tr('jobBook.noResponsibilities'))}</p>`}
-${h(tr('jobBook.weeklyTarget'))}<p style="margin:0">${esc(b.weeklyTarget.target > 0 ? tr('jobBook.targetValue', { n: b.weeklyTarget.target, unit }) : tr('jobBook.noTarget'))}</p>
+${h(tr('jobBook.target'))}<p style="margin:0">${esc(b.target.monthly > 0 ? tr(`jobBook.targetPer.${b.target.period}`, { n: b.target.period === 'MONTHLY' ? b.target.monthly : b.target.amount, unit }) : tr('jobBook.noTarget'))}${b.target.monthly > 0 && b.target.period !== 'MONTHLY' ? ` · ${esc(tr('jobBook.targetPer.MONTHLY', { n: b.target.monthly, unit }))}` : ''}</p>
 ${h(tr('jobBook.schedule'))}${b.schedule ? `<p style="margin:0">${esc(b.schedule.workDays.map((d) => dayNames[d]).join(isAr ? '، ' : ', '))}<br>${esc(`${b.schedule.startTime} – ${b.schedule.endTime}`)} · ${esc(tr('jobBook.break', { n: b.schedule.breakMinutes }))}</p>` : `<p>${esc(tr('jobBook.noSchedule'))}</p>`}
 ${h(`${tr('jobBook.month')} (${b.month.from} → ${b.month.to})`)}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-${row(tr('jobBook.piecesDone'), `${b.month.piecesDone} / ${b.month.monthlyTarget}`)}${row(tr('jobBook.hoursWorked'), b.month.hoursWorked)}${row(tr('jobBook.hoursLogged'), b.month.hoursLogged)}${row(tr('jobBook.leaveTaken'), b.month.leaveDays)}
+${row(tr(`jobBook.done.${b.target.kind}`), b.month.monthlyTarget > 0 ? `${b.month.done} / ${b.month.monthlyTarget}` : b.month.done)}${row(tr('jobBook.hoursWorked'), b.month.hoursWorked)}${row(tr('jobBook.hoursLogged'), b.month.hoursLogged)}${row(tr('jobBook.leaveTaken'), b.month.leaveDays)}
 </table>
 </td></tr></table></td></tr></table></body></html>`;
   return { subject: title.slice(0, 200), html };

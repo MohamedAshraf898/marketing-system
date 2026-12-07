@@ -1,6 +1,6 @@
 import { useSearchParams } from 'react-router-dom';
 import { BookOpen, CalendarClock, Mail, Target } from 'lucide-react';
-import type { JobRole } from '@shared/enums';
+import type { JobRole, TargetKind, TargetPeriod } from '@shared/enums';
 import { api } from '@/api/client';
 import { useAction, useApi } from '@/api/hooks';
 import { useAuth } from '@/auth/AuthContext';
@@ -18,10 +18,11 @@ interface JobBook {
   user: { id: string; name: string; email: string; role: string; jobTitle: string | null; jobRoles: JobRole[] };
   roles: JobProfile[];
   personalResponsibilities: string | null;
+  target: { amount: number; kind: TargetKind; period: TargetPeriod; source: 'personal' | 'role' | 'none'; unitLabel: string | null; monthlyOverride: number | null; daily: number; weekly: number; monthly: number; workDaysPerMonth: number };
   weeklyTarget: { target: number; source: 'personal' | 'role' | 'none'; unitLabel: string | null; personal: number | null };
   week: { from: string; to: string; pieces: number; percent: number | null };
   schedule: { name: string; timezone: string; workDays: number[]; startTime: string; endTime: string; breakMinutes: number } | null;
-  month: { from: string; to: string; piecesDone: number; monthlyTarget: number; percent: number | null; hoursWorked: number; hoursLogged: number; leaveDays: number };
+  month: { from: string; to: string; piecesDone: number; done: number; monthlyTarget: number; percent: number | null; hoursWorked: number; hoursLogged: number; leaveDays: number };
 }
 
 const lines = (s: string | null) => (s ?? '').split('\n').map((x) => x.trim()).filter(Boolean);
@@ -47,7 +48,7 @@ export function JobBookPage() {
   const email = useAction(() => api.post(`/job-book/email${asked ? `?user=${encodeURIComponent(asked)}` : ''}`, {}), { success: t('jobBook.emailed') });
   const b = q.data?.item;
   const own = !asked || asked === user?.id;
-  const unit = b?.weeklyTarget.unitLabel || t('jobBook.unit');
+  const unit = b ? b.target.unitLabel || t(`jobBook.kindUnit.${b.target.kind}`) : '';
   const dayName = (d: number) => new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, 7 + d)));
 
   return (
@@ -76,13 +77,13 @@ export function JobBookPage() {
               {b.roles.filter((r) => lines(r.responsibilities).length).map((r) => (
                 <div key={r.jobRole}>
                   <p className="mb-1 text-[13px] font-medium text-zinc-500">{t('jobBook.roleResponsibilities', { role: label('jobRole', r.jobRole) })}</p>
-                  <ul className="list-disc space-y-1 ps-5 text-sm text-zinc-800">{lines(r.responsibilities).map((x, i) => <li key={i}>{x}</li>)}</ul>
+                  <ul className="list-disc space-y-1 ps-5 text-sm text-zinc-800">{lines(r.responsibilities).map((x, i) => <li key={i} dir="auto" className="text-start">{x}</li>)}</ul>
                 </div>
               ))}
               {lines(b.personalResponsibilities).length > 0 && (
                 <div>
                   <p className="mb-1 text-[13px] font-medium text-zinc-500">{t('jobBook.personalResponsibilities')}</p>
-                  <ul className="list-disc space-y-1 ps-5 text-sm text-zinc-800">{lines(b.personalResponsibilities).map((x, i) => <li key={i}>{x}</li>)}</ul>
+                  <ul className="list-disc space-y-1 ps-5 text-sm text-zinc-800">{lines(b.personalResponsibilities).map((x, i) => <li key={i} dir="auto" className="text-start">{x}</li>)}</ul>
                 </div>
               )}
             </CardBody>
@@ -90,10 +91,16 @@ export function JobBookPage() {
 
           <div className="grid gap-5 md:grid-cols-2">
             <Card>
-              <CardHeader title={<span className="flex items-center gap-2"><Target className="size-4 text-brand-600" />{t('jobBook.weeklyTarget')}</span>} subtitle={b.weeklyTarget.source === 'personal' ? t('jobBook.targetPersonal') : b.weeklyTarget.source === 'role' ? t('jobBook.targetRole') : undefined} />
+              <CardHeader title={<span className="flex items-center gap-2"><Target className="size-4 text-brand-600" />{t('jobBook.target')}</span>} subtitle={b.target.source === 'personal' ? t('jobBook.targetPersonal') : b.target.source === 'role' ? t('jobBook.targetRole') : undefined} />
               <CardBody className="space-y-3">
-                <p className="text-lg font-semibold text-zinc-900">{b.weeklyTarget.target > 0 ? t('jobBook.targetValue', { n: fmt.number(b.weeklyTarget.target), unit }) : t('jobBook.noTarget')}</p>
-                {b.weeklyTarget.target > 0 && (
+                {b.target.monthly > 0 ? (
+                  <>
+                    <p className="text-lg font-semibold text-zinc-900">{t(`jobBook.targetPer.${b.target.period}`, { n: fmt.number(b.target.period === 'MONTHLY' ? b.target.monthly : b.target.amount), unit })}</p>
+                    {b.target.period !== 'MONTHLY' && <p className="text-sm text-zinc-600">{t('jobBook.targetPer.MONTHLY', { n: fmt.number(b.target.monthly), unit })}</p>}
+                    <p className="text-xs text-zinc-500">{b.target.monthlyOverride ? t('jobBook.monthlyByHand') : t('jobBook.monthlyOnWorkDays', { n: fmt.number(b.target.workDaysPerMonth) })}</p>
+                  </>
+                ) : <p className="text-lg font-semibold text-zinc-900">{t('jobBook.noTarget')}</p>}
+                {b.target.kind === 'PIECES' && b.weeklyTarget.target > 0 && (
                   <div>
                     <div className="mb-1.5 flex justify-between text-[13px]"><span className="text-zinc-500">{t('jobBook.thisWeek')}</span><span className="font-medium tabular">{fmt.number(b.week.pieces)} / {fmt.number(b.weeklyTarget.target)}</span></div>
                     <ProgressBar value={b.week.pieces} max={b.weeklyTarget.target} tone={(b.week.percent ?? 0) < 50 ? 'amber' : 'green'} label={`${b.week.percent ?? 0}%`} />
@@ -118,9 +125,9 @@ export function JobBookPage() {
           <Card>
             <CardHeader title={t('jobBook.month')} subtitle={`${fmt.date(b.month.from)} – ${fmt.date(b.month.to)}`} />
             <CardBody className="space-y-4">
-              {b.month.monthlyTarget > 0 && <ProgressBar value={b.month.piecesDone} max={b.month.monthlyTarget} tone="brand" label={`${b.month.percent ?? 0}%`} />}
+              {b.month.monthlyTarget > 0 && <ProgressBar value={b.month.done} max={b.month.monthlyTarget} tone="brand" label={`${b.month.percent ?? 0}%`} />}
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                <Stat label={t('jobBook.piecesDone')} value={fmt.number(b.month.piecesDone)} />
+                <Stat label={t(`jobBook.done.${b.target.kind}`)} value={fmt.number(b.month.done)} />
                 <Stat label={t('jobBook.monthlyTarget')} value={b.month.monthlyTarget > 0 ? fmt.number(b.month.monthlyTarget) : '—'} />
                 <Stat label={t('jobBook.hoursWorked')} value={fmt.number(b.month.hoursWorked)} />
                 <Stat label={t('jobBook.hoursLogged')} value={fmt.number(b.month.hoursLogged)} />

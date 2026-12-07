@@ -429,7 +429,10 @@ model User {
   jobRoles            JobRole[] @default([]) // TEAM only: every job role the member has, main one first
   monthlySalary       Float? // accounting: used for team cost per client (staff-only, never shown to clients)
   responsibilities    String? // catalog: the member's own job book text (on top of their job role's)
-  weeklyUnitsTarget   Int? // catalog: personal weekly pieces target; null = the job role's target
+  weeklyUnitsTarget   Int? // catalog: personal target amount per targetPeriod (name kept from when it was weekly only); null = the job role's target
+  targetKind          TargetKind? // personal target: what is counted (null = the job role's, else pieces)
+  targetPeriod        TargetPeriod? // personal target: per day / week / month (null = the job role's, else weekly)
+  monthlyTarget       Int? // personal monthly target typed by hand; null = worked out from the target on working days
 
   // ── phase 3 ──
   workScheduleId  String? // null = the default work schedule
@@ -1753,9 +1756,26 @@ model AdCreativeDaily {
 model JobProfile {
   jobRole           JobRole  @id
   responsibilities  String?
-  weeklyUnitsTarget Int      @default(0) // 0 = no pieces target (capacity falls back to hours)
+  weeklyUnitsTarget Int      @default(0) // target amount per targetPeriod (name kept from when it was weekly only); 0 = no target
+  targetKind        TargetKind   @default(PIECES) // what is counted: pieces (tasks), accounts (clients) or sites
+  targetPeriod      TargetPeriod @default(WEEKLY) // the amount is per day, week or month
+  monthlyTarget     Int? // monthly target typed by hand; null = worked out from the target on working days
   unitLabel         String? // what a piece is for this role, e.g. "reels", "designs", "accounts"
   updatedAt         DateTime @updatedAt
+}
+
+/// What a job target counts.
+enum TargetKind {
+  PIECES // finished task pieces (tasks' units)
+  ACCOUNTS // clients the person is on the team of
+  SITES // finished site tasks (Shopify stores, landing pages)
+}
+
+/// The period a job target amount is for.
+enum TargetPeriod {
+  DAILY
+  WEEKLY
+  MONTHLY
 }
 
 enum StaffRequestType {

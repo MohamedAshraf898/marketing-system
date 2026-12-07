@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { prisma } from '../db';
-import { runCapacityAlerts, weekRange } from '../services/capacity';
+import { runCapacityAlerts, targetPer, weekRange, type JobTarget } from '../services/capacity';
 import { buildWorld, loginAs, type Agent, type World } from './helpers';
 
 let w: World;
@@ -140,6 +140,46 @@ describe('job book', () => {
     const sent = JSON.parse((fetchMock.mock.calls[0] as unknown as [string, { body: string }])[1].body);
     expect(sent.to).toEqual(['teama@t.test']);
     expect(sent.html).toContain('Own the brand kit');
+  });
+});
+
+describe('job targets: type, period and the monthly target on working days', () => {
+  const tg = (amount: number, period: JobTarget['period'], monthlyOverride: number | null = null): JobTarget => ({ amount, kind: 'PIECES', period, monthlyOverride, unitLabel: null, source: 'role' });
+
+  it('a month counts working days only (6 a week -> 26): designer 260, video editor 130', () => {
+    expect(targetPer(tg(60, 'WEEKLY'), 6)).toEqual({ daily: 10, weekly: 60, monthly: 260 });
+    expect(targetPer(tg(10, 'DAILY'), 6)).toEqual({ daily: 10, weekly: 60, monthly: 260 });
+    expect(targetPer(tg(30, 'WEEKLY'), 6).monthly).toBe(130);
+    expect(targetPer(tg(5, 'DAILY'), 6).monthly).toBe(130);
+    expect(targetPer(tg(8, 'MONTHLY'), 6).monthly).toBe(8);
+  });
+
+  it('a monthly target typed by hand wins', () => {
+    expect(targetPer(tg(60, 'WEEKLY', 250), 6).monthly).toBe(250);
+    expect(targetPer(tg(0, 'WEEKLY', 12), 6).monthly).toBe(12);
+  });
+
+  it('job roles and people save the type and period; an accounts target counts the clients they are on, not pieces', async () => {
+    const r = await admin.put('/api/job-profiles/MEDIA_BUYER').send({ weeklyUnitsTarget: 10, targetKind: 'ACCOUNTS', targetPeriod: 'MONTHLY' });
+    expect(r.status).toBe(200);
+    expect(r.body.item).toMatchObject({ weeklyUnitsTarget: 10, targetKind: 'ACCOUNTS', targetPeriod: 'MONTHLY', monthlyTarget: null });
+    expect((await admin.put('/api/job-profiles/MEDIA_BUYER').send({ targetKind: 'HOURS' })).status).toBe(400);
+
+    const before = await prisma.user.findUniqueOrThrow({ where: { id: w.teamA.id }, select: { weeklyUnitsTarget: true } });
+    const u = await admin.patch(`/api/users/${w.teamA.id}`).send({ weeklyUnitsTarget: 7, targetKind: 'ACCOUNTS', targetPeriod: 'MONTHLY' });
+    expect(u.body.item).toMatchObject({ weeklyUnitsTarget: 7, targetKind: 'ACCOUNTS', targetPeriod: 'MONTHLY' });
+    const b = (await teamA.get('/api/job-book')).body.item;
+    expect(b.target).toMatchObject({ amount: 7, kind: 'ACCOUNTS', period: 'MONTHLY', monthly: 7, source: 'personal' });
+    const accounts = await prisma.clientAssignment.count({ where: { userId: w.teamA.id, client: { status: { in: ['ONBOARDING', 'ACTIVE'] } } } });
+    expect(b.month).toMatchObject({ done: accounts, monthlyTarget: 7 });
+    expect(b.weeklyTarget.target).toBe(0); // not pieces: capacity falls back to hours
+
+    // hand-typed monthly target
+    await admin.patch(`/api/users/${w.teamA.id}`).send({ targetKind: 'PIECES', targetPeriod: 'WEEKLY', weeklyUnitsTarget: 60, monthlyTarget: 255 });
+    expect((await teamA.get('/api/job-book')).body.item.target).toMatchObject({ kind: 'PIECES', weekly: 60, monthly: 255, monthlyOverride: 255 });
+
+    await admin.patch(`/api/users/${w.teamA.id}`).send({ weeklyUnitsTarget: before.weeklyUnitsTarget, targetKind: null, targetPeriod: null, monthlyTarget: null });
+    await admin.put('/api/job-profiles/MEDIA_BUYER').send({ weeklyUnitsTarget: 0, targetKind: 'PIECES', targetPeriod: 'WEEKLY' });
   });
 });
 

@@ -3,7 +3,7 @@
 //
 // Pieces: a task counts for `units ?? 1` pieces for each of its assignees. Subtasks only count when they carry their own
 // `units` (a template's subtasks are steps of one piece of work, not extra pieces).
-import type { JobRole, Prisma } from '@prisma/client';
+import type { JobRole, Prisma, TargetKind, TargetPeriod } from '@prisma/client';
 import type { WorkType } from '../../../shared/src/workTypes';
 import { prisma } from '../db';
 import { notify } from './notifications';
@@ -27,22 +27,71 @@ export const STANDARD_TEMPLATES: StandardTemplate[] = [
 
 // ───────────────────────── targets ─────────────────────────
 
+type Profile = { responsibilities: string | null; weeklyUnitsTarget: number; targetKind: TargetKind; targetPeriod: TargetPeriod; monthlyTarget: number | null; unitLabel: string | null };
+
 /** Every job role's profile (a role without a saved row reads as an empty profile with no target). */
-export async function jobProfiles(): Promise<Map<JobRole, { responsibilities: string | null; weeklyUnitsTarget: number; unitLabel: string | null }>> {
+export async function jobProfiles(): Promise<Map<JobRole, Profile>> {
   const rows = await prisma.jobProfile.findMany();
-  return new Map(rows.map((r) => [r.jobRole, { responsibilities: r.responsibilities, weeklyUnitsTarget: r.weeklyUnitsTarget, unitLabel: r.unitLabel }]));
+  return new Map(rows.map((r) => [r.jobRole, { responsibilities: r.responsibilities, weeklyUnitsTarget: r.weeklyUnitsTarget, targetKind: r.targetKind, targetPeriod: r.targetPeriod, monthlyTarget: r.monthlyTarget, unitLabel: r.unitLabel }]));
 }
 
-type TargetUser = { weeklyUnitsTarget: number | null; jobRole: JobRole | null; jobRoles: JobRole[] };
+type TargetUser = { weeklyUnitsTarget: number | null; targetKind?: TargetKind | null; targetPeriod?: TargetPeriod | null; monthlyTarget?: number | null; jobRole: JobRole | null; jobRoles: JobRole[] };
 const mainRole = (u: TargetUser): JobRole | null => u.jobRoles[0] ?? u.jobRole ?? null;
 
-/** Personal weekly target, else the main job role's. 0 = no pieces target. */
-export function weeklyTargetOf(u: TargetUser, profiles: Awaited<ReturnType<typeof jobProfiles>>): { target: number; source: 'personal' | 'role' | 'none'; unitLabel: string | null } {
+/** A person's job target: `amount` per `period`, counting `kind`. A personal amount wins over the main job role's. */
+export interface JobTarget {
+  amount: number; // 0 = no target
+  kind: TargetKind;
+  period: TargetPeriod;
+  monthlyOverride: number | null; // typed by hand
+  unitLabel: string | null;
+  source: 'personal' | 'role' | 'none';
+}
+
+export function targetOf(u: TargetUser, profiles: Map<JobRole, Profile>): JobTarget {
   const role = mainRole(u);
   const p = role ? profiles.get(role) : undefined;
-  if (u.weeklyUnitsTarget !== null && u.weeklyUnitsTarget !== undefined) return { target: u.weeklyUnitsTarget, source: 'personal', unitLabel: p?.unitLabel ?? null };
-  if (p && p.weeklyUnitsTarget > 0) return { target: p.weeklyUnitsTarget, source: 'role', unitLabel: p.unitLabel };
-  return { target: 0, source: 'none', unitLabel: p?.unitLabel ?? null };
+  if (u.weeklyUnitsTarget !== null && u.weeklyUnitsTarget !== undefined) {
+    return { amount: u.weeklyUnitsTarget, kind: u.targetKind ?? p?.targetKind ?? 'PIECES', period: u.targetPeriod ?? p?.targetPeriod ?? 'WEEKLY', monthlyOverride: u.monthlyTarget ?? null, unitLabel: p?.unitLabel ?? null, source: 'personal' };
+  }
+  if (p && (p.weeklyUnitsTarget > 0 || p.monthlyTarget)) {
+    return { amount: p.weeklyUnitsTarget, kind: p.targetKind, period: p.targetPeriod, monthlyOverride: u.monthlyTarget ?? p.monthlyTarget, unitLabel: p.unitLabel, source: 'role' };
+  }
+  return { amount: 0, kind: p?.targetKind ?? 'PIECES', period: p?.targetPeriod ?? 'WEEKLY', monthlyOverride: u.monthlyTarget ?? null, unitLabel: p?.unitLabel ?? null, source: u.monthlyTarget ? 'personal' : 'none' };
+}
+
+/** Task work types that count as a site for a SITES target. */
+export const SITE_WORK_TYPES = ['SHOPIFY_STORE', 'LANDING_PAGE'] as const;
+
+/** Working days in an average month: days a week × 52 weeks ÷ 12 (6 days a week -> 26). */
+export const workDaysPerMonth = (perWeek: number) => Math.round((perWeek * 52) / 12);
+
+/**
+ * The target per day, week and month. Months count working days only (see workDaysPerMonth); a hand-typed monthly target
+ * wins. E.g. 10 designs a day, or 60 a week, on a 6-day week -> 260 a month.
+ */
+export function targetPer(t: JobTarget, perWeek: number): { daily: number; weekly: number; monthly: number } {
+  const days = perWeek > 0 ? perWeek : 7;
+  const monthDays = workDaysPerMonth(days);
+  const perDay = t.period === 'DAILY' ? t.amount : t.period === 'WEEKLY' ? t.amount / days : t.amount / monthDays;
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  const monthly = t.monthlyOverride ?? (t.period === 'MONTHLY' ? t.amount : Math.round(perDay * monthDays));
+  const daily = t.monthlyOverride && !t.amount ? t.monthlyOverride / monthDays : perDay;
+  return { daily: r1(daily), weekly: t.period === 'WEEKLY' && t.amount ? t.amount : r1(daily * days), monthly };
+}
+
+/** Days a week of the default work schedule (7 when none is set: every day counts). */
+export async function defaultWorkDaysPerWeek(): Promise<number> {
+  const s = await prisma.workSchedule.findFirst({ where: { isDefault: true }, select: { workDays: true } });
+  const n = (s?.workDays ?? '').split(',').filter((x) => x.trim() !== '').length;
+  return n > 0 ? n : 7;
+}
+
+/** Weekly PIECES target (what capacity is measured against). Accounts / sites targets aren't pieces: 0 (capacity falls back to hours). */
+export function weeklyTargetOf(u: TargetUser, profiles: Map<JobRole, Profile>, perWeek = 7): { target: number; source: 'personal' | 'role' | 'none'; unitLabel: string | null } {
+  const t = targetOf(u, profiles);
+  if (t.kind !== 'PIECES' || t.source === 'none') return { target: 0, source: t.kind !== 'PIECES' ? t.source : 'none', unitLabel: t.unitLabel };
+  return { target: targetPer(t, perWeek).weekly, source: t.source, unitLabel: t.unitLabel };
 }
 
 // ───────────────────────── pieces ─────────────────────────
@@ -99,11 +148,11 @@ export async function runCapacityAlerts(now = new Date()): Promise<number> {
   if (dow === 1 || dow === 2) return 0;
   const members = await prisma.user.findMany({
     where: { role: 'TEAM', status: 'ACTIVE' },
-    select: { id: true, name: true, weeklyUnitsTarget: true, jobRole: true, jobRoles: true },
+    select: { id: true, name: true, weeklyUnitsTarget: true, targetKind: true, targetPeriod: true, monthlyTarget: true, jobRole: true, jobRoles: true },
   });
   if (!members.length) return 0;
-  const profiles = await jobProfiles();
-  const withTarget = members.map((m) => ({ m, t: weeklyTargetOf(m, profiles) })).filter((x) => x.t.target > 0);
+  const [profiles, perWeek] = await Promise.all([jobProfiles(), defaultWorkDaysPerWeek()]);
+  const withTarget = members.map((m) => ({ m, t: weeklyTargetOf(m, profiles, perWeek) })).filter((x) => x.t.target > 0);
   if (!withTarget.length) return 0;
   const week = weekRange(now.getTime());
   const pieces = await piecesByUser(withTarget.map((x) => x.m.id), { dueDate: { gte: week.from, lte: week.to } });
