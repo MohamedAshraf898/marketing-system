@@ -932,7 +932,23 @@ tasksRouter.get(
   }),
 );
 
-/** Staff users who can see the task (mentions may only reach people who are allowed to read it). */
+/**
+ * Mentions may reach any active staff member with tasks.view. One who can't see the task yet (not on its client's team)
+ * becomes a watcher of this task only: they may read it and join the discussion, nothing else of the client.
+ */
+async function mentionable(taskId: string, ids: string[]): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const users = await prisma.user.findMany({ where: { id: { in: ids }, status: 'ACTIVE', role: { in: ['ADMIN', 'TEAM'] } }, select: { id: true, role: true, clientId: true, permissions: true, jobRole: true, jobRoles: true } });
+  const ok: string[] = [];
+  for (const u of users) if ((await loadScope(u)).permissions.has('tasks.view')) ok.push(u.id);
+  if (ok.length !== ids.length) throw Errors.validation({ mentionIds: 'invalid_choice' }); // a client user, an inactive account or a stranger id
+  const seeing = new Set(await usersWhoCanSee(taskId, ok));
+  const watch = ok.filter((id) => !seeing.has(id));
+  if (watch.length) await prisma.taskWatcher.createMany({ data: watch.map((userId) => ({ taskId, userId })), skipDuplicates: true });
+  return ok;
+}
+
+/** Staff users who can see the task. */
 async function usersWhoCanSee(taskId: string, ids: string[]): Promise<string[]> {
   if (ids.length === 0) return [];
   const users = await prisma.user.findMany({ where: { id: { in: ids }, status: 'ACTIVE', role: { in: ['ADMIN', 'TEAM'] } }, select: { id: true, role: true, clientId: true, permissions: true, jobRole: true, jobRoles: true } });
@@ -952,7 +968,7 @@ tasksRouter.post(
     const t = await findTask(ctx.scope, idParam(req)); // anyone who can see the task may join the discussion
     const body = parse(commentSchema, req.body);
     if (body.clientVisible && t.visibility !== 'CLIENT_VISIBLE') throw Errors.validation({ clientVisible: 'task_not_shared' });
-    const mentions = await usersWhoCanSee(t.id, [...new Set(body.mentionIds ?? [])].filter((id) => id !== ctx.user.id));
+    const mentions = await mentionable(t.id, [...new Set(body.mentionIds ?? [])].filter((id) => id !== ctx.user.id));
     if ((body.mentionIds?.length ?? 0) > 0 && mentions.length !== new Set(body.mentionIds!.filter((id) => id !== ctx.user.id)).size) throw Errors.validation({ mentionIds: 'invalid_choice' });
     const attachmentIds = [...new Set(body.attachmentIds ?? [])];
     if (attachmentIds.length) {

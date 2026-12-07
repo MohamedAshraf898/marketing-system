@@ -27,7 +27,7 @@ export function TaskComments({ task }: { task: Task }) {
   const { t, fmt } = useI18n();
   const { user } = useAuth();
   const q = useApi<{ items: TaskComment[] }>(`/tasks/${task.id}/comments`);
-  const people = useAssignable(task.clientId);
+  const people = useAssignable(undefined); // the whole team: mentioning someone outside the client's team shares this task with them
   const [text, setText] = useState('');
   const [mentions, setMentions] = useState<Array<{ id: string; name: string }>>([]);
   const [attach, setAttach] = useState<string[]>([]);

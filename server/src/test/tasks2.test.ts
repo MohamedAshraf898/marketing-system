@@ -253,9 +253,25 @@ describe('comments: mentions, attachments, edit / delete', () => {
   let t: string;
   beforeAll(async () => { t = (await admin.post('/api/tasks').send({ title: 'Discussed', clientId: w.clientA.id, assigneeIds: [w.teamA.id], dueDate: '2099-12-31' })).body.item.id; });
 
-  it('mentions only reach staff who can see the task', async () => {
-    expect((await teamA.post(`/api/tasks/${t}/comments`).send({ comment: '@Team B look', mentionIds: [w.teamB.id] })).body.error.fields.mentionIds).toBe('invalid_choice');
-    expect((await teamA.post(`/api/tasks/${t}/comments`).send({ comment: '@Alice', mentionIds: [w.userA.id] })).status).toBe(400);
+  it('mentions reach any staff member; one outside the client\'s team may then see this task only', async () => {
+    expect((await teamA.post(`/api/tasks/${t}/comments`).send({ comment: '@Alice', mentionIds: [w.userA.id] })).status).toBe(400); // a client user
+    expect((await teamA.post(`/api/tasks/${t}/comments`).send({ comment: '@x', mentionIds: ['doesnotexist123'] })).status).toBe(400);
+    const other = (await admin.post('/api/tasks').send({ title: 'Not shared', clientId: w.clientA.id, assigneeIds: [w.teamA.id], dueDate: '2099-12-31' })).body.item.id;
+    expect((await teamB.get(`/api/tasks/${t}`)).status).toBe(404);
+    const b = await teamA.post(`/api/tasks/${t}/comments`).send({ comment: '@Team B look', mentionIds: [w.teamB.id] });
+    expect(b.status).toBe(201);
+    expect(await prisma.notification.count({ where: { userId: w.teamB.id, type: 'TASK_MENTION', entityId: t } })).toBe(1);
+    expect((await teamB.get(`/api/tasks/${t}`)).status).toBe(200); // this task
+    expect((await teamB.post(`/api/tasks/${t}/comments`).send({ comment: 'on it' })).status).toBe(201); // may reply
+    expect((await teamB.patch(`/api/tasks/${t}`).send({ title: 'mine now' })).status).toBe(403); // but not edit it
+    expect((await teamB.get(`/api/tasks/${other}`)).status).toBe(404); // nothing else of the client
+    expect(await prisma.clientAssignment.count({ where: { userId: w.teamB.id, clientId: w.clientA.id } })).toBe(0);
+    await prisma.taskWatcher.deleteMany({ where: { userId: w.teamB.id } });
+    await prisma.taskComment.deleteMany({ where: { taskId: t } });
+    await prisma.notification.deleteMany({ where: { entityId: t } });
+    await prisma.taskAssignee.deleteMany({ where: { taskId: other } });
+    await prisma.notification.deleteMany({ where: { entityId: other } });
+    await prisma.task.delete({ where: { id: other } });
     const ok = await teamA.post(`/api/tasks/${t}/comments`).send({ comment: '@Lead please check', mentionIds: [leadId] });
     expect(ok.status).toBe(201);
     expect(ok.body.item.mentions.map((m: { id: string }) => m.id)).toEqual([leadId]);
