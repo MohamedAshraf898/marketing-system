@@ -7,7 +7,7 @@ import { Errors } from '../lib/errors';
 import { storage } from '../storage';
 import { audit } from './audit';
 import { notify } from './notifications';
-import { addToClientTeamIfAdmin, assertStaffForClient, todayUtc } from './projects';
+import { addToClientTeamIfAllowed, assertStaffForClient, todayUtc } from './projects';
 import { runAutomations } from './taskAutomations';
 import { normalizeFieldValues, setTaskTags, type FieldInput } from './taskFields';
 import {
@@ -246,7 +246,7 @@ export async function applyTaskPatch(ctx: Ctx, existing: TaskRow, body: TaskPatc
   for (const id of added) {
     if (id !== ctx.user.id && !access.canAssign) throw Errors.forbidden();
     if (id === ctx.user.id && !links.clientId && !links.campaignId) continue; // yourself on a personal task (see createTaskFor)
-    await addToClientTeamIfAdmin(ctx.user.role, id, links.clientId);
+    await addToClientTeamIfAllowed(ctx.scope, id, links.clientId);
     await assertStaffForClient(id, links.clientId, links.campaignId, field);
   }
   if (body.reviewerId) await assertStaffForClient(body.reviewerId, links.clientId, links.campaignId, 'reviewerId');

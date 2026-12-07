@@ -174,18 +174,22 @@ describe('multiple assignees, subtasks and dependencies', () => {
     expect(res.body.item.assignees.map((a: { id: string }) => a.id).sort()).toEqual([w.teamA.id, leadId].sort());
     expect(await prisma.notification.count({ where: { type: 'TASK_ASSIGNED', entityId: parent } })).toBe(2);
     expect((await teamA.patch(`/api/tasks/${parent}`).send({ status: 'IN_PROGRESS' })).status).toBe(200);
-    // only an administrator may put someone outside the client's team on its task (that adds them to the team)
-    expect((await lead.post('/api/tasks').send({ title: 'x', clientId: w.clientA.id, assigneeIds: [w.teamB.id], dueDate: '2099-12-31' })).body.error.fields.assigneeIds).toBe('invalid_choice');
+    // only an administrator or task manager may put someone outside the client's team on its task (that adds them to the team)
+    expect((await teamA.post('/api/tasks').send({ title: 'x', clientId: w.clientA.id, assigneeIds: [w.teamB.id], dueDate: '2099-12-31' })).body.error.fields.assigneeIds).toBe('invalid_choice');
     // "mine" includes secondary assignees
     expect(ids((await lead.get('/api/tasks?mine=1&pageSize=100')).body)).toContain(parent);
   });
 
-  it('an administrator may assign any team member: the member list shows everyone and they join the client team', async () => {
+  it('administrators and task managers may assign any team member: the list shows everyone and they join the client team', async () => {
     const tech = await prisma.user.create({ data: { name: 'Tech', email: 'tech@t.test', role: 'TEAM', passwordHash: await hashPassword(PASSWORD) } });
     expect((await admin.get(`/api/team-members?clientId=${w.clientA.id}`)).body.items.map((u: { id: string }) => u.id)).not.toContain(tech.id);
     expect((await admin.get(`/api/team-members?clientId=${w.clientA.id}&all=1`)).body.items.map((u: { id: string }) => u.id)).toContain(tech.id);
-    expect((await lead.get(`/api/team-members?clientId=${w.clientA.id}&all=1`)).body.items.map((u: { id: string }) => u.id)).not.toContain(tech.id);
-    const res = await admin.post('/api/tasks').send({ title: 'Pixel setup', clientId: w.clientA.id, assigneeIds: [tech.id], dueDate: '2099-12-31' });
+    expect((await lead.get(`/api/team-members?clientId=${w.clientA.id}&all=1`)).body.items.map((u: { id: string }) => u.id)).toContain(tech.id);
+    expect((await teamA.get(`/api/team-members?clientId=${w.clientA.id}&all=1`)).body.items.map((u: { id: string }) => u.id)).not.toContain(tech.id);
+    // a task manager can't use this to reach a client they can't see
+    expect((await lead.post('/api/tasks').send({ title: 'x', clientId: w.clientB.id, assigneeIds: [tech.id], dueDate: '2099-12-31' })).status).not.toBe(201);
+    expect(await prisma.clientAssignment.count({ where: { userId: tech.id } })).toBe(0);
+    const res = await lead.post('/api/tasks').send({ title: 'Pixel setup', clientId: w.clientA.id, assigneeIds: [tech.id], dueDate: '2099-12-31' });
     expect(res.status).toBe(201);
     expect(await prisma.clientAssignment.count({ where: { userId: tech.id, clientId: w.clientA.id } })).toBe(1);
     await prisma.taskAssignee.deleteMany({ where: { userId: tech.id } });

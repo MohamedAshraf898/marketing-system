@@ -12,6 +12,7 @@ import { ctxOf } from '../lib/context';
 import { Errors } from '../lib/errors';
 import { asyncHandler, idParam, pageMeta, paging, parse, qs, qsEnum } from '../lib/http';
 import { audit } from '../services/audit';
+import { mayAssignAnyone } from '../services/projects';
 import { and } from '../services/serializers';
 
 export const usersRouter = Router();
@@ -282,8 +283,8 @@ teamMembersRouter.use(authenticate, staffOnly);
 teamMembersRouter.get(
   '/',
   asyncHandler(async (req, res) => {
-    // ?all=1 from an administrator: every active team member (assigning one to a client's task adds them to its team)
-    const all = qs(req.query, 'all') === '1' && ctxOf(req).user.role === 'ADMIN';
+    // ?all=1 from an administrator or task manager: every active team member (assigning one to a client's task adds them to its team)
+    const all = qs(req.query, 'all') === '1' && mayAssignAnyone(ctxOf(req).scope);
     const clientId = all ? undefined : qs(req.query, 'clientId');
     // ADMINs are always assignable; TEAM members only if they are assigned to that client
     const items = await prisma.user.findMany({

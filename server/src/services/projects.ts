@@ -54,12 +54,15 @@ export async function findWritableProject(scope: Scope, id: string) {
  * (or, when a campaign is given, assigned to that campaign). Throws 400 invalid_choice on `field` otherwise.
  * With no client (personal task) only an ADMIN qualifies.
  */
+/** May this caller put any team member on a task (and so on its client's team)? Administrators and task managers (tasks.edit_all). */
+export const mayAssignAnyone = (s: Scope) => s.role === 'ADMIN' || s.permissions.has('tasks.edit_all');
+
 /**
- * An administrator assigning a TEAM member to a client's task puts that person on the client's team first
- * (assigning gives access to the client, and only an administrator may grant that). Does nothing otherwise.
+ * Assigning a TEAM member to a client's task puts that person on the client's team first (assigning gives access to the
+ * client). Only for callers allowed to (mayAssignAnyone); they reach this only for a client they can already see.
  */
-export async function addToClientTeamIfAdmin(actorRole: string, userId: string, clientId: string | null): Promise<void> {
-  if (actorRole !== 'ADMIN' || !clientId) return;
+export async function addToClientTeamIfAllowed(scope: Scope, userId: string, clientId: string | null): Promise<void> {
+  if (!mayAssignAnyone(scope) || !clientId) return;
   const u = await prisma.user.findFirst({ where: { id: userId, status: 'ACTIVE', role: 'TEAM' }, select: { id: true } });
   if (!u) return;
   await prisma.clientAssignment.upsert({ where: { userId_clientId: { userId, clientId } }, create: { userId, clientId }, update: {} });
