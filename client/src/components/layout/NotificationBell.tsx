@@ -9,6 +9,7 @@ import { IconButton } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/Feedback';
 import { useOutsideClose } from '@/components/ui/Popover';
 import { NotificationItem, notificationLink } from '@/components/shared/NotificationItem';
+import { PushToggle } from '@/components/shared/PushToggle';
 
 export function NotificationBell() {
   const { t } = useI18n();
@@ -51,6 +52,7 @@ export function NotificationBell() {
             <h3 className="text-sm font-semibold">{t('notif.title')}</h3>
             {unread > 0 && <button onClick={markAll} className="text-xs font-medium text-brand-600 hover:underline">{t('notif.markAllRead')}</button>}
           </div>
+          <PushToggle compact />
           <div className="max-h-[26rem] divide-y divide-line overflow-y-auto">
             {data && data.items.length === 0 ? (
               <EmptyState compact icon={BellOff} title={t('notif.empty')} description={t('notif.emptyHint')} />

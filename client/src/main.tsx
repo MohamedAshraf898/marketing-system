@@ -10,6 +10,7 @@ import { AuthProvider } from './auth/AuthContext';
 import { ToastProvider } from './components/ui/Toast';
 import { ApiClientError } from './api/client';
 import { I18nProvider } from './i18n';
+import { registerServiceWorker } from './lib/push';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -20,6 +21,9 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+// pop-up notifications on this device keep working while the tab is closed
+registerServiceWorker();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

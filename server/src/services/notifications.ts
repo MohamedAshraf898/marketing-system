@@ -2,6 +2,7 @@ import type { Permission } from '../../../shared/src/permissions';
 import { effectivePermissions } from '../authz/permissions';
 import { prisma } from '../db';
 import '../integrations/email';
+import '../integrations/webPush';
 import { dispatchToChannels, hasChannels } from '../integrations/registry';
 
 export interface NotificationInput {

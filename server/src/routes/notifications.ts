@@ -1,13 +1,53 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import { authenticate } from '../auth/middleware';
 import { prisma } from '../db';
 import { ctxOf } from '../lib/context';
 import { Errors } from '../lib/errors';
-import { asyncHandler, idParam, pageMeta, paging, qs } from '../lib/http';
+import { asyncHandler, idParam, pageMeta, paging, parse, qs } from '../lib/http';
+import { isPushEndpoint, pushChannel, vapidPublicKey } from '../integrations/webPush';
 import { parseJson } from '../services/serializers';
 
 export const notificationsRouter = Router();
 notificationsRouter.use(authenticate);
+
+// ── system pop-ups (Web Push): a browser / phone registers itself for the signed-in user ──
+const b64url = z.string().min(16).max(200).regex(/^[A-Za-z0-9_-]+$/);
+const pushSchema = z.object({ endpoint: z.string().url().max(1000), keys: z.object({ p256dh: b64url, auth: b64url }).strict() }).strict();
+
+notificationsRouter.get(
+  '/push/key',
+  asyncHandler(async (_req, res) => {
+    res.json({ publicKey: pushChannel.isConfigured() ? vapidPublicKey() : null });
+  }),
+);
+
+notificationsRouter.post(
+  '/push/subscribe',
+  asyncHandler(async (req, res) => {
+    const { user } = ctxOf(req);
+    const body = parse(pushSchema, req.body);
+    if (!isPushEndpoint(body.endpoint)) throw Errors.validation({ endpoint: 'invalid_choice' });
+    const userAgent = (req.get('user-agent') ?? '').slice(0, 300) || null;
+    // the same device signing in as someone else moves to that person
+    await prisma.pushSubscription.upsert({
+      where: { endpoint: body.endpoint },
+      create: { userId: user.id, endpoint: body.endpoint, p256dh: body.keys.p256dh, auth: body.keys.auth, userAgent },
+      update: { userId: user.id, p256dh: body.keys.p256dh, auth: body.keys.auth, userAgent },
+    });
+    res.status(201).json({ ok: true });
+  }),
+);
+
+notificationsRouter.post(
+  '/push/unsubscribe',
+  asyncHandler(async (req, res) => {
+    const { user } = ctxOf(req);
+    const body = parse(z.object({ endpoint: z.string().max(1000) }).strict(), req.body);
+    await prisma.pushSubscription.deleteMany({ where: { endpoint: body.endpoint, userId: user.id } });
+    res.json({ ok: true });
+  }),
+);
 
 // A user only ever sees / touches their OWN notifications (userId comes from the session).
 notificationsRouter.get(

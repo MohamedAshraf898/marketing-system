@@ -452,6 +452,7 @@ model User {
   comments            Comment[]
   filesUploaded       File[]
   notifications       Notification[]
+  pushSubscriptions   PushSubscription[]
   auditLogs           AuditLog[]
 
   accountManagerOf    Client[]          @relation("AccountManager")
@@ -1967,4 +1968,19 @@ model TeamMessage {
   audioDurationMs Int? // voice message length
 
   @@index([channelId, createdAt])
+}
+
+/// A browser / phone that agreed to receive this user's notifications as system pop-ups (Web Push).
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }

@@ -41,7 +41,7 @@ export interface AnalyticsConnector {
   fetchSessions(query: { propertyId: string; from: Date; to: Date }): Promise<Array<{ date: string; sessions: number; conversions: number }>>;
 }
 
-export type ChannelName = 'EMAIL' | 'WHATSAPP' | 'SLACK';
+export type ChannelName = 'EMAIL' | 'PUSH' | 'WHATSAPP' | 'SLACK';
 
 export interface OutboundMessage {
   recipient: { id: string; name: string; email?: string; phone?: string };

@@ -12,6 +12,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { Segmented } from '@/components/ui/Tabs';
 import { NotificationItem, notificationLink } from '@/components/shared/NotificationItem';
+import { PushToggle } from '@/components/shared/PushToggle';
 
 export function NotificationsPage() {
   const { t } = useI18n();
@@ -35,6 +36,7 @@ export function NotificationsPage() {
         subtitle={q.data ? t('notif.unreadCount', { n: q.data.unreadCount }) : undefined}
         actions={<Button variant="secondary" icon={<CheckCheck className="size-4" />} onClick={() => markAll.mutate(undefined)} loading={markAll.isPending} disabled={!q.data?.unreadCount}>{t('notif.markAllRead')}</Button>}
       />
+      <PushToggle />
       <div className="mb-4"><Segmented value={filter} onChange={(v) => { setFilter(v); setPage(1); }} options={[{ id: 'all', label: t('notif.filterAll') }, { id: 'unread', label: t('notif.filterUnread') }]} /></div>
       {q.isError ? <ErrorState onRetry={() => void q.refetch()} /> : q.isLoading ? <SkeletonRows /> : !q.data?.items.length ? (
         <Card><EmptyState icon={Bell} title={t('notif.empty')} description={t('notif.emptyHint')} /></Card>
