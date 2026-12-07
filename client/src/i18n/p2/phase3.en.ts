@@ -164,7 +164,7 @@ export const phase3En = {
   'admin.perm.attendance.manage': 'Correct attendance, schedules & holidays', 'admin.perm.leave.approve': 'Approve leave',
 
   // ── notifications ──
-  'notif.TASK_MENTION': '{by} mentioned you on "{title}"', 'notif.TASK_STATUS_CHANGED': '"{title}" moved to {taskStatus}', 'notif.TASK_REVIEW': '"{title}" is ready for your review',
+  'notif.TASK_MENTION': '{by} mentioned you on "{title}"', 'notif.TASK_STATUS_CHANGED': '"{title}" moved to {taskStatus}', 'notif.TASK_REVIEW': '"{title}" is ready for your review', 'notif.TASK_UPDATED': '{by} updated "{title}"',
   'notif.TASK_DEPENDENCY_DONE': '"{blocker}" is done - "{title}" can move on', 'notif.TASK_AUTOMATION': '{rule}: "{title}"', 'notif.TASK_APPROVAL_REQUESTED': 'Client approval requested for "{title}"',
   'notif.LEAVE_REQUESTED': '{by} requested leave ({from} – {to})', 'notif.LEAVE_APPROVED': 'Your leave ({from} – {to}) was approved', 'notif.LEAVE_REJECTED': 'Your leave ({from} – {to}) was rejected',
   'notif.ATTENDANCE_CORRECTED': '{by} corrected your attendance for {date}',

@@ -557,6 +557,18 @@ describe('tasks: update rules, status flow, completedAt, audit', () => {
     expect(await prisma.auditLog.count({ where: { entity: 'task', clientVisible: true } })).toBe(0);
   });
 
+  it('any edit notifies everyone involved (assignees, creator, reviewer, mentioned) but never the editor', async () => {
+    const id = (await teamA.post('/api/tasks').send({ title: 'Watch me', projectId: w.projA.id, assigneeIds: [w.teamA.id, w.admin.id], dueDate: '2099-12-31' })).body.item.id;
+    const count = (u: string) => prisma.notification.count({ where: { userId: u, type: 'TASK_UPDATED', entityId: id } });
+    await admin.patch(`/api/tasks/${id}`).send({ priority: 'HIGH', dueDate: '2099-11-30' });
+    expect(await count(w.teamA.id)).toBe(1); // creator + assignee: one notification, not two
+    expect(await count(w.admin.id)).toBe(0); // the editor
+    await admin.patch(`/api/tasks/${id}`).send({ title: 'Watch me (v2)' });
+    expect(await count(w.teamA.id)).toBe(2);
+    await admin.patch(`/api/tasks/${id}`).send({ title: 'Watch me (v2)' }); // nothing changed: no notification
+    expect(await count(w.teamA.id)).toBe(2);
+  });
+
   it('project / campaign changes stay inside the task\'s client; unassign works; TASK_UPDATED + TASK_ASSIGNED audited', async () => {
     const id = (await admin.post('/api/tasks').send({ title: 'Relink', projectId: w.projA.id, assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
     const pA = (await admin.post('/api/projects').send({ clientId: w.clientA.id, name: 'Relink A' })).body.item.id;

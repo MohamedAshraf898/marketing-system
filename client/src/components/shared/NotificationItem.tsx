@@ -1,4 +1,4 @@
-import { AtSign, CalendarCheck2, CheckCircle2, Eye, GitBranch, MessageSquare, MessagesSquare, Palmtree, PencilLine, Send, UserPlus, LifeBuoy, RefreshCw, Bell, Workflow, AlarmClock, Scale, type LucideIcon } from 'lucide-react';
+import { AlarmClock, AtSign, Bell, CalendarCheck2, CheckCircle2, Eye, GitBranch, LifeBuoy, MessageSquare, MessagesSquare, Palmtree, Pencil, PencilLine, RefreshCw, Scale, Send, UserPlus, Workflow, type LucideIcon } from 'lucide-react';
 import type { NotificationRow } from '@/api/types';
 import { useI18n, type TKey } from '@/i18n';
 import { cx } from '@/components/ui/cx';
@@ -17,6 +17,7 @@ const ICONS: Record<string, { icon: LucideIcon; tone: string }> = {
   TASK_MENTION: { icon: AtSign, tone: 'bg-brand-50 text-brand-700' },
   TASK_STATUS_CHANGED: { icon: RefreshCw, tone: 'bg-violet-50 text-violet-700' },
   TASK_REVIEW: { icon: Eye, tone: 'bg-violet-50 text-violet-700' },
+  TASK_UPDATED: { icon: Pencil, tone: 'bg-violet-50 text-violet-700' },
   TASK_DEPENDENCY_DONE: { icon: GitBranch, tone: 'bg-emerald-50 text-emerald-700' },
   TASK_DUE_SOON: { icon: AlarmClock, tone: 'bg-amber-50 text-amber-700' },
   TASK_OVERDUE: { icon: AlarmClock, tone: 'bg-rose-50 text-rose-700' },

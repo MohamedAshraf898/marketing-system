@@ -363,6 +363,14 @@ export async function applyTaskPatch(ctx: Ctx, existing: TaskRow, body: TaskPatc
 
   // ── notifications + automations ──
   if (added.length) await notify(added, { type: 'TASK_ASSIGNED', entity: 'task', entityId: existing.id, data: { title, by: ctx.user.name } }, ctx.user.id);
+  // any other change (title, dates, priority, project, tags...) tells everyone involved; status and assignment send their own
+  const edited = Object.keys(changes).length > 0 || (body.priority !== undefined && body.priority !== existing.priority) || (body.dueDate !== undefined && !same(existing.dueDate, body.dueDate)) || archiving;
+  if (edited) {
+    const watchers = await prisma.taskWatcher.findMany({ where: { taskId: existing.id }, select: { userId: true } });
+    const reviewer = body.reviewerId !== undefined ? body.reviewerId : existing.reviewerId;
+    const involved = [...nextAssignees, existing.createdById, reviewer, ...watchers.map((w) => w.userId)].filter((id): id is string => !!id && !added.includes(id));
+    await notify(involved, { type: 'TASK_UPDATED', entity: 'task', entityId: existing.id, data: { title, by: ctx.user.name } }, ctx.user.id);
+  }
   if (statusChanged) await afterStatusChange(ctx, { ...existing, title, status, reviewerId: body.reviewerId !== undefined ? body.reviewerId : existing.reviewerId, assigneeIds: nextAssignees }, existing.status);
   const depth = opts.automationDepth ?? 0;
   if (statusChanged) await runAutomations(ctx, 'STATUS_CHANGED', existing.id, { depth, fromStatus: existing.status });

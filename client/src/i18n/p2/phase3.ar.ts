@@ -153,7 +153,7 @@ export const phase3Ar: Record<keyof typeof phase3En, string> = {
   'admin.perm.attendance.track': 'تسجيل الحضور والانصراف وطلب الإجازات', 'admin.perm.attendance.view_all': 'رؤية حضور الجميع',
   'admin.perm.attendance.manage': 'تصحيح الحضور والجداول والعطلات', 'admin.perm.leave.approve': 'اعتماد الإجازات',
 
-  'notif.TASK_MENTION': 'أشار إليك {by} في "{title}"', 'notif.TASK_STATUS_CHANGED': 'انتقلت "{title}" إلى {taskStatus}', 'notif.TASK_REVIEW': '"{title}" جاهزة لمراجعتك',
+  'notif.TASK_MENTION': 'أشار إليك {by} في "{title}"', 'notif.TASK_STATUS_CHANGED': 'انتقلت "{title}" إلى {taskStatus}', 'notif.TASK_REVIEW': '"{title}" جاهزة لمراجعتك', 'notif.TASK_UPDATED': 'عدّل {by} في "{title}"',
   'notif.TASK_DEPENDENCY_DONE': 'اكتملت "{blocker}" - يمكن متابعة "{title}"', 'notif.TASK_AUTOMATION': '{rule}: "{title}"', 'notif.TASK_APPROVAL_REQUESTED': 'طُلبت موافقة العميل على "{title}"',
   'notif.LEAVE_REQUESTED': 'طلب {by} إجازة ({from} – {to})', 'notif.LEAVE_APPROVED': 'تمت الموافقة على إجازتك ({from} – {to})', 'notif.LEAVE_REJECTED': 'تم رفض إجازتك ({from} – {to})',
   'notif.ATTENDANCE_CORRECTED': 'صحّح {by} حضورك ليوم {date}',
