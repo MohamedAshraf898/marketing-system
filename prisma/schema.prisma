@@ -29,6 +29,7 @@ enum ClientType {
   ENTERPRISE
   NONPROFIT
   INDIVIDUAL
+  INTERNAL
 }
 
 enum OnboardingStatus {

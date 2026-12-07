@@ -321,7 +321,7 @@ describe('projects: status, completedAt, milestones, progress, delete', () => {
 describe('tasks: CLIENT is locked out of every endpoint', () => {
   let taskId: string;
   beforeAll(async () => {
-    taskId = (await admin.post('/api/tasks').send({ title: 'Client must never see this', clientId: w.clientA.id, assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
+    taskId = (await admin.post('/api/tasks').send({ title: 'Client must never see this', projectId: w.projA.id, assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
   });
 
   it('403 on every task route', async () => {
@@ -394,18 +394,17 @@ describe('tasks: create / scope / permissions', () => {
     const ok = await admin.post('/api/tasks').send({ title: 'derived', projectId: pB, assignedToId: w.admin.id, dueDate: '2099-12-31' });
     expect(ok.body.item.clientId).toBe(w.clientB.id);
     // campaign-only TEAM member (teamC) can use their campaign (client derived) but not a whole-client id
-    expect((await teamC.post('/api/tasks').send({ title: 'via campaign', campaignId: w.campA2.id, assignedToId: w.teamC.id, dueDate: '2099-12-31' })).body.item.clientId).toBe(w.clientA.id);
-    expect((await teamC.post('/api/tasks').send({ title: 'via client', clientId: w.clientA.id, assignedToId: w.teamC.id, dueDate: '2099-12-31' })).status).toBe(400);
-    // personal task (no client) is allowed and only visible to the creator / admin
+    // ...but a top-level task also needs a project, which a campaign-only member cannot pick
+    expect((await teamC.post('/api/tasks').send({ title: 'via campaign', campaignId: w.campA2.id, assignedToId: w.teamC.id, dueDate: '2099-12-31' })).body.error.fields.projectId).toBe('required');
+    expect((await teamC.post('/api/tasks').send({ title: 'via client', projectId: w.projA.id, assignedToId: w.teamC.id, dueDate: '2099-12-31' })).status).toBe(400);
+    // no personal (client-less) tasks any more: internal work goes on an INTERNAL client + project
     const personal = await teamA.post('/api/tasks').send({ title: 'Personal reminder', assignedToId: w.teamA.id, dueDate: '2099-12-31' });
-    expect(personal.status).toBe(201);
-    expect(personal.body.item.clientId).toBeNull();
-    expect((await teamB.get(`/api/tasks/${personal.body.item.id}`)).status).toBe(404);
+    expect(personal.body.error.fields).toMatchObject({ clientId: 'required', projectId: 'required' });
   });
 
   it('TEAM without tasks.create gets 403; without tasks.view gets 403 everywhere', async () => {
     await setPerms(w.teamA.id, DEFAULT_TEAM_PERMISSIONS.filter((p) => p !== 'tasks.create'));
-    expect((await teamA.post('/api/tasks').send({ title: 'x', clientId: w.clientA.id, assignedToId: w.teamA.id, dueDate: '2099-12-31' })).status).toBe(403);
+    expect((await teamA.post('/api/tasks').send({ title: 'x', projectId: w.projA.id, assignedToId: w.teamA.id, dueDate: '2099-12-31' })).status).toBe(403);
     expect((await teamA.get('/api/tasks')).status).toBe(200);
     await setPerms(w.teamA.id, DEFAULT_TEAM_PERMISSIONS.filter((p) => p !== 'tasks.view'));
     expect((await teamA.get('/api/tasks')).status).toBe(403);
@@ -414,8 +413,8 @@ describe('tasks: create / scope / permissions', () => {
   });
 
   it('TEAM sees only tasks of assigned clients (+ their own); unassigned client task is 404; ADMIN sees all', async () => {
-    const tA = (await admin.post('/api/tasks').send({ title: 'Scope A', clientId: w.clientA.id, assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
-    const tB = (await admin.post('/api/tasks').send({ title: 'Scope B', clientId: w.clientB.id, assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
+    const tA = (await admin.post('/api/tasks').send({ title: 'Scope A', projectId: w.projA.id, assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
+    const tB = (await admin.post('/api/tasks').send({ title: 'Scope B', projectId: w.projB.id, assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
     expect((await teamA.get(`/api/tasks/${tA}`)).status).toBe(200);
     expect((await teamA.get(`/api/tasks/${tB}`)).status).toBe(404);
     expect((await teamA.patch(`/api/tasks/${tB}`).send({ status: 'DONE' })).status).toBe(404);
@@ -438,7 +437,7 @@ describe('tasks: create / scope / permissions', () => {
   });
 
   it('assignee validation: staff who can access the client only; assigning others needs tasks.assign', async () => {
-    const mk = (assignedToId: string) => teamA.post('/api/tasks').send({ title: 'assign me', clientId: w.clientA.id, assignedToId, dueDate: '2099-12-31' });
+    const mk = (assignedToId: string) => teamA.post('/api/tasks').send({ title: 'assign me', projectId: w.projA.id, assignedToId, dueDate: '2099-12-31' });
     const other = await mk(w.teamB.id); // cannot access client A
     expect(other.status).toBe(400);
     expect(other.body.error.fields.assignedToId).toBe('invalid_choice');
@@ -449,7 +448,7 @@ describe('tasks: create / scope / permissions', () => {
     expect((await mk(teamA2Id)).status).toBe(201); // team member of the same client
     expect((await mk(w.teamA.id)).status).toBe(201); // yourself
     // an ADMIN may assign a TEAM member of another client: that adds them to this client's team (undone here for the later tests)
-    const cross = await admin.post('/api/tasks').send({ title: 'x', clientId: w.clientA.id, assignedToId: w.teamB.id, dueDate: '2099-12-31' });
+    const cross = await admin.post('/api/tasks').send({ title: 'x', projectId: w.projA.id, assignedToId: w.teamB.id, dueDate: '2099-12-31' });
     expect(cross.status).toBe(201);
     expect(await prisma.clientAssignment.count({ where: { userId: w.teamB.id, clientId: w.clientA.id } })).toBe(1);
     await prisma.taskAssignee.deleteMany({ where: { taskId: cross.body.item.id } });
@@ -462,19 +461,19 @@ describe('tasks: create / scope / permissions', () => {
     expect((await mk(w.teamA.id)).status).toBe(201);
     await setPerms(w.teamA.id, null);
     // on update too
-    const t = (await teamA.post('/api/tasks').send({ title: 'reassign', clientId: w.clientA.id, assignedToId: w.teamA.id, dueDate: '2099-12-31' })).body.item.id;
+    const t = (await teamA.post('/api/tasks').send({ title: 'reassign', projectId: w.projA.id, assignedToId: w.teamA.id, dueDate: '2099-12-31' })).body.item.id;
     expect((await teamA.patch(`/api/tasks/${t}`).send({ assignedToId: w.teamB.id })).body.error.fields.assignedToId).toBe('invalid_choice');
     expect((await teamA.patch(`/api/tasks/${t}`).send({ assignedToId: teamA2Id })).body.item.assignedToId).toBe(teamA2Id);
   });
 
   it('assignment notifies the new assignee (not the actor); comments notify assignee + creator (not the author)', async () => {
-    const t = (await teamA.post('/api/tasks').send({ title: 'Notify me', clientId: w.clientA.id, assignedToId: teamA2Id, dueDate: '2099-12-31' })).body.item.id;
+    const t = (await teamA.post('/api/tasks').send({ title: 'Notify me', projectId: w.projA.id, assignedToId: teamA2Id, dueDate: '2099-12-31' })).body.item.id;
     expect(await prisma.notification.count({ where: { userId: teamA2Id, type: 'TASK_ASSIGNED', entityId: t, entity: 'task' } })).toBe(1);
     expect(await prisma.notification.count({ where: { userId: w.teamA.id, type: 'TASK_ASSIGNED', entityId: t } })).toBe(0);
     const n = await prisma.notification.findFirst({ where: { userId: teamA2Id, type: 'TASK_ASSIGNED', entityId: t } });
     expect(JSON.parse(n!.data!)).toMatchObject({ title: 'Notify me', by: 'Team A' });
     // self assignment: no notification
-    const self = (await teamA.post('/api/tasks').send({ title: 'Mine', clientId: w.clientA.id, assignedToId: w.teamA.id, dueDate: '2099-12-31' })).body.item.id;
+    const self = (await teamA.post('/api/tasks').send({ title: 'Mine', projectId: w.projA.id, assignedToId: w.teamA.id, dueDate: '2099-12-31' })).body.item.id;
     expect(await prisma.notification.count({ where: { entityId: self } })).toBe(0);
     // reassign to admin
     await teamA.patch(`/api/tasks/${t}`).send({ assignedToId: w.admin.id });
@@ -496,7 +495,7 @@ describe('tasks: update rules, status flow, completedAt, audit', () => {
   let t: string; // created by admin, assigned to teamA, client A
 
   beforeAll(async () => {
-    t = (await admin.post('/api/tasks').send({ title: 'Flow task', clientId: w.clientA.id, assignedToId: w.teamA.id, description: 'first', dueDate: '2099-12-31' })).body.item.id;
+    t = (await admin.post('/api/tasks').send({ title: 'Flow task', projectId: w.projA.id, assignedToId: w.teamA.id, description: 'first', dueDate: '2099-12-31' })).body.item.id;
   });
 
   it('assignee may change status / description but not title, priority, due date, assignee, estimate', async () => {
@@ -526,7 +525,7 @@ describe('tasks: update rules, status flow, completedAt, audit', () => {
   });
 
   it('the creator may change the planning fields', async () => {
-    const mine = (await teamA.post('/api/tasks').send({ title: 'Mine to edit', clientId: w.clientA.id, assignedToId: w.teamA.id, dueDate: '2099-12-31' })).body.item.id;
+    const mine = (await teamA.post('/api/tasks').send({ title: 'Mine to edit', projectId: w.projA.id, assignedToId: w.teamA.id, dueDate: '2099-12-31' })).body.item.id;
     const res = await teamA.patch(`/api/tasks/${mine}`).send({ title: 'Edited', priority: 'URGENT', dueDate: day(4), estimatedHours: 2, assignedToId: w.teamA.id });
     expect(res.status).toBe(200);
     expect(res.body.item).toMatchObject({ title: 'Edited', priority: 'URGENT', estimatedHours: 2 });
@@ -534,7 +533,7 @@ describe('tasks: update rules, status flow, completedAt, audit', () => {
   });
 
   it('status transitions set / clear completedAt and write the right audit rows', async () => {
-    const id = (await admin.post('/api/tasks').send({ title: 'Transitions', clientId: w.clientA.id, assignedToId: w.teamA.id, dueDate: '2099-12-31' })).body.item.id;
+    const id = (await admin.post('/api/tasks').send({ title: 'Transitions', projectId: w.projA.id, assignedToId: w.teamA.id, dueDate: '2099-12-31' })).body.item.id;
     expect((await teamA.patch(`/api/tasks/${id}`).send({ status: 'IN_PROGRESS' })).body.item.completedAt).toBeNull();
     expect((await teamA.patch(`/api/tasks/${id}`).send({ status: 'REVIEW' })).body.item.status).toBe('REVIEW');
     expect((await teamA.patch(`/api/tasks/${id}`).send({ status: 'BLOCKED' })).body.item.status).toBe('BLOCKED');
@@ -559,7 +558,7 @@ describe('tasks: update rules, status flow, completedAt, audit', () => {
   });
 
   it('project / campaign changes stay inside the task\'s client; unassign works; TASK_UPDATED + TASK_ASSIGNED audited', async () => {
-    const id = (await admin.post('/api/tasks').send({ title: 'Relink', clientId: w.clientA.id, assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
+    const id = (await admin.post('/api/tasks').send({ title: 'Relink', projectId: w.projA.id, assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
     const pA = (await admin.post('/api/projects').send({ clientId: w.clientA.id, name: 'Relink A' })).body.item.id;
     const pB = (await admin.post('/api/projects').send({ clientId: w.clientB.id, name: 'Relink B' })).body.item.id;
     expect((await admin.patch(`/api/tasks/${id}`).send({ projectId: pB })).status).toBe(400);
@@ -567,14 +566,16 @@ describe('tasks: update rules, status flow, completedAt, audit', () => {
     const ok = await admin.patch(`/api/tasks/${id}`).send({ projectId: pA, campaignId: w.campA1.id, assignedToId: w.teamA.id });
     expect(ok.body.item).toMatchObject({ projectId: pA, campaignId: w.campA1.id, assignedToId: w.teamA.id });
     expect(ok.body.item.project.name).toBe('Relink A');
-    expect((await admin.patch(`/api/tasks/${id}`).send({ projectId: null, assignedToId: null })).body.item).toMatchObject({ projectId: null, assignedToId: null });
-    expect(await prisma.auditLog.count({ where: { action: 'TASK_UPDATED', entityId: id } })).toBe(2);
+    // a task never loses its project
+    expect((await admin.patch(`/api/tasks/${id}`).send({ projectId: null })).body.error.fields.projectId).toBe('required');
+    expect((await admin.patch(`/api/tasks/${id}`).send({ assignedToId: null })).body.item).toMatchObject({ projectId: pA, assignedToId: null });
+    expect(await prisma.auditLog.count({ where: { action: 'TASK_UPDATED', entityId: id } })).toBe(1); // the relink (an assignee-only change is TASK_ASSIGNED)
     expect(await prisma.auditLog.count({ where: { action: 'TASK_ASSIGNED', entityId: id } })).toBe(3); // created with an assignee (now required) + 2 changes
     expect((await admin.get('/api/tasks?unassigned=1&pageSize=100')).body.items.map((i: { id: string }) => i.id)).toContain(id);
   });
 
   it('delete needs tasks.delete, removes children, keeps logged time, is audited', async () => {
-    const id = (await admin.post('/api/tasks').send({ title: 'Delete me', clientId: w.clientA.id, assignedToId: w.teamA.id, dueDate: '2099-12-31' })).body.item.id;
+    const id = (await admin.post('/api/tasks').send({ title: 'Delete me', projectId: w.projA.id, assignedToId: w.teamA.id, dueDate: '2099-12-31' })).body.item.id;
     await admin.post(`/api/tasks/${id}/checklist`).send({ text: 'one' });
     await admin.post(`/api/tasks/${id}/comments`).send({ comment: 'bye' });
     const entry = await prisma.timeEntry.create({ data: { userId: w.teamA.id, taskId: id, clientId: w.clientA.id, startedAt: new Date(), endedAt: new Date(), durationSec: 60 } });
@@ -595,7 +596,7 @@ describe('tasks: checklist and comments', () => {
   let t: string; // assigned to teamA, created by admin, client A
 
   beforeAll(async () => {
-    t = (await admin.post('/api/tasks').send({ title: 'Checklist task', clientId: w.clientA.id, assignedToId: w.teamA.id, dueDate: '2099-12-31' })).body.item.id;
+    t = (await admin.post('/api/tasks').send({ title: 'Checklist task', projectId: w.projA.id, assignedToId: w.teamA.id, dueDate: '2099-12-31' })).body.item.id;
   });
 
   it('assignee manages the checklist; progress + completedAt follow; reorder needs the exact set', async () => {
@@ -625,7 +626,7 @@ describe('tasks: checklist and comments', () => {
   });
 
   it('checklist items are addressed through their task (no cross-task access)', async () => {
-    const other = (await admin.post('/api/tasks').send({ title: 'Other task', clientId: w.clientA.id, assignedToId: w.teamA.id, dueDate: '2099-12-31' })).body.item.id;
+    const other = (await admin.post('/api/tasks').send({ title: 'Other task', projectId: w.projA.id, assignedToId: w.teamA.id, dueDate: '2099-12-31' })).body.item.id;
     const item = (await admin.post(`/api/tasks/${other}/checklist`).send({ text: 'foreign' })).body.item;
     expect((await teamA.patch(`/api/tasks/${t}/checklist/${item.id}`).send({ done: true })).status).toBe(404);
     expect((await teamA.delete(`/api/tasks/${t}/checklist/${item.id}`)).status).toBe(404);
@@ -666,7 +667,7 @@ describe('tasks: filters, overdue, calendar range, summary', () => {
   beforeAll(async () => {
     const mk = async (key: string, body: object) => {
       // a new task needs an assignee + a due date: unassigned / undated rows are made by clearing them afterwards
-      const res = await admin.post('/api/tasks').send({ clientId: w.clientA.id, assignedToId: w.admin.id, dueDate: '2099-12-31', ...body });
+      const res = await admin.post('/api/tasks').send({ projectId: w.projA.id, assignedToId: w.admin.id, dueDate: '2099-12-31', ...body });
       expect(res.status, key).toBe(201);
       created[key] = res.body.item.id;
       if (!('assignedToId' in body)) await admin.patch(`/api/tasks/${res.body.item.id}`).send({ assigneeIds: [] });

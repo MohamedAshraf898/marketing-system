@@ -445,8 +445,10 @@ tasksRouter.get(
 // ───────────────────────── create ─────────────────────────
 
 /** Validates and inserts one task on behalf of the caller (the create route and template application share it). */
-async function createTaskFor(ctx: Ctx, body: z.infer<typeof createSchema>) {
+async function createTaskFor(ctx: Ctx, body: z.infer<typeof createSchema>, opts: { requireProject?: boolean } = {}) {
   const links = await resolveTaskLinks(ctx.scope, body);
+  // every top-level task a person creates lives under a client AND one of its projects (subtasks inherit both from their parent)
+  if (opts.requireProject && !links.parentId && !links.projectId) throw Errors.validation(links.clientId ? { projectId: 'required' } : { clientId: 'required', projectId: 'required' });
   if (links.parentId) {
     // adding a subtask is "working on" the parent
     const parent = await findTask(ctx.scope, links.parentId);
@@ -454,8 +456,8 @@ async function createTaskFor(ctx: Ctx, body: z.infer<typeof createSchema>) {
   }
   // a client's work starts only once its onboarding is marked done
   if (links.clientId) {
-    const c = await prisma.client.findUnique({ where: { id: links.clientId }, select: { onboardingStatus: true } });
-    if (c && c.onboardingStatus !== 'COMPLETED') throw Errors.conflict('ONBOARDING_NOT_DONE', 'Finish this client\'s onboarding before adding tasks.');
+    const c = await prisma.client.findUnique({ where: { id: links.clientId }, select: { onboardingStatus: true, clientType: true } });
+    if (c && c.clientType !== 'INTERNAL' && c.onboardingStatus !== 'COMPLETED') throw Errors.conflict('ONBOARDING_NOT_DONE', 'Finish this client\'s onboarding before adding tasks.');
   }
   const work = await resolveWorkLinks(ctx.scope, links.clientId, body);
 
@@ -501,7 +503,7 @@ tasksRouter.post(
       if (!body.dueDate) missing.dueDate = 'required';
       if (Object.keys(missing).length) throw Errors.validation(missing);
     }
-    const id = await createTaskFor(ctx, body);
+    const id = await createTaskFor(ctx, body, { requireProject: true });
     res.status(201).json({ item: await loadTaskDto(ctx.scope, id) });
   }),
 );

@@ -36,7 +36,7 @@ export function TaskFormModal({ open, onClose, defaultClientId, defaultProjectId
   const fixedClient = !!defaultClientId || !!parentId || listFixesClient;
   const clientForPeople = f.clientId || list?.clientId || undefined;
   const { clients } = useClientOptions(open && !fixedClient && !fixedProject);
-  const { projects } = useProjectOptions(f.clientId || undefined, open && !fixedProject && !!f.clientId);
+  const { projects } = useProjectOptions(clientForPeople, open && !fixedProject && !!clientForPeople);
   const { campaigns } = useCampaignOptions(f.clientId || undefined, open && !!f.clientId && !parentId);
   const people = useAssignable(clientForPeople, open, true);
 
@@ -56,7 +56,9 @@ export function TaskFormModal({ open, onClose, defaultClientId, defaultProjectId
   );
   // a top-level task needs who does it and by when (subtasks inherit from their parent)
   const needsPlan = !parentId;
-  const planMissing = needsPlan && (f.assigneeIds.length === 0 || !f.dueDate);
+  // ...and the client + project it belongs to (a list or the page it was opened from may already fix them)
+  const projectMissing = needsPlan && !fixedProject && !f.projectId;
+  const planMissing = needsPlan && (f.assigneeIds.length === 0 || !f.dueDate || projectMissing);
   const errs = fieldErrors(save.error);
   const err = (k: string) => fieldText(t, errs[k]);
 
@@ -78,20 +80,20 @@ export function TaskFormModal({ open, onClose, defaultClientId, defaultProjectId
           </Field>
         )}
         {!fixedClient && !fixedProject && (
-          <Field label={t('common.client')} hint={t('common.optional')} error={err('clientId')}>
+          <Field label={t('common.client')} required={needsPlan} error={err('clientId')}>
             {(id) => (
               <Select id={id} value={f.clientId} onChange={(e) => { set('clientId', e.target.value); set('projectId', ''); set('campaignId', ''); set('assigneeIds', []); }} invalid={!!errs.clientId}>
-                <option value="">{t('work.task.noClient')}</option>
+                <option value="">{t('common.select')}</option>
                 {clients.map((c) => <option key={c.id} value={c.id}>{c.companyName}</option>)}
               </Select>
             )}
           </Field>
         )}
         {!fixedProject && (
-          <Field label={t('common.project')} hint={t('common.optional')} error={err('projectId')}>
+          <Field label={t('common.project')} required={needsPlan} error={err('projectId')}>
             {(id) => (
-              <Select id={id} value={f.projectId} onChange={(e) => set('projectId', e.target.value)} disabled={!f.clientId} invalid={!!errs.projectId}>
-                <option value="">{t('work.task.noProject')}</option>
+              <Select id={id} value={f.projectId} onChange={(e) => set('projectId', e.target.value)} disabled={!clientForPeople} invalid={!!errs.projectId}>
+                <option value="">{t('common.select')}</option>
                 {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </Select>
             )}

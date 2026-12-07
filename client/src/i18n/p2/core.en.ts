@@ -13,7 +13,7 @@ export const coreEn = {
   'common.noPermission': 'You do not have permission to do this.', 'common.comment': 'Comment', 'common.comments': 'Comments', 'common.send': 'Send', 'common.details': 'Details',
   'common.none2': 'None', 'common.select': 'Select...', 'common.yes': 'Yes', 'common.no': 'No', 'common.open': 'Open', 'common.filters': 'Filters', 'common.list': 'List',
   'common.board': 'Board', 'common.calendar': 'Calendar', 'common.optionalField': 'Optional', 'common.created2': 'Created',
-  'clientType.BUSINESS': 'Business', 'clientType.STARTUP': 'Startup', 'clientType.ENTERPRISE': 'Enterprise', 'clientType.NONPROFIT': 'Non-profit', 'clientType.INDIVIDUAL': 'Individual',
+  'clientType.BUSINESS': 'Business', 'clientType.STARTUP': 'Startup', 'clientType.ENTERPRISE': 'Enterprise', 'clientType.NONPROFIT': 'Non-profit', 'clientType.INDIVIDUAL': 'Individual', 'clientType.INTERNAL': 'Internal (our own work)',
   'clientStatus.LEAD': 'Lead', 'clientStatus.PROSPECT': 'Prospect', 'clientStatus.ONBOARDING': 'Onboarding', 'clientStatus.CHURNED': 'Churned',
   'onboardingStatus.NOT_STARTED': 'Not started', 'onboardingStatus.IN_PROGRESS': 'In progress', 'onboardingStatus.COMPLETED': 'Completed',
   'auditAction.USER_PERMISSIONS_CHANGED': 'Permissions changed',

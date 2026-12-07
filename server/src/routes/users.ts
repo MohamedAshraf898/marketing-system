@@ -98,8 +98,8 @@ function jobRoleData(body: { jobRole?: JobRole | null; jobRoles?: JobRole[] }): 
 async function assertRoleClientRule(role: string, clientId: string | null | undefined) {
   if (role === 'CLIENT') {
     if (!clientId) throw Errors.validation({ clientId: 'required' });
-    const c = await prisma.client.findUnique({ where: { id: clientId }, select: { id: true } });
-    if (!c) throw Errors.validation({ clientId: 'invalid_choice' });
+    const c = await prisma.client.findUnique({ where: { id: clientId }, select: { id: true, clientType: true } });
+    if (!c || c.clientType === 'INTERNAL') throw Errors.validation({ clientId: 'invalid_choice' }); // an internal client has no portal
   } else if (clientId) {
     throw Errors.validation({ clientId: 'not_allowed' });
   }

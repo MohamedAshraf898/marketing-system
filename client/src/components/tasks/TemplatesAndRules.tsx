@@ -11,7 +11,7 @@ import { fieldErrors, fieldText } from '@/i18n/errors';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Checkbox, Field, Input, Select, Textarea } from '@/components/ui/Form';
 import { Modal } from '@/components/ui/Modal';
-import { useClientOptions } from '@/components/shared/options';
+import { useClientOptions, useProjectOptions } from '@/components/shared/options';
 import { useAssignable } from './taskUi';
 
 /** Pick a template and where the new task goes. The created tasks go through the normal (scoped) create checks. */
@@ -20,25 +20,32 @@ export function ApplyTemplateModal({ listId, onClose, onCreated }: { listId?: st
   const templates = useApi<{ items: TaskTemplate[] }>('/task-templates');
   const tree = useApi<SpaceTree>('/spaces/tree');
   const { clients } = useClientOptions();
-  const [f, setF] = useState({ templateId: '', title: '', listId: listId ?? '', clientId: '', startDate: '', assigneeIds: [] as string[], assignSubtasks: false });
+  const [f, setF] = useState({ templateId: '', title: '', listId: listId ?? '', clientId: '', projectId: '', startDate: '', assigneeIds: [] as string[], assignSubtasks: false });
   const tpl = templates.data?.items.find((x) => x.id === f.templateId);
-  const lists = (tree.data?.items ?? []).flatMap((s) => [...s.lists, ...s.folders.flatMap((x) => x.lists)].map((l) => ({ id: l.id, name: `${s.name} / ${l.name}`, fixed: !!s.clientId || !!l.projectId })));
-  const listFixed = lists.find((l) => l.id === f.listId)?.fixed;
-  const people = useAssignable(f.clientId || undefined);
+  const lists = (tree.data?.items ?? []).flatMap((s) => [...s.lists, ...s.folders.flatMap((x) => x.lists)].map((l) => ({ id: l.id, name: `${s.name} / ${l.name}`, clientId: s.clientId, projectId: l.projectId })));
+  const list = lists.find((l) => l.id === f.listId);
+  // every task belongs to a client and one of its projects: a list may already fix them, otherwise they are picked here
+  const listFixed = !!list?.clientId || !!list?.projectId;
+  const projectFixed = !!list?.projectId;
+  const clientForPick = list?.clientId || f.clientId || undefined;
+  const { projects } = useProjectOptions(clientForPick, !projectFixed && !!clientForPick);
+  const people = useAssignable(clientForPick, true, true);
   const save = useAction(() => api.post<{ item: Task }>(`/task-templates/${f.templateId}/apply`, {
-    title: f.title || undefined, listId: f.listId || null, clientId: listFixed ? undefined : f.clientId || null, startDate: f.startDate || null,
+    title: f.title || undefined, listId: f.listId || null, clientId: listFixed || f.projectId ? undefined : f.clientId || null,
+    projectId: projectFixed ? undefined : f.projectId || null, startDate: f.startDate || null,
     assigneeIds: f.assigneeIds, assignSubtasks: f.assignSubtasks,
   }), { success: t('tasks.templateApplied'), onSuccess: (r) => { onClose(); onCreated?.(r.item.id); } });
   const errs = fieldErrors(save.error);
   return (
-    <Modal open onClose={onClose} size="lg" title={t('tasks.fromTemplate')} footer={<><Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button><Button disabled={!f.templateId} loading={save.isPending} onClick={() => save.mutate(undefined)}>{t('tasks.createFromTemplate')}</Button></>}>
+    <Modal open onClose={onClose} size="lg" title={t('tasks.fromTemplate')} footer={<><Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button><Button disabled={!f.templateId || (!projectFixed && !f.projectId)} loading={save.isPending} onClick={() => save.mutate(undefined)}>{t('tasks.createFromTemplate')}</Button></>}>
       {templates.data && templates.data.items.length === 0 ? <p className="text-sm text-zinc-500">{t('tasks.noTemplates')}</p> : (
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t('tasks.template')} required className="sm:col-span-2">{(id) => <Select id={id} value={f.templateId} onChange={(e) => setF((s) => ({ ...s, templateId: e.target.value }))}><option value="">—</option>{(templates.data?.items ?? []).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>}</Field>
           {tpl && <p className="text-xs text-zinc-500 sm:col-span-2">{t('tasks.templateCreates', { title: tpl.taskTitle, n: tpl.items.length })}: {tpl.items.map((i) => i.title).join(', ')}</p>}
           <Field label={t('work.task.title')} hint={t('common.optional')} className="sm:col-span-2">{(id) => <Input id={id} value={f.title} placeholder={tpl?.taskTitle} onChange={(e) => setF((s) => ({ ...s, title: e.target.value }))} maxLength={200} />}</Field>
-          <Field label={t('tasks.list')} error={fieldText(t, errs.listId)}>{(id) => <Select id={id} value={f.listId} onChange={(e) => setF((s) => ({ ...s, listId: e.target.value }))}><option value="">{t('tasks.noList')}</option>{lists.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</Select>}</Field>
-          {!listFixed && <Field label={t('common.client')} error={fieldText(t, errs.clientId)}>{(id) => <Select id={id} value={f.clientId} onChange={(e) => setF((s) => ({ ...s, clientId: e.target.value, assigneeIds: [] }))}><option value="">{t('work.task.noClient')}</option>{clients.map((c) => <option key={c.id} value={c.id}>{c.companyName}</option>)}</Select>}</Field>}
+          <Field label={t('tasks.list')} error={fieldText(t, errs.listId)}>{(id) => <Select id={id} value={f.listId} onChange={(e) => setF((s) => ({ ...s, listId: e.target.value, projectId: '', assigneeIds: [] }))}><option value="">{t('tasks.noList')}</option>{lists.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</Select>}</Field>
+          {!listFixed && <Field label={t('common.client')} required error={fieldText(t, errs.clientId)}>{(id) => <Select id={id} value={f.clientId} onChange={(e) => setF((s) => ({ ...s, clientId: e.target.value, projectId: '', assigneeIds: [] }))}><option value="">{t('common.select')}</option>{clients.map((c) => <option key={c.id} value={c.id}>{c.companyName}</option>)}</Select>}</Field>}
+          {!projectFixed && <Field label={t('common.project')} required error={fieldText(t, errs.projectId)}>{(id) => <Select id={id} value={f.projectId} disabled={!clientForPick} onChange={(e) => setF((s) => ({ ...s, projectId: e.target.value }))}><option value="">{t('common.select')}</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select>}</Field>}
           <Field label={t('tasks.startDate')} hint={t('tasks.templateStartHint')}>{(id) => <Input id={id} type="date" value={f.startDate} onChange={(e) => setF((s) => ({ ...s, startDate: e.target.value }))} />}</Field>
           <Field label={t('tasks.assignees')} error={fieldText(t, errs.assigneeIds)}>{(id) => <Select id={id} value={f.assigneeIds[0] ?? ''} onChange={(e) => setF((s) => ({ ...s, assigneeIds: e.target.value ? [e.target.value] : [] }))}><option value="">{t('common.unassigned')}</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select>}</Field>
           <Checkbox className="sm:col-span-2" label={t('tasks.assignSubtasksToo')} checked={f.assignSubtasks} onChange={(e) => setF((s) => ({ ...s, assignSubtasks: e.target.checked }))} />

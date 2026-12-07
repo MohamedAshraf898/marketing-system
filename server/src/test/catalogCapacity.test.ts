@@ -37,7 +37,7 @@ describe('task templates: reviewer, work type, pieces', () => {
     expect(tpl.status).toBe(201);
     expect(tpl.body.item).toMatchObject({ reviewerId: w.admin.id, workType: 'REEL', units: 3 });
 
-    const applied = await admin.post(`/api/task-templates/${tpl.body.item.id}/apply`).send({ clientId: w.clientA.id, assigneeIds: [w.teamA.id] });
+    const applied = await admin.post(`/api/task-templates/${tpl.body.item.id}/apply`).send({ projectId: w.projA.id, assigneeIds: [w.teamA.id] });
     expect(applied.status).toBe(201);
     expect(applied.body.item).toMatchObject({ reviewerId: w.admin.id, workType: 'REEL', units: 3 });
     const sub = await prisma.task.findFirst({ where: { parentId: applied.body.item.id } });
@@ -48,7 +48,7 @@ describe('task templates: reviewer, work type, pieces', () => {
   });
 
   it('a task\'s work type and units can be set on create and edit', async () => {
-    const t = await admin.post('/api/tasks').send({ title: 'Carousel', clientId: w.clientA.id, assignedToId: w.teamA.id, dueDate: day(week.to), workType: 'CAROUSEL', units: 2 });
+    const t = await admin.post('/api/tasks').send({ title: 'Carousel', projectId: w.projA.id, assignedToId: w.teamA.id, dueDate: day(week.to), workType: 'CAROUSEL', units: 2 });
     expect(t.status, JSON.stringify(t.body)).toBe(201);
     expect(t.body.item).toMatchObject({ workType: 'CAROUSEL', units: 2 });
     const p = await admin.patch(`/api/tasks/${t.body.item.id}`).send({ workType: null, units: 1.5 });

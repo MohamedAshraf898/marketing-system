@@ -14,7 +14,7 @@ export const coreAr: Record<keyof typeof coreEn, string> = {
   'common.noPermission': 'ليست لديك صلاحية لتنفيذ هذا الإجراء.', 'common.comment': 'تعليق', 'common.comments': 'التعليقات', 'common.send': 'إرسال', 'common.details': 'التفاصيل',
   'common.none2': 'لا شيء', 'common.select': 'اختر...', 'common.yes': 'نعم', 'common.no': 'لا', 'common.open': 'فتح', 'common.filters': 'التصفية', 'common.list': 'قائمة',
   'common.board': 'لوحة', 'common.calendar': 'تقويم', 'common.optionalField': 'اختياري', 'common.created2': 'تاريخ الإنشاء',
-  'clientType.BUSINESS': 'شركة', 'clientType.STARTUP': 'شركة ناشئة', 'clientType.ENTERPRISE': 'مؤسسة كبرى', 'clientType.NONPROFIT': 'جهة غير ربحية', 'clientType.INDIVIDUAL': 'فرد',
+  'clientType.BUSINESS': 'شركة', 'clientType.STARTUP': 'شركة ناشئة', 'clientType.ENTERPRISE': 'مؤسسة كبرى', 'clientType.NONPROFIT': 'جهة غير ربحية', 'clientType.INDIVIDUAL': 'فرد', 'clientType.INTERNAL': 'داخلي (شغل الشركة)',
   'clientStatus.LEAD': 'عميل محتمل', 'clientStatus.PROSPECT': 'قيد التفاوض', 'clientStatus.ONBOARDING': 'قيد التهيئة', 'clientStatus.CHURNED': 'منتهي التعاقد',
   'onboardingStatus.NOT_STARTED': 'لم تبدأ', 'onboardingStatus.IN_PROGRESS': 'قيد التنفيذ', 'onboardingStatus.COMPLETED': 'مكتملة',
   'auditAction.USER_PERMISSIONS_CHANGED': 'تغيير الصلاحيات',

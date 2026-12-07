@@ -371,17 +371,25 @@ describe('onboarding gate for tasks', () => {
   it('tasks for a client are refused until onboarding is marked done; "Onboarding done" ticks everything and unlocks them', async () => {
     const c = await prisma.client.create({ data: { name: 'Gate', companyName: 'Gate Co', email: 'g@gate.test' } });
     await admin.post(`/api/clients/${c.id}/onboarding/start`).send({});
-    const blocked = await admin.post('/api/tasks').send({ title: 'Too early', clientId: c.id, assignedToId: w.admin.id, dueDate: '2099-12-31' });
+    const gp = await prisma.project.create({ data: { name: 'Gate project', clientId: c.id } });
+    const blocked = await admin.post('/api/tasks').send({ title: 'Too early', projectId: gp.id, assignedToId: w.admin.id, dueDate: '2099-12-31' });
     expect(blocked.status).toBe(409);
     expect(blocked.body.error.code).toBe('ONBOARDING_NOT_DONE');
-    expect((await admin.post('/api/tasks').send({ title: 'Internal, no client', assignedToId: w.admin.id, dueDate: '2099-12-31' })).status).toBe(201);
+    // internal work goes on an INTERNAL client: it needs no onboarding (and a task with no client / project is refused)
+    const noLinks = await admin.post('/api/tasks').send({ title: 'No client', assignedToId: w.admin.id, dueDate: '2099-12-31' });
+    expect(noLinks.status).toBe(400);
+    expect(noLinks.body.error.fields).toMatchObject({ clientId: 'required', projectId: 'required' });
+    const og = await prisma.client.create({ data: { name: 'OG', companyName: 'OG Marketing', email: 'og@og.test', clientType: 'INTERNAL' } });
+    const ogp = await prisma.project.create({ data: { name: 'Management', clientId: og.id } });
+    expect((await admin.post('/api/tasks').send({ title: 'Internal work', projectId: ogp.id, assignedToId: w.admin.id, dueDate: '2099-12-31' })).status).toBe(201);
+    expect((await admin.post('/api/invoices').send({ clientId: og.id, amount: 10, issueDate: '2099-12-01', dueDate: '2099-12-31' })).body.error.fields.clientId).toBe('invalid_choice');
     expect((await alice.post(`/api/clients/${c.id}/onboarding/complete`).send({})).status).toBe(403);
     const done = await admin.post(`/api/clients/${c.id}/onboarding/complete`).send({});
     expect(done.status).toBe(200);
     expect(done.body.onboardingStatus).toBe('COMPLETED');
     expect(done.body.progress).toMatchObject({ total: 8, done: 8, percent: 100 });
     expect((await audits('ONBOARDING_COMPLETED')).length).toBe(1);
-    expect((await admin.post('/api/tasks').send({ title: 'Now fine', clientId: c.id, assignedToId: w.admin.id, dueDate: '2099-12-31' })).status).toBe(201);
+    expect((await admin.post('/api/tasks').send({ title: 'Now fine', projectId: gp.id, assignedToId: w.admin.id, dueDate: '2099-12-31' })).status).toBe(201);
   });
 });
 

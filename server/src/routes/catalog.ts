@@ -411,11 +411,14 @@ serviceOrdersRouter.post(
     if (claimed.count === 0) throw invalidState();
 
     const taskIds: string[] = [];
+    // every task lives under a client and a project: the order's tasks get a project of their own
+    const project = await prisma.project.create({ data: { clientId: order.clientId, name: `Service order #${order.number}`.slice(0, 200), status: 'IN_PROGRESS', startDate: todayUtc(), createdById: ctx.user.id } });
     try {
-      for (const line of parseLines(order.items)) taskIds.push(await createTaskForLine(ctx, order, line));
+      for (const line of parseLines(order.items)) taskIds.push(await createTaskForLine(ctx, order, line, project.id));
     } catch (err) {
       // nothing half-done: drop what was created and put the order back
       if (taskIds.length) await prisma.task.deleteMany({ where: { OR: [{ id: { in: taskIds } }, { parentId: { in: taskIds } }] } }).catch(() => undefined);
+      await prisma.project.delete({ where: { id: project.id } }).catch(() => undefined);
       await prisma.serviceOrder.update({ where: { id: order.id }, data: { status: 'DEPOSIT_PAID', confirmedById: null, confirmedAt: null } });
       throw err;
     }
@@ -440,13 +443,13 @@ const tplJson = (raw: string | null): string[] => {
 const asWorkType = (v: string | null | undefined): WorkType | null => ((WORK_TYPES as readonly string[]).includes(v ?? '') ? (v as WorkType) : null);
 
 /** One task for an ordered line (title = item name), built from the item's task template when it has one. */
-async function createTaskForLine(ctx: Ctx, order: ServiceOrder, line: Line): Promise<string> {
+async function createTaskForLine(ctx: Ctx, order: ServiceOrder, line: Line, projectId: string): Promise<string> {
   const title = (line.qty > 1 ? `${line.name} ×${line.qty}` : line.name).slice(0, 200);
   const tpl = line.templateId ? await prisma.taskTemplate.findUnique({ where: { id: line.templateId }, include: { items: { orderBy: { position: 'asc' } } } }) : null;
   const note = `Service order #${order.number}${order.notes ? `\n\n${order.notes}` : ''}`;
   if (!tpl) {
     return createTaskFor(ctx, {
-      title, description: note, priority: 'NORMAL', status: 'TODO', visibility: 'INTERNAL', clientId: order.clientId,
+      title, description: note, priority: 'NORMAL', status: 'TODO', visibility: 'INTERNAL', projectId,
       workType: asWorkType(line.workType), units: line.qty,
     });
   }
@@ -454,7 +457,7 @@ async function createTaskForLine(ctx: Ctx, order: ServiceOrder, line: Line): Pro
   const lastOffset = Math.max(0, ...tpl.items.map((i) => i.dueOffsetDays ?? 0));
   const parentId = await createTaskFor(ctx, {
     title, description: [tpl.taskDescription, note].filter(Boolean).join('\n\n').slice(0, 5000), priority: tpl.priority, status: 'TODO', visibility: 'INTERNAL',
-    clientId: order.clientId, startDate: start, dueDate: lastOffset ? new Date(start.getTime() + lastOffset * 86_400_000) : null,
+    projectId, startDate: start, dueDate: lastOffset ? new Date(start.getTime() + lastOffset * 86_400_000) : null,
     estimatedHours: tpl.estimatedHours, tags: tplJson(tpl.tags).slice(0, 20),
     workType: asWorkType(line.workType) ?? asWorkType(tpl.workType), units: round2((tpl.units ?? 1) * line.qty),
   });

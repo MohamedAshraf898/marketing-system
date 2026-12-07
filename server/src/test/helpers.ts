@@ -48,6 +48,9 @@ export async function buildWorld() {
   const userA = await mkUser('Alice Client', 'alice@alpha.test', 'CLIENT', clientA.id);
   const userB = await mkUser('Bob Client', 'bob@beta.test', 'CLIENT', clientB.id);
 
+  // every task lives under a client AND one of its projects: one ready project per client
+  const projA = await prisma.project.create({ data: { name: 'Alpha Retainer', clientId: clientA.id, status: 'IN_PROGRESS' } });
+  const projB = await prisma.project.create({ data: { name: 'Beta Retainer', clientId: clientB.id, status: 'IN_PROGRESS' } });
   const campA1 = await prisma.campaign.create({ data: { name: 'A1 Launch', clientId: clientA.id, platform: 'META', objective: 'SALES', status: 'RUNNING', budget: 1000 } });
   const campA2 = await prisma.campaign.create({ data: { name: 'A2 Leads', clientId: clientA.id, platform: 'GOOGLE', objective: 'LEADS', status: 'RUNNING', budget: 500 } });
   const campB1 = await prisma.campaign.create({ data: { name: 'B1 Awareness', clientId: clientB.id, platform: 'TIKTOK', objective: 'AWARENESS', status: 'RUNNING', budget: 800 } });
@@ -75,7 +78,7 @@ export async function buildWorld() {
   await prisma.report.create({ data: { clientId: clientA.id, campaignId: campA1.id, date: new Date('2026-01-01T00:00:00Z'), spend: 100, impressions: 1000, clicks: 50, reach: 800, conversions: 5, conversionValue: 300, ctr: 5, cpc: 2, cpm: 100, roas: 3 } });
   await prisma.report.create({ data: { clientId: clientB.id, campaignId: campB1.id, date: new Date('2026-01-01T00:00:00Z'), spend: 200, impressions: 2000, clicks: 40, reach: 1500, conversions: 2, conversionValue: 100, ctr: 2, cpc: 5, cpm: 100, roas: 0.5 } });
 
-  return { clientA, clientB, admin, teamA, teamB, teamC, userA, userB, campA1, campA2, campB1, delA, delB, draftA, reqA, reqB };
+  return { clientA, clientB, projA, projB, admin, teamA, teamB, teamC, userA, userB, campA1, campA2, campB1, delA, delB, draftA, reqA, reqB };
 }
 
 export type World = Awaited<ReturnType<typeof buildWorld>>;

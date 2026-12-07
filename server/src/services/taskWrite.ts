@@ -213,7 +213,8 @@ export async function applyTaskPatch(ctx: Ctx, existing: TaskRow, body: TaskPatc
       if (links.clientId && r.clientId !== links.clientId) throw Errors.validation({ projectId: 'invalid_choice' });
       links.projectId = r.projectId;
       links.clientId = r.clientId;
-    } else links.projectId = null;
+    } else if (existing.projectId) throw Errors.validation({ projectId: 'required' }); // a task never loses its project once it has one
+    else links.projectId = null;
   }
   if ('campaignId' in body && !existing.parentId) {
     if (body.campaignId) {

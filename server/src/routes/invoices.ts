@@ -185,8 +185,8 @@ invoicesRouter.post(
   asyncHandler(async (req, res) => {
     const ctx = ctxOf(req);
     const body = parse(createSchema, req.body);
-    const client = await prisma.client.findUnique({ where: { id: body.clientId }, select: { id: true } });
-    if (!client || (ctx.user.role !== 'ADMIN' && !ctx.scope.fullClientIds.includes(body.clientId))) throw Errors.validation({ clientId: 'invalid_choice' });
+    const client = await prisma.client.findUnique({ where: { id: body.clientId }, select: { id: true, clientType: true } });
+    if (!client || client.clientType === 'INTERNAL' || (ctx.user.role !== 'ADMIN' && !ctx.scope.fullClientIds.includes(body.clientId))) throw Errors.validation({ clientId: 'invalid_choice' });
     await assertProject(ctx.scope, body.projectId, body.clientId);
     if (body.paidAt && body.status !== 'PAID') throw Errors.validation({ paidAt: 'not_allowed' });
     if (body.paidAt) assertPaidAtNotFuture(body.paidAt);

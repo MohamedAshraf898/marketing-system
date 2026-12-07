@@ -17,7 +17,8 @@ export const AUTHOR_TYPES = ['CLIENT', 'TEAM'] as const;
 export const LOCALES = ['en', 'ar'] as const;
 
 // ── phase 2 ──
-export const CLIENT_TYPES = ['BUSINESS', 'STARTUP', 'ENTERPRISE', 'NONPROFIT', 'INDIVIDUAL'] as const;
+// INTERNAL = the agency itself (Management, OG Marketing...): a home for internal work, never invoiced, no portal users, no onboarding
+export const CLIENT_TYPES = ['BUSINESS', 'STARTUP', 'ENTERPRISE', 'NONPROFIT', 'INDIVIDUAL', 'INTERNAL'] as const;
 export const ONBOARDING_STATUSES = ['NOT_STARTED', 'IN_PROGRESS', 'COMPLETED'] as const;
 export const PRIORITIES = ['LOW', 'NORMAL', 'HIGH', 'URGENT'] as const;
 export const PROJECT_STATUSES = ['PLANNING', 'IN_PROGRESS', 'REVIEW', 'CLIENT_APPROVAL', 'COMPLETED', 'ON_HOLD', 'CANCELLED'] as const;

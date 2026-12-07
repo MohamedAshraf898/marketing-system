@@ -250,7 +250,7 @@ taskTemplatesRouter.post(
       startDate: start, dueDate: b.dueDate ?? (lastOffset ? new Date(start.getTime() + lastOffset * 86_400_000) : null),
       estimatedHours: tpl.estimatedHours, assigneeIds: b.assigneeIds, tags: json(tpl.tags),
       workType: (tpl.workType as (typeof WORK_TYPES)[number] | null) ?? null, units: tpl.units ?? null,
-    });
+    }, { requireProject: true });
     // the template's default reviewer, when they may review work of this client / campaign (otherwise left empty)
     const reviewerId = tpl.reviewerId ? await reviewerFor(tpl.reviewerId, parentId) : null;
     const checklist = json(tpl.checklist);

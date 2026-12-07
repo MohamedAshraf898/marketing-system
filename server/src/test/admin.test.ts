@@ -89,7 +89,7 @@ describe('dashboard', () => {
     expect(res.body.invoices).toMatchObject({ outstandingTotal: 100, outstandingCount: 1, overdueCount: 1, overdueTotal: 100 });
     expect(res.body.contractsExpiring.count).toBe(1);
     expect(res.body.contractsExpiring.items.map((c: { name: string }) => c.name)).toEqual(['Retainer A']);
-    expect(res.body.projects.map((p: { name: string }) => p.name)).toEqual(['Site A']);
+    expect(res.body.projects.map((p: { name: string }) => p.name)).toEqual(['Site A', 'Alpha Retainer']);
     expect(typeof res.body.projects[0].progress).toBe('number');
     expect(res.body.upcomingContent.map((c: { title: string }) => c.title)).toEqual(['Shared post']);
     expect(res.body.pendingApprovals.map((d: { name: string }) => d.name)).toEqual(['A Banner']);
@@ -121,7 +121,7 @@ describe('dashboard', () => {
     expect(before).not.toHaveProperty('hours.teamSec');
     expect(before.myTasks).toMatchObject({ open: 2, overdue: 1, dueToday: 1 });
     expect(before.myTasks.next.length).toBe(2);
-    expect(before.projects.active).toBe(2);
+    expect(before.projects.active).toBe(3); // Site A, Site B + the world's Alpha Retainer
     expect(before.projects.atRisk).toBe(2); // both due within 7 days
     expect(before.overdueTasks.total).toBe(1); // clientB's late task is out of scope
 
