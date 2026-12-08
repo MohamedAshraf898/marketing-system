@@ -223,7 +223,14 @@ export async function applyTaskPatch(ctx: Ctx, existing: TaskRow, body: TaskPatc
   if ('projectId' in body && !existing.parentId) {
     if (body.projectId) {
       const r = await resolveTaskLinks(ctx.scope, { projectId: body.projectId });
-      if (links.clientId && r.clientId !== links.clientId) throw Errors.validation({ projectId: 'invalid_choice' });
+      if (links.clientId && r.clientId !== links.clientId) {
+        // filed under the wrong client: it moves to the other client's project and leaves the old client's links behind
+        if (links.listId && links.spaceId) {
+          const space = await prisma.space.findUnique({ where: { id: links.spaceId }, select: { clientId: true } });
+          if (space?.clientId && space.clientId !== r.clientId) { links.listId = null; links.spaceId = null; }
+        }
+        if (!('campaignId' in body)) links.campaignId = null;
+      }
       links.projectId = r.projectId;
       links.clientId = r.clientId;
     } else if (existing.projectId) throw Errors.validation({ projectId: 'required' }); // a task never loses its project once it has one
@@ -238,6 +245,12 @@ export async function applyTaskPatch(ctx: Ctx, existing: TaskRow, body: TaskPatc
     } else links.campaignId = null;
   }
   const work = await resolveWorkLinks(ctx.scope, links.clientId, { deliverableId: body.deliverableId, requestId: body.requestId });
+  const clientMoved = !!existing.clientId && links.clientId !== existing.clientId;
+  if (clientMoved) {
+    // the old client's deliverable / request do not come along
+    if (work.deliverableId === undefined && existing.deliverableId) work.deliverableId = null;
+    if (work.requestId === undefined && existing.requestId) work.requestId = null;
+  }
 
   // ── people ──
   const before = assigneeIdsOf(existing);
@@ -357,6 +370,12 @@ export async function applyTaskPatch(ctx: Ctx, existing: TaskRow, body: TaskPatc
       const shift = links.depth - existing.depth;
       for (const r of descRows) await tx.task.update({ where: { id: r.id }, data: { depth: r.depth + shift } });
     }
+    // its attachments and its history go with it to the new client / project
+    if (linksChanged && links.clientId && (links.clientId !== existing.clientId || links.projectId !== existing.projectId)) {
+      const tree = [existing.id, ...desc];
+      await tx.file.updateMany({ where: { taskId: { in: tree } }, data: { clientId: links.clientId, projectId: links.projectId } });
+      await tx.auditLog.updateMany({ where: { entity: 'task', entityId: { in: tree } }, data: { clientId: links.clientId, projectId: links.projectId } });
+    }
   });
 
   // ── audit trail (old -> new) ──
@@ -381,6 +400,17 @@ export async function applyTaskPatch(ctx: Ctx, existing: TaskRow, body: TaskPatc
   if (body.tags !== undefined || body.addTags?.length) changes.tags = { from: existing.tagLinks.map((l) => l.tag.name), to: body.tags ?? [...existing.tagLinks.map((l) => l.tag.name), ...(body.addTags ?? [])] };
   if (fieldValues?.length) changes.customFields = { from: null, to: fieldValues.map((v) => v.fieldId) };
   if (customStatusId !== existing.customStatusId && !statusChanged) track('customStatusId', existing.customStatusId, customStatusId);
+  track('clientId', existing.clientId, links.clientId);
+  if (links.clientId !== existing.clientId || links.projectId !== existing.projectId) {
+    const [fromC, toC, fromP, toP] = await Promise.all([
+      existing.clientId ? prisma.client.findUnique({ where: { id: existing.clientId }, select: { companyName: true } }) : null,
+      links.clientId ? prisma.client.findUnique({ where: { id: links.clientId }, select: { companyName: true } }) : null,
+      existing.projectId ? prisma.project.findUnique({ where: { id: existing.projectId }, select: { name: true } }) : null,
+      links.projectId ? prisma.project.findUnique({ where: { id: links.projectId }, select: { name: true } }) : null,
+    ]);
+    const where = (c: { companyName: string } | null, p: { name: string } | null) => [c?.companyName, p?.name].filter(Boolean).join(' · ') || null;
+    await audit(ctx, 'TASK_MOVED', 'task', existing.id, { title, status, from: where(fromC, fromP), to: where(toC, toP), fromClientId: existing.clientId, fromProjectId: existing.projectId }, opt);
+  }
   if (Object.keys(changes).length) await audit(ctx, 'TASK_UPDATED', 'task', existing.id, { title, status, fields: Object.keys(changes), changes }, opt);
   if (body.priority !== undefined && body.priority !== existing.priority) await audit(ctx, 'TASK_PRIORITY_CHANGED', 'task', existing.id, { title, status, from: existing.priority, to: body.priority }, opt);
   if (body.dueDate !== undefined && !same(existing.dueDate, body.dueDate)) await audit(ctx, 'TASK_DUE_DATE_CHANGED', 'task', existing.id, { title, status, from: iso(existing.dueDate), to: iso(body.dueDate) }, opt);

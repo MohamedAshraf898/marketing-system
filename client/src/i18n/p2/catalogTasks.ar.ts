@@ -10,7 +10,9 @@ export const catalogTasksAr: Record<keyof typeof catalogTasksEn, string> = {
   'tasks.today.title': 'مهام اليوم', 'tasks.today.progress': '{done} من {total}', 'tasks.today.hint': 'المنجز / المستحق اليوم',
   'tasks.kpi.received': 'مستلمة', 'tasks.kpi.notReceived': 'لم تُستلم بعد',
   'tasks.act.received': 'سجّل استلام المهمة',
-  'auditAction.TASK_RECEIVED': 'استلام مهمة',
+  'auditAction.TASK_RECEIVED': 'استلام مهمة', 'auditAction.TASK_MOVED': 'نقل مهمة', 'auditAction.TASK_REVIEW_PASSED': 'عدّت المراجعة الأولى',
+  'tasks.act.moved': 'نقلها من {from} إلى {to}', 'tasks.act.reviewPassed': 'وافق في المراجعة الأولى واتنقلت للمراجع التاني',
+  'tasks.pickProjectToMove': 'اختار مشروع العميل ده علشان التاسك تتنقل له',
   'notif.TASK_RECEIVED': 'استلم {by} المهمة "{title}"',
   'notif.TASK_NOT_RECEIVED': 'أُسندت "{title}" إلى {assignee} منذ أكثر من 4 ساعات ولم تُستلم بعد',
 };

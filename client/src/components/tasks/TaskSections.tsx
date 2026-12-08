@@ -18,6 +18,7 @@ import { ProgressBar } from '@/components/ui/Progress';
 import { FileTypeIcon } from '@/components/shared/Media';
 import { TaskTimerButton } from '@/components/shared/TaskTimerButton';
 import { UploadFileModal } from '@/components/forms/UploadFileModal';
+import { useClientOptions, useProjectOptions } from '@/components/shared/options';
 import { AssigneeStack, PeoplePicker, TagInput, TaskSearchPicker, TaskStatusPill, useAssignable, useHours, useSortable } from './taskUi';
 
 type Patch = (body: Record<string, unknown>) => void;
@@ -51,6 +52,44 @@ export function StatusSelect({ task, onPatch, disabled }: { task: Task; onPatch:
 
 // ───────────────────────── properties ─────────────────────────
 
+/**
+ * Client + project of a top-level task. A task filed under the wrong project / client is moved by picking the right ones:
+ * changing the client only lists that client's projects, and the move happens when a project is picked.
+ */
+function TaskPlace({ task, onPatch, busy, editable }: { task: Task; onPatch: Patch; busy: boolean; editable: boolean }) {
+  const { t } = useI18n();
+  const [clientId, setClientId] = useState(task.clientId ?? '');
+  useEffect(() => setClientId(task.clientId ?? ''), [task.id, task.clientId]);
+  const { clients } = useClientOptions(editable);
+  const { projects } = useProjectOptions(clientId || undefined, editable && !!clientId);
+  if (!editable) {
+    return (
+      <>
+        <Field label={t('common.client')}>{() => <p className="flex h-10 items-center truncate text-sm text-zinc-700">{task.client?.companyName ?? '—'}</p>}</Field>
+        <Field label={t('common.project')}>{() => <p className="flex h-10 items-center truncate text-sm text-zinc-700">{task.project?.name ?? '—'}</p>}</Field>
+      </>
+    );
+  }
+  const otherClient = clientId !== (task.clientId ?? '');
+  const clientList = task.client && !clients.some((c) => c.id === task.client!.id) ? [task.client, ...clients] : clients;
+  const projectList = !otherClient && task.project && !projects.some((p) => p.id === task.project!.id) ? [task.project, ...projects] : projects;
+  return (
+    <>
+      <Field label={t('common.client')}>
+        {(id) => <Select id={id} value={clientId} disabled={busy} onChange={(e) => setClientId(e.target.value)}>{!clientId && <option value="">—</option>}{clientList.map((c) => <option key={c.id} value={c.id}>{c.companyName}</option>)}</Select>}
+      </Field>
+      <Field label={t('common.project')} hint={otherClient ? t('tasks.pickProjectToMove') : undefined}>
+        {(id) => (
+          <Select id={id} value={otherClient ? '' : (task.projectId ?? '')} disabled={busy || !clientId} invalid={otherClient} onChange={(e) => e.target.value && onPatch({ projectId: e.target.value })}>
+            {(otherClient || !task.projectId) && <option value="">{t('common.select')}</option>}
+            {projectList.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </Select>
+        )}
+      </Field>
+    </>
+  );
+}
+
 export function TaskProperties({ task, onPatch, busy }: { task: Task; onPatch: Patch; busy: boolean }) {
   const { t, label } = useI18n();
   const a = task.permissions;
@@ -62,6 +101,7 @@ export function TaskProperties({ task, onPatch, busy }: { task: Task; onPatch: P
 
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <TaskPlace task={task} onPatch={onPatch} busy={busy} editable={a.canEditFields && !task.parentId} />
       <Field label={t('common.status')}>{() => <StatusSelect task={task} onPatch={onPatch} disabled={!a.canWork || busy} />}</Field>
       <Field label={t('common.priority')}>{(id) => <Select id={id} value={task.priority} disabled={!a.canEditFields || busy} onChange={(e) => onPatch({ priority: e.target.value })}>{PRIORITIES.map((s) => <option key={s} value={s}>{label('priority', s)}</option>)}</Select>}</Field>
       <Field label={t('tasks.visibility')}>{(id) => <Select id={id} value={task.visibility} disabled={!a.canEditFields || busy || !task.clientId} onChange={(e) => onPatch({ visibility: e.target.value })}>{TASK_VISIBILITIES.map((s) => <option key={s} value={s}>{label('taskVisibility', s)}</option>)}</Select>}</Field>

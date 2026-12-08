@@ -569,11 +569,10 @@ describe('tasks: update rules, status flow, completedAt, audit', () => {
     expect(await count(w.teamA.id)).toBe(2);
   });
 
-  it('project / campaign changes stay inside the task\'s client; unassign works; TASK_UPDATED + TASK_ASSIGNED audited', async () => {
+  it('a campaign stays inside the task\'s client; another client\'s project moves it; unassign works; TASK_UPDATED + TASK_ASSIGNED audited', async () => {
     const id = (await admin.post('/api/tasks').send({ title: 'Relink', projectId: w.projA.id, assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
     const pA = (await admin.post('/api/projects').send({ clientId: w.clientA.id, name: 'Relink A' })).body.item.id;
     const pB = (await admin.post('/api/projects').send({ clientId: w.clientB.id, name: 'Relink B' })).body.item.id;
-    expect((await admin.patch(`/api/tasks/${id}`).send({ projectId: pB })).status).toBe(400);
     expect((await admin.patch(`/api/tasks/${id}`).send({ campaignId: w.campB1.id })).status).toBe(400);
     const ok = await admin.patch(`/api/tasks/${id}`).send({ projectId: pA, campaignId: w.campA1.id, assignedToId: w.teamA.id });
     expect(ok.body.item).toMatchObject({ projectId: pA, campaignId: w.campA1.id, assignedToId: w.teamA.id });
@@ -584,6 +583,8 @@ describe('tasks: update rules, status flow, completedAt, audit', () => {
     expect(await prisma.auditLog.count({ where: { action: 'TASK_UPDATED', entityId: id } })).toBe(1); // the relink (an assignee-only change is TASK_ASSIGNED)
     expect(await prisma.auditLog.count({ where: { action: 'TASK_ASSIGNED', entityId: id } })).toBe(3); // created with an assignee (now required) + 2 changes
     expect((await admin.get('/api/tasks?unassigned=1&pageSize=100')).body.items.map((i: { id: string }) => i.id)).toContain(id);
+    // another client's project moves the task to that client (filed in the wrong place); the old client's campaign stays behind
+    expect((await admin.patch(`/api/tasks/${id}`).send({ projectId: pB })).body.item).toMatchObject({ clientId: w.clientB.id, projectId: pB, campaignId: null });
   });
 
   it('delete needs tasks.delete, removes children, keeps logged time, is audited', async () => {

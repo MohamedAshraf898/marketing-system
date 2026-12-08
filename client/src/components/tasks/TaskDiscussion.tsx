@@ -115,7 +115,7 @@ const ACTIVITY_TEXT: Record<string, TKey> = {
   COMMENT_UPDATED: 'tasks.act.commentEdited', COMMENT_DELETED: 'tasks.act.commentDeleted', FILE_UPLOADED: 'tasks.act.file', SUBTASK_CREATED: 'tasks.act.subtaskCreated',
   SUBTASK_COMPLETED: 'tasks.act.subtaskCompleted', TASK_DEPENDENCY_ADDED: 'tasks.act.depAdded', TASK_DEPENDENCY_REMOVED: 'tasks.act.depRemoved', TASK_ARCHIVED: 'tasks.act.archived',
   TASK_UNARCHIVED: 'tasks.act.unarchived', TASK_RECURRENCE_SET: 'tasks.act.recurrence', TASK_RECURRENCE_REMOVED: 'tasks.act.recurrenceRemoved', TASK_AUTOMATION_RAN: 'tasks.act.automation',
-  TASK_TEMPLATE_APPLIED: 'tasks.act.template', TASK_RECEIVED: 'tasks.act.received',
+  TASK_TEMPLATE_APPLIED: 'tasks.act.template', TASK_RECEIVED: 'tasks.act.received', TASK_MOVED: 'tasks.act.moved', TASK_REVIEW_PASSED: 'tasks.act.reviewPassed',
 };
 
 export function TaskActivity({ taskId }: { taskId: string }) {

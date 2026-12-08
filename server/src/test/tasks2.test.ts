@@ -489,6 +489,27 @@ describe('two reviewers, in order', () => {
   });
 });
 
+describe('moving a task to the right client / project', () => {
+  it('a task filed under the wrong client moves, with its subtasks, attachments and history', async () => {
+    const t = (await admin.post('/api/tasks').send({ title: 'Filed wrong', projectId: w.projA.id, assigneeIds: [w.teamA.id], deliverableId: w.delA.id, dueDate: '2099-12-31' })).body.item.id;
+    const sub = (await admin.post('/api/tasks').send({ title: 'Wrong child', parentId: t })).body.item.id;
+    const file = await prisma.file.create({ data: { fileName: 'a.png', filePath: 'a.png', fileType: 'image/png', size: 1, clientId: w.clientA.id, projectId: w.projA.id, taskId: t, version: 1, visibleToClient: false, uploadedById: w.admin.id } });
+
+    // a TEAM member without edit rights on the task cannot move it
+    expect((await teamA.patch(`/api/tasks/${t}`).send({ projectId: w.projB.id })).status).toBe(403);
+    const moved = (await admin.patch(`/api/tasks/${t}`).send({ projectId: w.projB.id })).body.item;
+    expect(moved).toMatchObject({ clientId: w.clientB.id, projectId: w.projB.id, deliverableId: null });
+    expect(await prisma.task.findUniqueOrThrow({ where: { id: sub } })).toMatchObject({ clientId: w.clientB.id, projectId: w.projB.id });
+    expect(await prisma.file.findUniqueOrThrow({ where: { id: file.id } })).toMatchObject({ clientId: w.clientB.id, projectId: w.projB.id });
+    // the whole history now belongs to the new project, with a "moved from -> to" line
+    expect(await prisma.auditLog.count({ where: { entity: 'task', entityId: t, projectId: w.projA.id } })).toBe(0);
+    const act = (await admin.get(`/api/tasks/${t}/activity`)).body.items as Array<{ action: string; metadata: { from: string; to: string } }>;
+    expect(act.find((r) => r.action === 'TASK_MOVED')?.metadata).toMatchObject({ from: expect.stringContaining('Alpha Retainer'), to: expect.stringContaining('Beta Retainer') });
+    // subtasks follow their parent; they are not moved on their own
+    expect((await admin.patch(`/api/tasks/${sub}`).send({ projectId: w.projA.id })).body.item.projectId).toBe(w.projB.id);
+  });
+});
+
 // ───────────────────────── delete, reports, workload ─────────────────────────
 
 describe('delete, reports, workload', () => {
