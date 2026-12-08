@@ -1,7 +1,7 @@
 // Shared attendance UI: formatting helpers, the check-in card (attendance page + dashboard), the record drawer and the
 // correction form. Times are always DECIDED by the server; this code only displays them and sends button presses.
 import { useEffect, useState } from 'react';
-import { Coffee, Home, LogIn, LogOut, PencilLine, Play } from 'lucide-react';
+import { Home, LogIn, LogOut, Pause, PencilLine, Play } from 'lucide-react';
 import { ATTENDANCE_STATUSES } from '@shared/enums';
 import { api } from '@/api/client';
 import { useAction, useApi } from '@/api/hooks';
@@ -64,6 +64,33 @@ function liveWorked(r: AttendanceRecord, fetchedAt: number) {
   return r.workedMinutes + Math.max(0, Math.floor((Date.now() - fetchedAt) / 60_000));
 }
 
+// ───────────────────────── pause ─────────────────────────
+
+const pauseNow = (r: AttendanceRecord) => r.breaks.find((b) => !b.endAt);
+
+/** Pause: why, and when you'll be back. The reason goes to your account manager; paused time is never late / absent. */
+function PauseModal({ onClose }: { onClose: () => void }) {
+  const { t } = useI18n();
+  const soon = new Date(Date.now() + 30 * 60_000);
+  const [f, setF] = useState({ reason: '', back: `${String(soon.getHours()).padStart(2, '0')}:${String(soon.getMinutes()).padStart(2, '0')}` });
+  const backAt = () => {
+    const [h, m] = f.back.split(':').map(Number);
+    const d = new Date();
+    d.setHours(h, m, 0, 0);
+    return d.toISOString();
+  };
+  const save = useAction(() => api.post('/attendance/break/start', { reason: f.reason, backAt: backAt() }), { success: t('att.breakStarted'), onSuccess: onClose });
+  const errs = fieldErrors(save.error);
+  return (
+    <Modal open onClose={onClose} title={t('att.pauseTitle')} footer={<><Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button><Button variant="brand" icon={<Pause className="size-4" />} loading={save.isPending} disabled={f.reason.trim().length < 2 || !f.back} onClick={() => save.mutate(undefined)}>{t('att.startBreak')}</Button></>}>
+      <div className="grid gap-4">
+        <Field label={t('att.pauseReason')} required hint={t('att.pauseReasonHint')} error={fieldText(t, errs.reason)}>{(id) => <Textarea id={id} rows={2} dir="auto" value={f.reason} onChange={(e) => setF((s) => ({ ...s, reason: e.target.value }))} maxLength={300} invalid={!!errs.reason} autoFocus />}</Field>
+        <Field label={t('att.pauseBackAt')} required error={fieldText(t, errs.backAt)}>{(id) => <Input id={id} type="time" value={f.back} onChange={(e) => setF((s) => ({ ...s, back: e.target.value }))} invalid={!!errs.backAt} />}</Field>
+      </div>
+    </Modal>
+  );
+}
+
 // ───────────────────────── check-in card ─────────────────────────
 
 export function CheckInCard({ compact }: { compact?: boolean }) {
@@ -74,7 +101,7 @@ export function CheckInCard({ compact }: { compact?: boolean }) {
   const [remote, setRemote] = useState(false);
   const checkIn = useAction(() => api.post('/attendance/check-in', { remote }), { success: t('att.checkedIn') });
   const checkOut = useAction(() => api.post('/attendance/check-out', {}), { success: t('att.checkedOut') });
-  const breakStart = useAction(() => api.post('/attendance/break/start', {}), { success: t('att.breakStarted') });
+  const [pausing, setPausing] = useState(false);
   const breakEnd = useAction(() => api.post('/attendance/break/end', {}), { success: t('att.breakEnded') });
   useTick(!!q.data?.item.open);
 
@@ -86,7 +113,7 @@ export function CheckInCard({ compact }: { compact?: boolean }) {
   }
   const r = d.carryOver ?? d.item;
   const fetchedAt = q.dataUpdatedAt;
-  const busy = checkIn.isPending || checkOut.isPending || breakStart.isPending || breakEnd.isPending;
+  const busy = checkIn.isPending || checkOut.isPending || breakEnd.isPending;
   const checkedIn = !!r.checkInAt && !r.checkOutAt;
   const done = !!d.item.checkInAt && !!d.item.checkOutAt && !d.carryOver;
 
@@ -126,12 +153,14 @@ export function CheckInCard({ compact }: { compact?: boolean }) {
           <>
             {r.onBreak
               ? <Button variant="secondary" size="lg" className="w-full sm:w-auto" icon={<Play className="size-4" />} loading={breakEnd.isPending} disabled={busy} onClick={() => breakEnd.mutate(undefined)}>{t('att.endBreak')}</Button>
-              : <Button variant="secondary" size="lg" className="w-full sm:w-auto" icon={<Coffee className="size-4" />} loading={breakStart.isPending} disabled={busy} onClick={() => breakStart.mutate(undefined)}>{t('att.startBreak')}</Button>}
+              : <Button variant="secondary" size="lg" className="w-full sm:w-auto" icon={<Pause className="size-4" />} disabled={busy} onClick={() => setPausing(true)}>{t('att.startBreak')}</Button>}
             <Button variant="primary" size="lg" className="w-full sm:w-auto" icon={<LogOut className="size-4" />} loading={checkOut.isPending} disabled={busy} onClick={() => checkOut.mutate(undefined)}>{t('att.checkOutNow')}</Button>
           </>
         )}
+        {r.onBreak && pauseNow(r) && <p className="text-xs text-amber-700 sm:basis-full">{t('att.pausedLine', { reason: pauseNow(r)!.reason ?? '', until: clock(pauseNow(r)!.backAt) })}</p>}
         {done && <p className="text-sm text-zinc-600">{t('att.dayDone', { worked: mins(d.item.workedMinutes) })}{d.item.overtimeMinutes > 0 ? ` · ${t('att.overtimeOf', { d: mins(d.item.overtimeMinutes) })}` : ''}</p>}
       </div>
+      {pausing && <PauseModal onClose={() => setPausing(false)} />}
       {!compact && <p className="mt-3 text-xs text-zinc-400">{t('att.scheduleLine', { name: d.schedule.name, start: d.schedule.startTime, end: d.schedule.endTime, tz: d.schedule.timezone })}</p>}
     </Card>
   );
@@ -174,7 +203,7 @@ export function RecordDrawer({ id, virtual, onClose }: { id: string | null; virt
           {r.breaks.length > 0 && (
             <div>
               <h3 className="mb-2 text-sm font-semibold text-zinc-900">{t('att.breaks')}</h3>
-              <ul className="space-y-1 text-sm text-zinc-700">{r.breaks.map((b) => <li key={b.id} className="tabular">{clock(b.startAt)} – {clock(b.endAt)}</li>)}</ul>
+              <ul className="space-y-1 text-sm text-zinc-700">{r.breaks.map((b) => <li key={b.id}><span className="tabular">{clock(b.startAt)} – {clock(b.endAt)}</span>{b.reason && <span className="text-zinc-500" dir="auto"> · {b.reason}</span>}</li>)}</ul>
             </div>
           )}
           {r.notes && <div><h3 className="mb-1 text-sm font-semibold text-zinc-900">{t('common.notes')}</h3><p className="whitespace-pre-line text-sm text-zinc-700"><Linkify text={r.notes} /></p></div>}

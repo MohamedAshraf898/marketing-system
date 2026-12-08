@@ -14,7 +14,7 @@ export interface AttendanceRecord {
   open: boolean; onBreak: boolean; missingCheckout: boolean; presence: PresenceState; notes: string | null; isManual: boolean;
   correctedBy: { id: string; name: string } | null; correctedAt: string | null; leaveRequestId: string | null;
   lateExcused: boolean; lateAppeal: { id: string; status: LeaveStatus } | null;
-  breaks: Array<{ id: string; startAt: string; endAt: string | null }>; schedule: ScheduleRef;
+  breaks: Array<{ id: string; startAt: string; endAt: string | null; reason: string | null; backAt: string | null }>; schedule: ScheduleRef;
   // calendar only
   future?: boolean; holidayName?: string | null;
 }

@@ -147,7 +147,8 @@ export function computeDay(input: DayInput, s: Schedule, now = new Date()): DayR
   const overtimeMinutes = planned > 0 ? Math.max(0, workedMinutes - planned) : workedMinutes;
 
   let status: AttendanceStatus;
-  if (!open && planned > 0 && workedMinutes < s.minimumMinutes) status = 'HALF_DAY';
+  // a Pause is excused: worked + paused time decides a half day, so pausing never turns into absence
+  if (!open && planned > 0 && workedMinutes + Math.round(breakMs / 60_000) < s.minimumMinutes) status = 'HALF_DAY';
   else if (input.remote) status = 'WFH';
   else if (lateMinutes > 0) status = 'LATE';
   else status = 'PRESENT';
@@ -294,7 +295,7 @@ export function attendanceDto(row: AttendanceRow, s: Schedule, holiday: boolean,
     leaveRequestId: row.leaveRequestId,
     lateExcused: row.lateExcused,
     lateAppeal: row.lateAppeal ? { id: row.lateAppeal.id, status: row.lateAppeal.status } : null,
-    breaks: row.breaks.map((b) => ({ id: b.id, startAt: b.startAt.toISOString(), endAt: b.endAt?.toISOString() ?? null })),
+    breaks: row.breaks.map((b) => ({ id: b.id, startAt: b.startAt.toISOString(), endAt: b.endAt?.toISOString() ?? null, reason: b.reason, backAt: b.backAt?.toISOString() ?? null })),
     schedule: { id: s.id, name: s.name, timezone: s.timezone, startTime: hm(s.startMin), endTime: hm(s.endMin) },
   };
 }

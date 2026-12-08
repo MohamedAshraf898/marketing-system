@@ -20,7 +20,7 @@ import { Errors } from '../lib/errors';
 import { asyncHandler, idParam, pageMeta, paging, parse, qs, qsEnum } from '../lib/http';
 import { addDaysKey, dateOnly, eachDayKey, keyOf, zonedToUtc } from '../lib/zoned';
 import {
-  approvedLeaves, attendanceDto, attendanceInclude, dayBoard, holidayKeys, leaveOn, loadSchedules, memberSelect, recompute, rosterMembers, scheduleDto,
+  approvedLeaves, attendanceDto, attendanceInclude, dayBoard, holidayKeys, leaveOn, loadSchedules, memberSelect, openDayCap, recompute, rosterMembers, scheduleDto,
   scheduleOf, todayKeyFor, virtualDto, type AttendanceDto, type AttendanceRow, type Member, type ScheduleBook,
 } from '../services/attendance';
 import { audit } from '../services/audit';
@@ -92,6 +92,17 @@ async function mySchedule(userId: string, book?: ScheduleBook) {
 }
 
 /** The record the person is currently checked in on (it may belong to yesterday for a late shift). */
+/** Who hears about a Pause: the account managers of the person's clients; administrators when they have none. */
+async function pauseRecipients(userId: string): Promise<string[]> {
+  const managers = await prisma.client.findMany({
+    where: { accountManagerId: { not: null }, status: { not: 'ARCHIVED' }, assignments: { some: { userId } } },
+    select: { accountManagerId: true },
+  });
+  const ids = [...new Set(managers.map((c) => c.accountManagerId!).filter((id) => id !== userId))];
+  if (ids.length) return ids;
+  return (await prisma.user.findMany({ where: { role: 'ADMIN', status: 'ACTIVE', id: { not: userId } }, select: { id: true } })).map((u) => u.id);
+}
+
 function openRecord(userId: string, now: Date) {
   return prisma.attendance.findFirst({
     where: { userId, checkInAt: { not: null, gte: new Date(now.getTime() - OPEN_WINDOW_MS) }, checkOutAt: null },
@@ -237,18 +248,25 @@ attendanceRouter.post(
   trackPerm,
   asyncHandler(async (req, res) => {
     const ctx = ctxOf(req);
-    parse(z.object({}).strict(), req.body);
+    // Pause: the person must say why and when they'll be back; paused time is excused (not worked, never late / absent)
+    const body = parse(z.object({ reason: z.string().trim().min(2).max(300), backAt: isoDate }).strict(), req.body);
     const now = new Date();
     const open = await openRecord(ctx.user.id, now);
     if (!open) throw Errors.conflict('NOT_CHECKED_IN', 'You are not checked in.');
-    if (open.breaks.some((b) => !b.endAt)) throw Errors.conflict('BREAK_ALREADY_STARTED', 'You are already on a break.');
-    if (open.breaks.length >= MAX_BREAKS) throw Errors.conflict('TOO_MANY_BREAKS', 'Too many breaks today.');
+    if (open.breaks.some((b) => !b.endAt)) throw Errors.conflict('BREAK_ALREADY_STARTED', 'You are already paused.');
+    if (open.breaks.length >= MAX_BREAKS) throw Errors.conflict('TOO_MANY_BREAKS', 'Too many pauses today.');
+    const book = await loadSchedules();
+    const s = scheduleOf(book, open.scheduleId ?? open.user.workScheduleId);
+    if (body.backAt.getTime() <= now.getTime() || body.backAt.getTime() > openDayCap(s, keyOf(open.date)).getTime()) throw Errors.validation({ backAt: 'invalid' });
     await prisma.$transaction(async (tx) => {
-      await tx.attendanceBreak.create({ data: { attendanceId: open.id, startAt: now } });
+      await tx.attendanceBreak.create({ data: { attendanceId: open.id, startAt: now, reason: body.reason, backAt: body.backAt } });
       await recompute(tx, open.id, now);
     });
-    await audit(ctx, 'ATTENDANCE_BREAK_STARTED', 'attendance', open.id, { date: keyOf(open.date) });
-    res.status(201).json({ item: await dtoOf(await loadRow(open.id), await loadSchedules(), now) });
+    await audit(ctx, 'ATTENDANCE_BREAK_STARTED', 'attendance', open.id, { date: keyOf(open.date), reason: body.reason, backAt: body.backAt.toISOString() });
+    // the reason goes to the account manager(s) of the clients this person works on (administrators when there are none)
+    const until = new Intl.DateTimeFormat('en-GB', { timeZone: s.timezone, hour: '2-digit', minute: '2-digit', hour12: false }).format(body.backAt);
+    await notify(await pauseRecipients(ctx.user.id), { type: 'ATTENDANCE_PAUSED', entity: 'attendance', entityId: open.id, data: { by: ctx.user.name, reason: body.reason, until } }, ctx.user.id);
+    res.status(201).json({ item: await dtoOf(await loadRow(open.id), book, now) });
   }),
 );
 

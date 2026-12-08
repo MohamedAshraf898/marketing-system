@@ -1278,11 +1278,15 @@ model Attendance {
   @@index([leaveRequestId])
 }
 
+/// A Pause in the working day (the person says why and when they'll be back). Paused time is excused: it is not
+/// worked time, but never counts as lateness or absence.
 model AttendanceBreak {
   id           String    @id @default(cuid())
   attendanceId String
   startAt      DateTime
   endAt        DateTime?
+  reason       String? // null on pauses an administrator typed in a correction
+  backAt       DateTime? // when the person said they'd be back
   createdAt    DateTime  @default(now())
 
   attendance Attendance @relation(fields: [attendanceId], references: [id], onDelete: Cascade)

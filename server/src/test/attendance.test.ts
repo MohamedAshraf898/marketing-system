@@ -36,6 +36,16 @@ describe('computeDay (pure)', () => {
   const d = (hm: string) => new Date(`2026-03-02T${hm}:00Z`);
   const base = { dateKey: '2026-03-02', remote: false, breaks: [], onLeave: false, holiday: false };
 
+  it('a pause is excused: worked + paused time decides a half day', () => {
+    const s: Schedule = { ...FALLBACK_SCHEDULE };
+    const d = (hm: string) => new Date(`2026-03-02T${hm}:00Z`);
+    const day = { dateKey: '2026-03-02', remote: false, onLeave: false, holiday: false, checkInAt: d('09:00'), checkOutAt: d('13:30') };
+    // 4h30 in, 1h paused -> 210 worked (< 240 minimum) but 270 with the pause: not a half day; real hours stay 210
+    expect(computeDay({ ...day, breaks: [{ startAt: d('10:00'), endAt: d('11:00') }] }, s)).toMatchObject({ workedMinutes: 210, breakMinutes: 60, status: 'PRESENT' });
+    // without the pause the same short day is a half day
+    expect(computeDay({ ...day, checkOutAt: d('12:30'), breaks: [] }, s).status).toBe('HALF_DAY');
+  });
+
   it('on time within the grace period; expected = 8h - 1h break', () => {
     const r = computeDay({ ...base, checkInAt: d('09:08'), checkOutAt: d('17:00') }, s);
     expect(r).toMatchObject({ status: 'PRESENT', lateMinutes: 0, workedMinutes: 472, expectedMinutes: 420, overtimeMinutes: 52, earlyLeaveMinutes: 0, open: false });
@@ -114,11 +124,21 @@ describe('check in / breaks / check out', () => {
     expect(await prisma.attendance.count({ where: { userId: w.teamA.id } })).toBe(1);
   });
 
-  it('breaks: start, no double start, end; worked excludes the break', async () => {
+  it('pause: needs a reason and a return time, tells the account manager; no double start; worked excludes it', async () => {
     at('2026-03-02T12:00:00Z');
-    expect((await teamA.post('/api/attendance/break/start').send({})).status).toBe(201);
+    await prisma.client.update({ where: { id: w.clientA.id }, data: { accountManagerId: w.teamB.id } });
+    expect((await teamA.post('/api/attendance/break/start').send({})).status).toBe(400);
+    expect((await teamA.post('/api/attendance/break/start').send({ reason: 'Doctor', backAt: '2026-03-02T11:00:00Z' })).body.error.fields.backAt).toBe('invalid'); // in the past
+    expect((await teamA.post('/api/attendance/break/start').send({ reason: 'Doctor', backAt: '2026-03-04T11:00:00Z' })).body.error.fields.backAt).toBe('invalid'); // past the day
+    const p = await teamA.post('/api/attendance/break/start').send({ reason: 'Doctor appointment', backAt: '2026-03-02T12:45:00Z' });
+    expect(p.status).toBe(201);
+    expect(p.body.item.breaks[0]).toMatchObject({ reason: 'Doctor appointment', backAt: '2026-03-02T12:45:00.000Z', endAt: null });
+    const n = await prisma.notification.findFirst({ where: { userId: w.teamB.id, type: 'ATTENDANCE_PAUSED' } });
+    expect(JSON.parse(n!.data!)).toMatchObject({ reason: 'Doctor appointment', until: '12:45' });
+    expect(await prisma.notification.count({ where: { userId: w.admin.id, type: 'ATTENDANCE_PAUSED' } })).toBe(0); // the manager, not every admin
+    await prisma.client.update({ where: { id: w.clientA.id }, data: { accountManagerId: null } });
     at('2026-03-02T12:05:00Z');
-    expect((await teamA.post('/api/attendance/break/start').send({})).body.error.code).toBe('BREAK_ALREADY_STARTED');
+    expect((await teamA.post('/api/attendance/break/start').send({ reason: 'again', backAt: '2026-03-02T13:00:00Z' })).body.error.code).toBe('BREAK_ALREADY_STARTED');
     const today = await teamA.get('/api/attendance/today');
     expect(today.body.item).toMatchObject({ onBreak: true, presence: 'ON_BREAK' });
     at('2026-03-02T12:45:00Z');

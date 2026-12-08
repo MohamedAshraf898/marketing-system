@@ -115,7 +115,7 @@ export function JobBookPage() {
                   <dl className="space-y-2 text-sm">
                     <div className="flex justify-between gap-4"><dt className="text-zinc-500">{t('jobBook.days')}</dt><dd className="text-end font-medium text-zinc-800">{b.schedule.workDays.map(dayName).join(locale === 'ar' ? '، ' : ', ')}</dd></div>
                     <div className="flex justify-between gap-4"><dt className="text-zinc-500">{t('jobBook.hours')}</dt><dd dir="ltr" className="font-medium tabular text-zinc-800">{b.schedule.startTime} – {b.schedule.endTime}</dd></div>
-                    <p className="text-xs text-zinc-500">{t('jobBook.break', { n: fmt.number(b.schedule.breakMinutes) })} · {b.schedule.timezone}</p>
+                    <p className="text-xs text-zinc-500">{b.schedule.breakMinutes > 0 ? `${t('jobBook.break', { n: fmt.number(b.schedule.breakMinutes) })} · ` : ''}{b.schedule.timezone}</p>
                   </dl>
                 )}
               </CardBody>
