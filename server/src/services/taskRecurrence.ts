@@ -91,7 +91,7 @@ async function createOccurrence(sourceId: string, occurrence: string): Promise<s
   try {
     const id = await insertTask(prisma, {
       title: src.title, description: src.description, priority: src.priority, status: 'TODO', customStatusId: status.customStatusId,
-      startDate: span !== null ? new Date(due.getTime() - span) : null, dueDate: due, estimatedHours: src.estimatedHours, visibility: src.visibility,
+      startDate: span !== null ? new Date(due.getTime() - span) : null, dueDate: due, dueTime: src.dueTime, estimatedHours: src.estimatedHours, visibility: src.visibility,
       links: { clientId: src.clientId, projectId: src.projectId, campaignId: src.campaignId, listId: src.listId, spaceId: src.list?.spaceId ?? null, parentId: src.parentId, depth: src.depth },
       deliverableId: null, requestId: src.requestId, reviewerId: src.reviewerId, reviewer2Id: src.reviewer2Id,
       assigneeIds: src.assignees.map((a) => a.userId), primaryAssigneeId: src.assignedToId,

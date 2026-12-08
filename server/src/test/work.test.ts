@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { localDateKey } from '../lib/zoned';
 import { prisma } from '../db';
 import { hashPassword } from '../auth/password';
 import { DEFAULT_TEAM_PERMISSIONS } from '../../../shared/src/permissions';
@@ -16,6 +17,7 @@ let teamA2Id: string;
 let inactiveId: string;
 
 const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+const cairoToday = () => localDateKey(new Date(), 'Africa/Cairo');
 const ids = (body: { items: Array<{ id: string }> }) => body.items.map((i) => i.id);
 
 async function setPerms(userId: string, perms: string[] | null) {
@@ -688,7 +690,7 @@ describe('tasks: filters, overdue, calendar range, summary', () => {
     };
     await mk('late', { title: 'Filter late', dueDate: day(-3), assignedToId: w.teamA.id, priority: 'URGENT' });
     await mk('lateDone', { title: 'Filter late but done', dueDate: day(-2), status: 'DONE', assignedToId: w.teamA.id });
-    await mk('today', { title: 'Filter today', dueDate: day(0), assignedToId: w.teamA.id });
+    await mk('today', { title: 'Filter today', dueDate: cairoToday(), dueTime: '23:59', assignedToId: w.teamA.id });
     await mk('soon', { title: 'Filter soon', dueDate: day(4), assignedToId: w.teamA.id, priority: 'LOW' });
     await mk('far', { title: 'Filter far', dueDate: day(60) });
     await mk('undated', { title: 'Filter undated' });
@@ -697,12 +699,12 @@ describe('tasks: filters, overdue, calendar range, summary', () => {
 
   const f = async (qs: string, agent: Agent = admin) => ids((await agent.get(`/api/tasks?pageSize=100&q=Filter&${qs}`)).body);
 
-  it('overdue = due before today and not DONE (date-only, UTC)', async () => {
+  it('overdue = past its due date + hour (Cairo) and not DONE', async () => {
     expect(await f('overdue=1')).toEqual([created.late]);
     const row = (await admin.get(`/api/tasks?q=Filter late`)).body.items;
     expect(row.find((r: { id: string }) => r.id === created.late).overdue).toBe(true);
     expect(row.find((r: { id: string }) => r.id === created.lateDone).overdue).toBe(false);
-    expect((await admin.get(`/api/tasks?q=Filter today`)).body.items[0].overdue).toBe(false); // due today is not overdue
+    expect((await admin.get(`/api/tasks?q=Filter today`)).body.items[0].overdue).toBe(false); // due later today is not overdue yet
   });
 
   it('filters: status, priority, mine, unassigned, assignedToId, client, project', async () => {
@@ -732,7 +734,7 @@ describe('tasks: filters, overdue, calendar range, summary', () => {
   it('calendar range: dueFrom / dueTo (inclusive), max 100 days, valid dates', async () => {
     const r = await f(`dueFrom=${day(-3)}&dueTo=${day(4)}`);
     expect(r.sort()).toEqual([created.late, created.lateDone, created.today, created.soon].sort());
-    expect(await f(`dueFrom=${day(0)}&dueTo=${day(0)}`)).toEqual([created.today]);
+    expect(await f(`dueFrom=${cairoToday()}&dueTo=${cairoToday()}`)).toEqual([created.today]);
     expect((await admin.get(`/api/tasks?dueFrom=${day(0)}&dueTo=${day(101)}`)).status).toBe(400);
     expect((await admin.get(`/api/tasks?dueFrom=${day(0)}&dueTo=${day(100)}`)).status).toBe(200);
     expect((await admin.get(`/api/tasks?dueFrom=${day(5)}&dueTo=${day(0)}`)).status).toBe(400);

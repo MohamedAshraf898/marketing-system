@@ -2,6 +2,7 @@
 //
 // This is a CAPACITY indicator (how much planned work sits on a person compared with their weekly hours), NOT a
 // performance score: people are listed alphabetically and never ranked by productivity.
+import { isPastDue } from '../services/taskDue';
 import { Router, type Request } from 'express';
 import type { Prisma } from '@prisma/client';
 import { ACTIVE_PROJECT_STATUSES } from '../../../shared/src/enums';
@@ -82,7 +83,7 @@ workloadRouter.get(
       // open tasks the caller may see. A colleague's task the caller has no access to is not counted (no leaking of hidden work).
       prisma.task.findMany({
         where: and<Prisma.TaskWhereInput>(workFilter, anyOf, { status: { not: 'DONE' } }),
-        select: { ...assigneeSelect, dueDate: true, estimatedHours: true, actualHours: true },
+        select: { ...assigneeSelect, dueDate: true, dueTime: true, estimatedHours: true, actualHours: true },
         take: TASK_CAP,
       }),
       prisma.task.findMany({
@@ -120,7 +121,7 @@ workloadRouter.get(
         const a = acc.get(key) ?? blank();
         a.open += 1;
         if (t.dueDate) {
-          if (t.dueDate < w.today) a.overdue += 1;
+          if (isPastDue(t)) a.overdue += 1;
           if (t.dueDate >= w.today && t.dueDate < tomorrow) a.dueToday += 1;
           if (t.dueDate >= w.from && t.dueDate <= w.to) a.dueInWindow += 1;
           // Planned hours = REMAINING estimate (estimatedHours - hours already logged, never below 0) of open tasks that are
@@ -195,7 +196,7 @@ workloadRouter.get(
     const rows = await prisma.task.findMany({
       where: and<Prisma.TaskWhereInput>(taskWhere(scope), assignedTo(userId), { archivedAt: null, status: { not: 'DONE' } }),
       select: {
-        id: true, title: true, status: true, priority: true, dueDate: true, estimatedHours: true, actualHours: true,
+        id: true, title: true, status: true, priority: true, dueDate: true, dueTime: true, estimatedHours: true, actualHours: true,
         project: { select: { id: true, name: true } }, client: { select: { id: true, companyName: true } },
       },
       take: 500,
@@ -206,7 +207,7 @@ workloadRouter.get(
     const today = dayStartMs(Date.now(), 0);
     res.json({
       user: { id: member.id, name: member.name, role: member.role, jobTitle: member.jobTitle, avatar: member.avatar },
-      items: rows.map((t) => ({ ...t, overdue: !!t.dueDate && t.dueDate.getTime() < today })),
+      items: rows.map((t) => ({ ...t, overdue: isPastDue(t) })),
     });
   }),
 );

@@ -24,7 +24,7 @@ export function TaskFormModal({ open, onClose, defaultClientId, defaultProjectId
   const [f, setF] = useState({
     title: '', description: '', listId: defaultListId ?? '',
     clientId: defaultClientId ?? '', projectId: defaultProjectId ?? '', campaignId: '',
-    assigneeIds: [] as string[], priority: 'NORMAL' as (typeof PRIORITIES)[number], startDate: '', dueDate: '', estimatedHours: '',
+    assigneeIds: [] as string[], priority: 'NORMAL' as (typeof PRIORITIES)[number], startDate: '', dueDate: '', dueTime: '', estimatedHours: '',
     visibility: 'INTERNAL' as (typeof TASK_VISIBILITIES)[number], tags: [] as string[], workType: '', units: '',
   });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
@@ -47,7 +47,7 @@ export function TaskFormModal({ open, onClose, defaultClientId, defaultProjectId
       projectId: parentId || list?.projectId ? undefined : f.projectId || null,
       clientId: parentId || listFixesClient || f.projectId ? undefined : (f.clientId || null),
       campaignId: parentId ? undefined : f.campaignId || null,
-      assigneeIds: f.assigneeIds, priority: f.priority, startDate: f.startDate || null, dueDate: f.dueDate || null,
+      assigneeIds: f.assigneeIds, priority: f.priority, startDate: f.startDate || null, dueDate: f.dueDate || null, dueTime: (f.dueDate && f.dueTime) || null,
       estimatedHours: f.estimatedHours !== '' ? Number(f.estimatedHours) : null, visibility: f.visibility, tags: f.tags,
       workType: f.workType || null, units: f.units !== '' ? Number(f.units) : null,
       ...(defaultStatus ? { status: defaultStatus } : {}),
@@ -113,7 +113,12 @@ export function TaskFormModal({ open, onClose, defaultClientId, defaultProjectId
         <Field label={t('common.priority')}>{(id) => <Select id={id} value={f.priority} onChange={(e) => set('priority', e.target.value as typeof f.priority)}>{PRIORITIES.map((s) => <option key={s} value={s}>{label('priority', s)}</option>)}</Select>}</Field>
         <Field label={t('tasks.visibility')} hint={t('tasks.visibilityHint')} error={err('visibility')}>{(id) => <Select id={id} value={f.visibility} onChange={(e) => set('visibility', e.target.value as typeof f.visibility)}>{TASK_VISIBILITIES.map((s) => <option key={s} value={s}>{label('taskVisibility', s)}</option>)}</Select>}</Field>
         <Field label={t('tasks.startDate')} hint={t('common.optional')} error={err('startDate')}>{(id) => <Input id={id} type="date" value={f.startDate} onChange={(e) => set('startDate', e.target.value)} />}</Field>
-        <Field label={t('common.dueDate')} required={needsPlan} error={err('dueDate')} hint={needsPlan ? undefined : t('common.optional')}>{(id) => <Input id={id} type="date" value={f.dueDate} min={f.startDate || undefined} onChange={(e) => set('dueDate', e.target.value)} invalid={!!errs.dueDate} />}</Field>
+        <Field label={t('common.dueDate')} required={needsPlan} error={err('dueDate')} hint={needsPlan ? undefined : t('common.optional')}>{(id) => (
+          <div className="flex gap-2">
+            <Input id={id} type="date" value={f.dueDate} min={f.startDate || undefined} onChange={(e) => set('dueDate', e.target.value)} invalid={!!errs.dueDate} className="min-w-0 flex-1" />
+            <Input type="time" aria-label={t('tasks.dueTime')} value={f.dueTime} disabled={!f.dueDate} onChange={(e) => set('dueTime', e.target.value)} className="w-28 shrink-0" dir="ltr" />
+          </div>
+        )}</Field>
         <Field label={t('work.task.estimatedHours')} error={err('estimatedHours')} hint={t('common.optional')}>{(id) => <Input id={id} type="number" min={0} step="0.25" dir="ltr" value={f.estimatedHours} onChange={(e) => set('estimatedHours', e.target.value)} invalid={!!errs.estimatedHours} className="text-start" />}</Field>
         <Field label={t('cat.workType')} hint={t('common.optional')} error={err('workType')}>{(id) => <Select id={id} value={f.workType} onChange={(e) => set('workType', e.target.value)}><option value="">{t('cat.noWorkType')}</option>{WORK_TYPES.map((w) => <option key={w} value={w}>{label('workType', w)}</option>)}</Select>}</Field>
         <Field label={t('cat.units')} hint={t('cat.unitsHint')} error={err('units')}>{(id) => <Input id={id} type="number" min={0} step="0.5" dir="ltr" placeholder="1" value={f.units} onChange={(e) => set('units', e.target.value)} className="text-start" />}</Field>

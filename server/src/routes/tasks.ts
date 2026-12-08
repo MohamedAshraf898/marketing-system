@@ -2,6 +2,7 @@
 // Tasks are agency work. Every route needs a staff permission (CLIENT users hold none => 403) and every query goes through
 // taskWhere(scope), which matches nothing for a CLIENT (defence in depth). Clients reach the few tasks shared with them
 // only through routes/clientTasks.ts.
+import { pastDueWhere } from '../services/taskDue';
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
@@ -32,6 +33,8 @@ export const tasksRouter = Router();
 tasksRouter.use(authenticate, requirePerm('tasks.view'));
 
 const dateStr = z.string().refine(isDateOnly, { message: 'invalid_date' }).transform(parseDateOnly);
+/** Hour the task is due, "HH:MM" (Cairo time). */
+const hmStr = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'invalid_time');
 const text = (max: number) => z.string().trim().max(max).transform((v) => (v === '' ? null : v));
 const hours = z.number().min(0).max(10_000).transform(round2);
 const idField = z.string().min(1).max(64);
@@ -59,6 +62,7 @@ const createSchema = z
     visibility: z.enum(TASK_VISIBILITIES).default('INTERNAL'),
     startDate: dateStr.nullish(),
     dueDate: dateStr.nullish(),
+    dueTime: hmStr.nullish(),
     estimatedHours: hours.nullish(),
     tags: tagList.optional(),
     blockOnDependencies: z.boolean().optional(),
@@ -89,6 +93,7 @@ const updateSchema = z
     visibility: z.enum(TASK_VISIBILITIES),
     startDate: dateStr.nullable(),
     dueDate: dateStr.nullable(),
+    dueTime: hmStr.nullable(),
     estimatedHours: hours.nullable(),
     tags: tagList,
     blockOnDependencies: z.boolean(),
@@ -219,7 +224,7 @@ function taskFilters(query: Request['query'], me: string, forceMine = false): Ar
     start.from || start.to ? { startDate: { ...(start.from ? { gte: start.from } : {}), ...(start.to ? { lte: start.to } : {}) } } : undefined,
     done.from || done.to ? { completedAt: { ...(done.from ? { gte: done.from } : {}), ...(done.to ? { lte: done.to } : {}) } } : undefined,
     any.from && any.to ? { OR: [{ dueDate: { gte: any.from, lte: any.to } }, { startDate: { gte: any.from, lte: any.to } }] } : undefined,
-    qs(query, 'overdue') === '1' ? { dueDate: { lt: todayUtc() }, status: { not: 'DONE' } } : undefined,
+    qs(query, 'overdue') === '1' ? { ...pastDueWhere(), status: { not: 'DONE' } } : undefined,
     q ? taskSearch(q) : undefined,
   ];
 }
@@ -329,7 +334,7 @@ tasksRouter.get(
     const base = and<Prisma.TaskWhereInput>(taskWhere(scope), { archivedAt: null }, assignedTo(user.id));
     const open = (extra: Prisma.TaskWhereInput) => and<Prisma.TaskWhereInput>(base, { status: { not: 'DONE' } }, extra);
     const buckets = {
-      overdue: open({ dueDate: { lt: today } }),
+      overdue: open(pastDueWhere()),
       dueToday: open({ dueDate: { gte: today, lt: tomorrow } }),
       upcoming: open({ dueDate: { gte: tomorrow, lt: addDaysUtc(today, 8) } }),
       highPriority: open({ priority: 'HIGH' }),
@@ -379,7 +384,7 @@ tasksRouter.get(
     const where = and<Prisma.TaskWhereInput>(taskWhere(scope), ...taskFilters(req.query, user.id));
     const today = todayUtc();
     const openW = and<Prisma.TaskWhereInput>(where, { status: { not: 'DONE' } });
-    const overdueW = and<Prisma.TaskWhereInput>(where, { status: { not: 'DONE' }, dueDate: { lt: today } });
+    const overdueW = and<Prisma.TaskWhereInput>(where, { status: { not: 'DONE' }, ...pastDueWhere() });
     const doneW = and<Prisma.TaskWhereInput>(where, { status: 'DONE' });
     type G = { key: string | null; label: string | null; total: number; open: number; overdue: number; done: number };
     const merge = (lists: Array<Array<{ key: string | null; n: number }>>) => {
@@ -484,7 +489,7 @@ async function createTaskFor(ctx: Ctx, body: z.infer<typeof createSchema>, opts:
   const id = await prisma.$transaction((tx) =>
     insertTask(tx, {
       title: body.title, description: body.description ?? null, priority: body.priority, status: st.status ?? body.status, customStatusId: st.customStatusId,
-      startDate: body.startDate ?? null, dueDate: body.dueDate ?? null, estimatedHours: body.estimatedHours ?? null, visibility: body.visibility,
+      startDate: body.startDate ?? null, dueDate: body.dueDate ?? null, dueTime: body.dueDate ? (body.dueTime ?? null) : null, estimatedHours: body.estimatedHours ?? null, visibility: body.visibility,
       links, deliverableId: work.deliverableId ?? null, requestId: work.requestId ?? null, reviewerId: body.reviewerId ?? null, reviewer2Id: body.reviewer2Id ?? null,
       assigneeIds: assignees, primaryAssigneeId: body.assignedToId ?? null, tagNames: body.tags ?? [], blockOnDependencies: body.blockOnDependencies ?? false,
       createdById: ctx.user.id, fieldValues: values, workType: body.workType ?? null, units: body.units ?? null,
@@ -560,7 +565,7 @@ tasksRouter.post(
 
 // ───────────────────────── detail ─────────────────────────
 
-const depTaskSelect = { id: true, title: true, status: true, dueDate: true, assignedTo: { select: { id: true, name: true } } } satisfies Prisma.TaskSelect;
+const depTaskSelect = { id: true, title: true, status: true, dueDate: true, dueTime: true, assignedTo: { select: { id: true, name: true } } } satisfies Prisma.TaskSelect;
 
 tasksRouter.get(
   '/:id',

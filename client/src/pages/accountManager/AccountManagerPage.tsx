@@ -20,7 +20,7 @@ type ClientMini = { id: string; companyName: string } | null;
 type LoadIndicator = 'LOW' | 'BALANCED' | 'HIGH' | 'OVERLOADED';
 
 interface AmTask {
-  id: string; title: string; status: string; priority: string; dueDate: string | null; receivedAt: string | null; createdAt: string; updatedAt: string;
+  id: string; title: string; status: string; priority: string; dueDate: string | null; dueTime?: string | null; receivedAt: string | null; createdAt: string; updatedAt: string;
   client: ClientMini; assignees: Mini[];
 }
 interface AmComment {
@@ -143,13 +143,13 @@ export function AccountManagerPage() {
             <div className="space-y-6 xl:col-span-2">
               <div className="grid gap-6 lg:grid-cols-2">
                 <Section icon={AlarmClock} title={t('am.overdue')} count={d.overdue.length} tone="red">
-                  <TaskRows items={d.overdue} empty={t('am.noOverdue')} meta={(x) => <span className="text-rose-600">{t('am.dueOn', { date: fmt.date(x.dueDate) })}</span>} />
+                  <TaskRows items={d.overdue} empty={t('am.noOverdue')} meta={(x) => <span className="text-rose-600">{t('am.dueOn', { date: fmt.due(x.dueDate, x.dueTime) })}</span>} />
                 </Section>
                 <Section icon={Inbox} title={t('am.toReceive')} count={d.toReceive.length}>
                   <TaskRows items={d.toReceive} empty={t('am.noToReceive')} meta={(x) => t('am.assignedOn', { date: fmt.relative(x.createdAt) })} />
                 </Section>
                 <Section icon={Eye} title={t('am.inReview')} count={d.inReview.length}>
-                  <TaskRows items={d.inReview} empty={t('am.noInReview')} meta={(x) => (x.dueDate ? t('am.dueOn', { date: fmt.date(x.dueDate) }) : label('taskStatus', x.status))} />
+                  <TaskRows items={d.inReview} empty={t('am.noInReview')} meta={(x) => (x.dueDate ? t('am.dueOn', { date: fmt.due(x.dueDate, x.dueTime) }) : label('taskStatus', x.status))} />
                 </Section>
                 <Section icon={Send} title={t('am.pendingDeliverables')} count={d.pendingDeliverables.length}>
                   {d.pendingDeliverables.length === 0 ? <Empty text={t('am.noPendingDeliverables')} /> : d.pendingDeliverables.map((x) => (

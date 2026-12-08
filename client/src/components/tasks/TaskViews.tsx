@@ -67,7 +67,7 @@ function Row({ task, cols, onOpen, depth = 0, selected, onSelect }: { task: Task
         {cols.includes('priority') && <td className="px-3"><StatusBadge group="priority" value={task.priority} /></td>}
         {cols.includes('status') && <td className="px-3"><span className="inline-flex flex-wrap items-center gap-1.5"><TaskStatusPill status={task.status} custom={task.customStatus} /><ReceivedBadge task={task} /></span></td>}
         {cols.includes('startDate') && <td className="px-3 text-xs text-zinc-500 tabular">{task.startDate ? fmt.date(task.startDate) : '—'}</td>}
-        {cols.includes('dueDate') && <td className={cx('px-3 text-xs tabular', task.overdue ? 'font-medium text-rose-600' : 'text-zinc-500')}>{task.dueDate ? fmt.date(task.dueDate) : '—'}</td>}
+        {cols.includes('dueDate') && <td className={cx('px-3 text-xs tabular', task.overdue ? 'font-medium text-rose-600' : 'text-zinc-500')}>{fmt.due(task.dueDate, task.dueTime)}</td>}
         {cols.includes('tracked') && <td className="px-3 text-xs text-zinc-600 tabular">{task.actualHours ? hours(task.actualHours) : '—'}</td>}
         {cols.includes('estimate') && <td className="px-3 text-xs text-zinc-600 tabular">{hours(task.estimatedHours)}</td>}
         {cols.includes('list') && <td className="max-w-40 truncate px-3 text-xs text-zinc-500">{task.list?.name ?? '—'}</td>}
@@ -140,7 +140,7 @@ export function TaskTable({ items, cols, sort, dir, onSort, selected, onSelect, 
             <div className="min-w-0 flex-1">
               <p className="font-medium text-zinc-900">{task.title}</p>
               <p className="truncate text-xs text-zinc-500"><EntityTrail parts={[{ kind: 'client', id: task.client?.id, name: task.client?.companyName }, { kind: 'project', id: task.project?.id, name: task.project?.name }]} /></p>
-              <div className="mt-2 flex flex-wrap items-center gap-2"><TaskStatusPill status={task.status} custom={task.customStatus} /><ReceivedBadge task={task} /><StatusBadge group="priority" value={task.priority} />{task.dueDate && <span className={cx('text-xs tabular', task.overdue ? 'text-rose-600' : 'text-zinc-500')}>{fmt.date(task.dueDate)}</span>}<span className="ms-auto"><AssigneeStack task={task} /></span></div>
+              <div className="mt-2 flex flex-wrap items-center gap-2"><TaskStatusPill status={task.status} custom={task.customStatus} /><ReceivedBadge task={task} /><StatusBadge group="priority" value={task.priority} />{task.dueDate && <span className={cx('text-xs tabular', task.overdue ? 'text-rose-600' : 'text-zinc-500')}>{fmt.due(task.dueDate, task.dueTime)}</span>}<span className="ms-auto"><AssigneeStack task={task} /></span></div>
             </div>
           </li>
         ))}
@@ -191,7 +191,7 @@ function BoardCard({ task, onOpen }: { task: Task; onOpen: () => void }) {
       {task.tags.length > 0 && <div className="mt-1.5 flex flex-wrap gap-1">{task.tags.slice(0, 3).map((tg) => <span key={tg.id} className="rounded-full px-1.5 py-0.5 text-[10px] font-medium" style={{ backgroundColor: `${tg.color}22`, color: tg.color }}>{tg.name}</span>)}</div>}
       <div className="mt-2 flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5"><AssigneeStack task={task} max={2} /><StatusBadge group="priority" value={task.priority} className="!px-1.5 !py-0.5 text-[10px]" /><ReceivedBadge task={task} compact /></span>
-        {task.dueDate && <span className={task.overdue ? 'text-[11px] font-medium text-rose-600' : 'text-[11px] text-zinc-500'}>{fmt.date(task.dueDate)}</span>}
+        {task.dueDate && <span className={task.overdue ? 'text-[11px] font-medium text-rose-600' : 'text-[11px] text-zinc-500'}>{fmt.due(task.dueDate, task.dueTime)}</span>}
       </div>
       <div className="mt-1.5 flex items-center gap-2 text-[11px] text-zinc-400">
         {task.subtaskCount > 0 && <span className="inline-flex items-center gap-0.5"><GitBranch className="size-3" />{task.subtaskCounts.done}/{task.subtaskCounts.total}</span>}
@@ -394,7 +394,7 @@ export function TaskTimeline({ filters, onOpen }: { filters: Record<string, stri
                 })}
               </svg>
               {bars.map(({ tk, row, x, w }) => (
-                <button key={tk.id} type="button" onClick={() => onOpen(tk.id)} title={`${tk.title} · ${tk.startDate ? fmt.date(tk.startDate) : '—'} → ${tk.dueDate ? fmt.date(tk.dueDate) : '—'}`}
+                <button key={tk.id} type="button" onClick={() => onOpen(tk.id)} title={`${tk.title} · ${tk.startDate ? fmt.date(tk.startDate) : '—'} → ${fmt.due(tk.dueDate, tk.dueTime)}`}
                   className={cx('absolute flex items-center overflow-hidden rounded-md px-2 text-[11px] font-medium text-white shadow-sm transition hover:brightness-110', tk.overdue ? 'bg-rose-500' : tk.status === 'DONE' ? 'bg-emerald-500' : tk.status === 'IN_PROGRESS' ? 'bg-sky-500' : tk.status === 'REVIEW' ? 'bg-violet-500' : tk.status === 'BLOCKED' ? 'bg-rose-400' : 'bg-zinc-400')}
                   style={{ left: x + 2, width: w - 4, top: row * ROW_H + 7, height: ROW_H - 14 }}>
                   <span className="truncate">{w > 60 ? tk.title : ''}</span>

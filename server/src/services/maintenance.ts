@@ -5,6 +5,7 @@
 // The job is idempotent: a second run right after the first changes nothing and creates no notification, because
 //   - status transitions only fire for rows that still have the old status, and
 //   - every notification is de-duplicated (same user + type + entity within 24 hours).
+import { taskDeadline } from './taskDue';
 import { prisma } from '../db';
 import { closePastDays } from './attendance';
 import { audit } from './audit';
@@ -90,7 +91,7 @@ async function taskStep(r: MaintenanceResult): Promise<void> {
   const tasks = await prisma.task.findMany({
     where: { status: { not: 'DONE' }, assignedToId: { not: null }, dueDate: { not: null, lte: new Date(now + 2 * 86_400_000) }, assignedTo: { is: { status: 'ACTIVE' } } },
     select: {
-      id: true, title: true, dueDate: true, assignedToId: true, archivedAt: true,
+      id: true, title: true, dueDate: true, dueTime: true, assignedToId: true, archivedAt: true,
       assignedTo: { select: { name: true } },
       client: { select: { companyName: true, accountManagerId: true, accountManager: { select: { status: true } } } },
     },
@@ -98,8 +99,7 @@ async function taskStep(r: MaintenanceResult): Promise<void> {
   let admins: string[] | null = null; // loaded once, only when some task is overdue
   for (const t of tasks) {
     if (!t.dueDate || !t.assignedToId) continue;
-    const dateOnly = t.dueDate.getTime() % 86_400_000 === 0;
-    const dueAt = dateOnly ? t.dueDate.getTime() + 86_400_000 - 1 : t.dueDate.getTime();
+    const dueAt = taskDeadline(t)!.getTime();
     let type: 'TASK_DUE_SOON' | 'TASK_OVERDUE' | null = null;
     if (dueAt < now) type = 'TASK_OVERDUE';
     else if (dueAt <= now + 24 * 3_600_000) type = 'TASK_DUE_SOON';

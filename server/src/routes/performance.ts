@@ -3,6 +3,7 @@
 // Transparent numbers per person over a period - no hidden score. A person is flagged "needs attention" only by
 // simple, visible rules (many overdue tasks, low on-time rate, frequent late arrivals, far over / under capacity),
 // and each flag says which rule fired, so the manager can talk to the person about something concrete.
+import { doneOnTime, isPastDue } from '../services/taskDue';
 import { Router } from 'express';
 import { authenticate } from '../auth/middleware';
 import { requirePerm } from '../authz/permissions';
@@ -43,7 +44,7 @@ performanceRouter.get(
     const [assigned, time, attendance, approvals] = await Promise.all([
       prisma.taskAssignee.findMany({
         where: { userId: { in: ids }, task: { archivedAt: null, OR: [{ completedAt: { gte: from, lte: to } }, { status: { not: 'DONE' } }] } },
-        select: { userId: true, task: { select: { status: true, dueDate: true, completedAt: true } } },
+        select: { userId: true, task: { select: { status: true, dueDate: true, dueTime: true, completedAt: true } } },
       }),
       prisma.timeEntry.groupBy({ by: ['userId'], where: { userId: { in: ids }, endedAt: { not: null }, startedAt: { gte: from, lte: to } }, _sum: { durationSec: true } }),
       prisma.attendance.findMany({ where: { userId: { in: ids }, date: { gte: from, lte: to } }, select: { userId: true, status: true, lateMinutes: true, workedMinutes: true } }),
@@ -57,9 +58,9 @@ performanceRouter.get(
     const items = people.map((p) => {
       const mine = assigned.filter((a) => a.userId === p.id).map((a) => a.task);
       const done = mine.filter((t) => t.completedAt && t.completedAt >= from && t.completedAt <= to);
-      const onTime = done.filter((t) => !t.dueDate || t.completedAt!.getTime() <= t.dueDate.getTime() + DAY - 1).length;
+      const onTime = done.filter((t) => doneOnTime(t, t.completedAt!)).length;
       const open = mine.filter((t) => t.status !== 'DONE');
-      const overdue = open.filter((t) => t.dueDate && t.dueDate < todayDate).length;
+      const overdue = open.filter((t) => isPastDue(t)).length;
       const hours = round2((time.find((x) => x.userId === p.id)?._sum.durationSec ?? 0) / 3600);
       const capacity = round2((p.weeklyCapacityHours * days) / 7); // contracted weekly hours spread over the period
       const att = attendance.filter((a) => a.userId === p.id);

@@ -29,7 +29,7 @@ const clientOnly = (req: Request, _res: Response, next: NextFunction) => {
 clientTasksRouter.use(authenticate, clientOnly);
 
 const select = {
-  id: true, title: true, description: true, status: true, priority: true, startDate: true, dueDate: true, completedAt: true, createdAt: true, updatedAt: true, parentId: true,
+  id: true, title: true, description: true, status: true, priority: true, startDate: true, dueDate: true, dueTime: true, completedAt: true, createdAt: true, updatedAt: true, parentId: true,
   project: { select: { id: true, name: true } },
 } satisfies Prisma.TaskSelect;
 type Row = Prisma.TaskGetPayload<{ select: typeof select }>;
@@ -59,7 +59,7 @@ async function progressOf(ids: string[], scopeWhere: Prisma.TaskWhereInput) {
 const dto = (t: Row, p: { done: number; total: number; comments: number }, today = todayUtc()) => ({
   id: t.id, title: t.title, description: t.description, status: t.status, priority: t.priority, startDate: t.startDate, dueDate: t.dueDate,
   completedAt: t.completedAt, createdAt: t.createdAt, updatedAt: t.updatedAt, project: t.project, parentId: t.parentId,
-  overdue: isTaskOverdue(t, today), subtasks: { done: p.done, total: p.total }, commentCount: p.comments,
+  overdue: isTaskOverdue(t), subtasks: { done: p.done, total: p.total }, commentCount: p.comments,
 });
 
 clientTasksRouter.get(

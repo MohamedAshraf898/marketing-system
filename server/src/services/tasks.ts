@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { isPastDue, pastDueWhere } from './taskDue';
 import { TASK_STATUSES, type TaskStatus } from '../../../shared/src/enums';
 import { campaignWhere, deliverableWhere, projectWhere, requestWhere, spaceWhere, taskWhere, type Scope } from '../authz/scope';
 import { prisma } from '../db';
@@ -80,7 +81,7 @@ export function taskAccess(scope: Scope, t: AccessInput): TaskAccess {
   };
 }
 
-export const isTaskOverdue = (t: { dueDate: Date | null; status: TaskStatus }, today = todayUtc()) => !!t.dueDate && t.dueDate < today && t.status !== 'DONE';
+export const isTaskOverdue = (t: { dueDate: Date | null; dueTime?: string | null; status: TaskStatus }, now = new Date()) => t.status !== 'DONE' && isPastDue(t, now);
 
 export interface ChecklistProgress { done: number; total: number }
 export interface TaskMeta { checklist: ChecklistProgress; subtasks: ChecklistProgress; blockedBy: number }
@@ -134,7 +135,7 @@ export function taskDto(t: TaskRow, meta: TaskMeta | ChecklistProgress, scope: S
     tags: tagLinks.map((l) => l.tag),
     recurrence,
     recurring: !!recurrence?.active,
-    overdue: isTaskOverdue(t, today),
+    overdue: isTaskOverdue(t),
     checklist: m.checklist,
     subtaskCounts: m.subtasks,
     blocked: m.blockedBy > 0,
@@ -325,7 +326,7 @@ export async function taskSummary(scope: Scope, extra?: Prisma.TaskWhereInput): 
   const open: Prisma.TaskWhereInput = { status: { not: 'DONE' } };
   const [rows, overdue, dueToday, dueThisWeek] = await Promise.all([
     prisma.task.groupBy({ by: ['status'], where: base, _count: { _all: true } }),
-    prisma.task.count({ where: and<Prisma.TaskWhereInput>(base, open, { dueDate: { lt: today } }) }),
+    prisma.task.count({ where: and<Prisma.TaskWhereInput>(base, open, pastDueWhere()) }),
     prisma.task.count({ where: and<Prisma.TaskWhereInput>(base, open, { dueDate: { gte: today, lt: addDaysUtc(today, 1) } }) }),
     // "this week" = the next 7 days including today
     prisma.task.count({ where: and<Prisma.TaskWhereInput>(base, open, { dueDate: { gte: today, lt: addDaysUtc(today, 7) } }) }),

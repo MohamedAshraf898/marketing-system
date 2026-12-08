@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { localDateKey, localMinuteOfDay } from '../lib/zoned';
 import { prisma } from '../db';
 import { hashPassword } from '../auth/password';
 import { createWithNumber } from '../services/finance';
@@ -552,15 +553,23 @@ describe('maintenance job', () => {
   });
 
   it('task reminders: due soon / overdue once per task, assignee only, done tasks skipped', async () => {
-    const mkT = (title: string, dueDate: Date | null, extra: Record<string, unknown> = {}) =>
-      prisma.task.create({ data: { title, clientId: w.clientA.id, assignedToId: w.teamA.id, dueDate, ...extra } });
-    const soon = await mkT('soon', new Date(Date.now() + 5 * 3_600_000));
-    const late = await mkT('late', new Date(Date.now() - 5 * 3_600_000));
-    const lateDay = await mkT('lateDay', dateOnly(-2));
-    const todayDateOnly = await mkT('todayDateOnly', dateOnly(0)); // "end of today" -> due soon, not overdue
-    const far = await mkT('far', new Date(Date.now() + 10 * DAY));
-    const done = await mkT('done', new Date(Date.now() - 5 * 3_600_000), { status: 'DONE' });
-    const nobody = await mkT('nobody', new Date(Date.now() - 5 * 3_600_000), { assignedToId: null });
+    // a due date + an hour of the day in Cairo (what the app stores); `at` is the instant it should be due
+    const due = (at: Date) => {
+      const key = localDateKey(at, 'Africa/Cairo');
+      const m = localMinuteOfDay(at, 'Africa/Cairo');
+      return { dueDate: new Date(`${key}T00:00:00.000Z`), dueTime: `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` };
+    };
+    const mkT = (title: string, d: { dueDate: Date | null; dueTime?: string | null }, extra: Record<string, unknown> = {}) =>
+      prisma.task.create({ data: { title, clientId: w.clientA.id, assignedToId: w.teamA.id, ...d, ...extra } });
+    const soon = await mkT('soon', due(new Date(Date.now() + 5 * 3_600_000)));
+    const late = await mkT('late', due(new Date(Date.now() - 5 * 3_600_000)));
+    const lateDay = await mkT('lateDay', { dueDate: dateOnly(-2) });
+    // no hour -> due at 6 PM Cairo: the next 6 PM is always within 24 hours -> due soon, not overdue
+    const next6pm = localMinuteOfDay(new Date(), 'Africa/Cairo') < 18 * 60 ? new Date() : new Date(Date.now() + DAY);
+    const todayDateOnly = await mkT('todayDateOnly', { dueDate: new Date(`${localDateKey(next6pm, 'Africa/Cairo')}T00:00:00.000Z`) });
+    const far = await mkT('far', due(new Date(Date.now() + 10 * DAY)));
+    const done = await mkT('done', due(new Date(Date.now() - 5 * 3_600_000)), { status: 'DONE' });
+    const nobody = await mkT('nobody', due(new Date(Date.now() - 5 * 3_600_000)), { assignedToId: null });
 
     await runMaintenance();
     await runMaintenance();

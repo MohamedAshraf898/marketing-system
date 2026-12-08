@@ -10,6 +10,7 @@ export const catalogTasksEn = {
   'tasks.act.received': 'marked the task as received',
   'auditAction.TASK_RECEIVED': 'Task received', 'auditAction.TASK_MOVED': 'Task moved', 'auditAction.TASK_REVIEW_PASSED': 'First review passed',
   'tasks.act.moved': 'moved it from {from} to {to}', 'tasks.act.reviewPassed': 'approved the first review; it went on to the second reviewer',
+  'tasks.dueTime': 'Due time', 'tasks.dueTimeDefault': 'No hour set: due at 6:00 PM',
   'tasks.pickProjectToMove': 'Pick this client\'s project to move the task here',
   'notif.TASK_RECEIVED': '{by} received "{title}"',
   'notif.TASK_NOT_RECEIVED': '"{title}" was assigned to {assignee} more than 4 hours ago and is still not received',

@@ -1,5 +1,6 @@
 // Task writes shared by the tasks route, bulk actions, templates, recurring tasks and automations, so that every path
 // enforces the same rules and produces the same audit trail / notifications / automation triggers.
+import { isPastDue } from './taskDue';
 import type { Prisma, Priority, TaskStatus, TaskVisibility } from '@prisma/client';
 import { prisma } from '../db';
 import type { Ctx } from '../lib/context';
@@ -39,6 +40,7 @@ export interface NewTask {
   customStatusId: string | null;
   startDate: Date | null;
   dueDate: Date | null;
+  dueTime?: string | null;
   estimatedHours: number | null;
   visibility: TaskVisibility;
   links: TaskLinks;
@@ -72,6 +74,7 @@ export async function insertTask(db: Db, t: NewTask): Promise<string> {
       customStatusId: t.customStatusId,
       startDate: t.startDate,
       dueDate: t.dueDate,
+      dueTime: t.dueDate ? (t.dueTime ?? null) : null,
       completedAt: t.status === 'DONE' ? new Date() : null,
       estimatedHours: t.estimatedHours,
       visibility: t.visibility,
@@ -132,6 +135,7 @@ export interface TaskPatch {
   customStatusId?: string | null;
   startDate?: Date | null;
   dueDate?: Date | null;
+  dueTime?: string | null;
   estimatedHours?: number | null;
   visibility?: TaskVisibility;
   listId?: string | null;
@@ -156,7 +160,7 @@ export interface TaskPatch {
 
 /** Fields that need `tasks.edit_all` or being the creator. Everything else only needs "may work on it". */
 const PLANNING_FIELDS: Array<keyof TaskPatch> = [
-  'title', 'priority', 'startDate', 'dueDate', 'assignedToId', 'assigneeIds', 'addAssigneeIds', 'reviewerId', 'reviewer2Id', 'projectId', 'campaignId', 'listId',
+  'title', 'priority', 'startDate', 'dueDate', 'dueTime', 'assignedToId', 'assigneeIds', 'addAssigneeIds', 'reviewerId', 'reviewer2Id', 'projectId', 'campaignId', 'listId',
   'parentId', 'estimatedHours', 'visibility', 'deliverableId', 'requestId', 'blockOnDependencies', 'archived',
   'workType', 'units',
 ];
@@ -316,6 +320,8 @@ export async function applyTaskPatch(ctx: Ctx, existing: TaskRow, body: TaskPatc
   const startDate = body.startDate !== undefined ? body.startDate : existing.startDate;
   const dueDate = body.dueDate !== undefined ? body.dueDate : existing.dueDate;
   if (startDate && dueDate && dueDate < startDate) throw Errors.validation({ dueDate: 'end_before_start' });
+  const dueTime = dueDate ? (body.dueTime !== undefined ? body.dueTime : existing.dueTime) : null; // no date, no hour
+  const dueChanged = !same(existing.dueDate, dueDate) || (existing.dueTime ?? null) !== dueTime;
   const visibility = body.visibility ?? existing.visibility;
   if (visibility === 'CLIENT_VISIBLE' && !links.clientId) throw Errors.validation({ visibility: 'needs_client' });
 
@@ -324,7 +330,7 @@ export async function applyTaskPatch(ctx: Ctx, existing: TaskRow, body: TaskPatc
   // ── write ──
   const data: Prisma.TaskUncheckedUpdateInput = {
     clientId: links.clientId, projectId: links.projectId, campaignId: links.campaignId, listId: links.listId, parentId: links.parentId, depth: links.depth,
-    status, customStatusId, assignedToId: primary, startDate, dueDate, visibility,
+    status, customStatusId, assignedToId: primary, startDate, dueDate, dueTime, visibility,
   };
   if (body.title !== undefined) data.title = body.title;
   if (body.description !== undefined) data.description = body.description;
@@ -413,7 +419,8 @@ export async function applyTaskPatch(ctx: Ctx, existing: TaskRow, body: TaskPatc
   }
   if (Object.keys(changes).length) await audit(ctx, 'TASK_UPDATED', 'task', existing.id, { title, status, fields: Object.keys(changes), changes }, opt);
   if (body.priority !== undefined && body.priority !== existing.priority) await audit(ctx, 'TASK_PRIORITY_CHANGED', 'task', existing.id, { title, status, from: existing.priority, to: body.priority }, opt);
-  if (body.dueDate !== undefined && !same(existing.dueDate, body.dueDate)) await audit(ctx, 'TASK_DUE_DATE_CHANGED', 'task', existing.id, { title, status, from: iso(existing.dueDate), to: iso(body.dueDate) }, opt);
+  const dueLabel = (d: Date | null, hm: string | null) => (d ? [iso(d), hm].filter(Boolean).join(' ') : null);
+  if (dueChanged) await audit(ctx, 'TASK_DUE_DATE_CHANGED', 'task', existing.id, { title, status, from: dueLabel(existing.dueDate, existing.dueTime), to: dueLabel(dueDate, dueTime) }, opt);
   if (statusChanged) {
     await audit(ctx, 'TASK_STATUS_CHANGED', 'task', existing.id, { title, status, from: existing.status, to: status }, opt);
     if (status === 'DONE') await audit(ctx, 'TASK_COMPLETED', 'task', existing.id, { title, status }, opt);
@@ -425,7 +432,7 @@ export async function applyTaskPatch(ctx: Ctx, existing: TaskRow, body: TaskPatc
   // ── notifications + automations ──
   if (added.length) await notify(added, { type: 'TASK_ASSIGNED', entity: 'task', entityId: existing.id, data: { title, by: ctx.user.name } }, ctx.user.id);
   // any other change (title, dates, priority, project, tags...) tells everyone involved; status and assignment send their own
-  const edited = Object.keys(changes).length > 0 || (body.priority !== undefined && body.priority !== existing.priority) || (body.dueDate !== undefined && !same(existing.dueDate, body.dueDate)) || archiving;
+  const edited = Object.keys(changes).length > 0 || (body.priority !== undefined && body.priority !== existing.priority) || dueChanged || archiving;
   if (edited) {
     const watchers = await prisma.taskWatcher.findMany({ where: { taskId: existing.id }, select: { userId: true } });
     const involved = [...nextAssignees, existing.createdById, reviewer1, reviewer2, ...watchers.map((w) => w.userId)].filter((id): id is string => !!id && !added.includes(id));
@@ -508,4 +515,4 @@ export async function deleteTaskTree(ctx: Ctx, root: { id: string; title: string
 }
 
 /** Due date is in the past and the task is still open (date-only values: the whole due day counts). */
-export const isOverdueNow = (dueDate: Date | null, status: TaskStatus) => !!dueDate && dueDate < todayUtc() && status !== 'DONE';
+export const isOverdueNow = (dueDate: Date | null, status: TaskStatus, dueTime?: string | null) => status !== 'DONE' && isPastDue({ dueDate, dueTime });

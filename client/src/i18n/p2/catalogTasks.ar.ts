@@ -12,6 +12,7 @@ export const catalogTasksAr: Record<keyof typeof catalogTasksEn, string> = {
   'tasks.act.received': 'سجّل استلام المهمة',
   'auditAction.TASK_RECEIVED': 'استلام مهمة', 'auditAction.TASK_MOVED': 'نقل مهمة', 'auditAction.TASK_REVIEW_PASSED': 'عدّت المراجعة الأولى',
   'tasks.act.moved': 'نقلها من {from} إلى {to}', 'tasks.act.reviewPassed': 'وافق في المراجعة الأولى واتنقلت للمراجع التاني',
+  'tasks.dueTime': 'ساعة التسليم', 'tasks.dueTimeDefault': 'من غير ساعة: التسليم 6:00 مساءً',
   'tasks.pickProjectToMove': 'اختار مشروع العميل ده علشان التاسك تتنقل له',
   'notif.TASK_RECEIVED': 'استلم {by} المهمة "{title}"',
   'notif.TASK_NOT_RECEIVED': 'أُسندت "{title}" إلى {assignee} منذ أكثر من 4 ساعات ولم تُستلم بعد',

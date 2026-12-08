@@ -49,7 +49,7 @@ export function ClientTasksPage() {
               { key: 'title', header: t('work.task.title'), primary: true, cell: (x) => <div><p className="font-medium text-zinc-900">{x.title}</p>{x.project && <p className="text-xs text-zinc-500">{x.project.name}</p>}</div> },
               { key: 'status', header: t('common.status'), cell: (x) => <StatusBadge group="taskStatus" value={x.status} /> },
               { key: 'progress', header: t('work.project.progress'), hideOnMobile: true, cell: (x) => (x.subtasks.total ? <ProgressBar value={x.subtasks.done} max={x.subtasks.total} size="sm" label={`${x.subtasks.done}/${x.subtasks.total}`} className="w-32" /> : '—') },
-              { key: 'due', header: t('common.dueDate'), cell: (x) => (x.dueDate ? <span className={x.overdue ? 'font-medium text-rose-600' : 'text-zinc-600'}>{fmt.date(x.dueDate)}</span> : '—') },
+              { key: 'due', header: t('common.dueDate'), cell: (x) => (x.dueDate ? <span className={x.overdue ? 'font-medium text-rose-600' : 'text-zinc-600'}>{fmt.due(x.dueDate, x.dueTime)}</span> : '—') },
             ]}
           />
           <Pagination meta={list.data.meta} onPage={setPage} />
@@ -73,7 +73,7 @@ function SharedTaskDrawer({ id, onClose, onOpen }: { id: string; onClose: () => 
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge group="taskStatus" value={x.status} />
             <StatusBadge group="priority" value={x.priority} />
-            {x.dueDate && <span className={x.overdue ? 'text-sm font-medium text-rose-600' : 'text-sm text-zinc-600'}>{t('common.due', { date: fmt.date(x.dueDate) })}</span>}
+            {x.dueDate && <span className={x.overdue ? 'text-sm font-medium text-rose-600' : 'text-sm text-zinc-600'}>{t('common.due', { date: fmt.due(x.dueDate, x.dueTime) })}</span>}
           </div>
           {x.description && <p className="whitespace-pre-line text-sm leading-relaxed text-zinc-700"><Linkify text={x.description} /></p>}
           {x.subtasks.length > 0 && (

@@ -28,6 +28,10 @@ export interface Formatters {
   ratio: (n: number) => string;
   date: (d: string | Date | null | undefined) => string;
   dateTime: (d: string | Date | null | undefined) => string;
+  /** "HH:MM" wall-clock time, e.g. 2:00 PM */
+  hm: (hm: string) => string;
+  /** A task's due date, with its hour when it has one */
+  due: (date: string | null | undefined, hm?: string | null) => string;
   relative: (d: string | Date) => string;
   bytes: (n: number) => string;
 }
@@ -79,6 +83,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     const dfShort = new Intl.DateTimeFormat(tag, { year: 'numeric', month: 'short', day: 'numeric' });
     const dfLong = new Intl.DateTimeFormat(tag, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
     const rtf = new Intl.RelativeTimeFormat(tag, { numeric: 'auto' });
+    const tf = new Intl.DateTimeFormat(tag, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
+    const hmFmt = (hm: string) => { const [h, m] = hm.split(':').map(Number); return tf.format(new Date(Date.UTC(2000, 0, 1, h, m))); };
     const fmt: Formatters = {
       number: (n, opts) => new Intl.NumberFormat(tag, opts).format(n),
       compact: (n) => iso(new Intl.NumberFormat(latin, { notation: 'compact', maximumFractionDigits: 1 }).format(n)),
@@ -87,6 +93,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       ratio: (n) => iso(`${new Intl.NumberFormat(latin, { maximumFractionDigits: 2, minimumFractionDigits: 2 }).format(n)}x`),
       date: (d) => (d ? dfShort.format(asDate(d)) : '—'),
       dateTime: (d) => (d ? dfLong.format(asDate(d)) : '—'),
+      hm: hmFmt,
+      due: (d, hm) => (d ? `${dfShort.format(asDate(d))}${hm ? ` · ${hmFmt(hm)}` : ''}` : '—'),
       relative: (d) => {
         const diff = (asDate(d).getTime() - Date.now()) / 1000;
         const abs = Math.abs(diff);

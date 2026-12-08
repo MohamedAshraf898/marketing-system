@@ -47,7 +47,7 @@ export interface TaskCustomFieldValue { id: string; name: string; type: CustomFi
 
 export interface Task {
   id: string; title: string; description: string | null; projectId: string | null; clientId: string | null; campaignId: string | null;
-  assignedToId: string | null; createdById: string | null; priority: Priority; status: TaskStatus; dueDate: string | null; completedAt: string | null;
+  assignedToId: string | null; createdById: string | null; priority: Priority; status: TaskStatus; dueDate: string | null; dueTime: string | null; completedAt: string | null;
   estimatedHours: number | null; actualHours: number; createdAt: string; updatedAt: string;
   assignedTo: TaskUserLite | null; createdBy: { id: string; name: string } | null;
   client: ClientLite | null; project: { id: string; name: string } | null; campaign: { id: string; name: string } | null;

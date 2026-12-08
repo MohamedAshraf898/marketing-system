@@ -42,7 +42,7 @@ export function TasksPanel({ clientId, projectId }: { clientId?: string; project
               { key: 'title', header: t('work.task.title'), primary: true, cell: (tk) => <p className="font-medium text-zinc-900">{tk.title}</p> },
               { key: 'assignee', header: t('common.assignee'), hideOnTablet: true, cell: (tk) => tk.assignedTo ? <span className="inline-flex items-center gap-2"><Avatar name={tk.assignedTo.name} size="xs" />{tk.assignedTo.name}</span> : <span className="text-zinc-400">{t('common.unassigned')}</span> },
               { key: 'status', header: t('common.status'), cell: (tk) => <StatusBadge group="taskStatus" value={tk.status} /> },
-              { key: 'due', header: t('common.dueDate'), cell: (tk) => tk.dueDate ? <span className={tk.overdue ? 'font-medium text-rose-600' : 'text-zinc-500'}>{fmt.date(tk.dueDate)}</span> : <span className="text-zinc-400">—</span> },
+              { key: 'due', header: t('common.dueDate'), cell: (tk) => tk.dueDate ? <span className={tk.overdue ? 'font-medium text-rose-600' : 'text-zinc-500'}>{fmt.due(tk.dueDate, tk.dueTime)}</span> : <span className="text-zinc-400">—</span> },
             ]}
           />
           <Pagination meta={list.data.meta} onPage={setPage} />

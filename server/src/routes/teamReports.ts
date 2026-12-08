@@ -2,6 +2,7 @@
 //
 // Task reports for team leads (`tasks.view_team`). Transparent counts and hours only - never a "productivity score".
 // Everything is limited to tasks / time entries the caller may see (taskWhere / timeEntryWhere).
+import { doneOnTime, isPastDue } from '../services/taskDue';
 import { Router } from 'express';
 import type { Prisma } from '@prisma/client';
 import { authenticate } from '../auth/middleware';
@@ -58,7 +59,7 @@ teamReportsRouter.get(
       qs(req.query, 'clientId') ? { clientId: qs(req.query, 'clientId') } : undefined,
     );
     const select = {
-      id: true, status: true, dueDate: true, createdAt: true, completedAt: true, estimatedHours: true, actualHours: true, archivedAt: true,
+      id: true, status: true, dueDate: true, dueTime: true, createdAt: true, completedAt: true, estimatedHours: true, actualHours: true, archivedAt: true,
       clientId: true, projectId: true, assignedToId: true, assignees: { select: { userId: true } },
     } satisfies Prisma.TaskSelect;
     const [tasks, entries] = await Promise.all([
@@ -95,13 +96,13 @@ teamReportsRouter.get(
         if (t.createdAt >= from && t.createdAt <= to) r.created++;
         if (t.completedAt && t.completedAt >= from && t.completedAt <= to) {
           r.completed++;
-          if (!t.dueDate || t.completedAt.getTime() <= t.dueDate.getTime() + 86_400_000 - 1) r.completedOnTime++;
+          if (doneOnTime(t, t.completedAt)) r.completedOnTime++;
           r.estimatedHours += t.estimatedHours ?? 0;
           r.trackedOnCompleted += t.actualHours;
         }
         if (t.status !== 'DONE' && !t.archivedAt) {
           r.open++;
-          if (t.dueDate && t.dueDate < todayDate) r.overdue++;
+          if (isPastDue(t)) r.overdue++;
         }
       }
     }

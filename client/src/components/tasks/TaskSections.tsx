@@ -106,7 +106,14 @@ export function TaskProperties({ task, onPatch, busy }: { task: Task; onPatch: P
       <Field label={t('common.priority')}>{(id) => <Select id={id} value={task.priority} disabled={!a.canEditFields || busy} onChange={(e) => onPatch({ priority: e.target.value })}>{PRIORITIES.map((s) => <option key={s} value={s}>{label('priority', s)}</option>)}</Select>}</Field>
       <Field label={t('tasks.visibility')}>{(id) => <Select id={id} value={task.visibility} disabled={!a.canEditFields || busy || !task.clientId} onChange={(e) => onPatch({ visibility: e.target.value })}>{TASK_VISIBILITIES.map((s) => <option key={s} value={s}>{label('taskVisibility', s)}</option>)}</Select>}</Field>
       <Field label={t('tasks.startDate')}>{(id) => <Input id={id} type="date" value={task.startDate?.slice(0, 10) ?? ''} disabled={!a.canEditFields || busy} onChange={(e) => onPatch({ startDate: e.target.value || null })} />}</Field>
-      <Field label={t('common.dueDate')}>{(id) => <Input id={id} type="date" value={task.dueDate?.slice(0, 10) ?? ''} disabled={!a.canEditFields || busy} onChange={(e) => onPatch({ dueDate: e.target.value || null })} />}</Field>
+      <Field label={t('common.dueDate')} hint={task.dueDate && !task.dueTime ? t('tasks.dueTimeDefault') : undefined}>
+        {(id) => (
+          <div className="flex gap-2">
+            <Input id={id} type="date" value={task.dueDate?.slice(0, 10) ?? ''} disabled={!a.canEditFields || busy} onChange={(e) => onPatch({ dueDate: e.target.value || null })} className="min-w-0 flex-1" />
+            <Input type="time" aria-label={t('tasks.dueTime')} value={task.dueTime ?? ''} disabled={!a.canEditFields || busy || !task.dueDate} onChange={(e) => onPatch({ dueTime: e.target.value || null })} className="w-28 shrink-0" dir="ltr" />
+          </div>
+        )}
+      </Field>
       <Field label={t('work.task.estimatedHours')}>{(id) => <Input id={id} type="number" min={0} step="0.25" dir="ltr" defaultValue={task.estimatedHours ?? ''} key={`${task.id}-${task.estimatedHours}`} disabled={!a.canEditFields || busy} onBlur={(e) => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== task.estimatedHours) onPatch({ estimatedHours: v }); }} className="text-start" />}</Field>
       <Field label={t('tasks.assignees')} className="col-span-2">
         {() => a.canEditFields
@@ -183,7 +190,7 @@ export function TaskSubtasks({ task, onOpen }: { task: Task; onOpen: (id: string
               <button type="button" onClick={() => onOpen(s.id)} className={`min-w-0 flex-1 truncate text-start text-sm ${s.status === 'DONE' ? 'text-zinc-400 line-through' : 'text-zinc-800 hover:text-brand-700'}`}>{s.title}</button>
               {s.subtaskCount > 0 && <span className="text-[11px] text-zinc-400 tabular">{s.subtaskCounts.done}/{s.subtaskCounts.total}</span>}
               <AssigneeStack task={s} max={2} />
-              {s.dueDate && <span className={`text-[11px] tabular ${s.overdue ? 'text-rose-600' : 'text-zinc-500'}`}>{fmt.date(s.dueDate)}</span>}
+              {s.dueDate && <span className={`text-[11px] tabular ${s.overdue ? 'text-rose-600' : 'text-zinc-500'}`}>{fmt.due(s.dueDate, s.dueTime)}</span>}
             </li>
           );
         })}

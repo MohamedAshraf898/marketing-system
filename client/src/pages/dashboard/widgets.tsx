@@ -42,7 +42,7 @@ export function MyTasksCard({ d }: { d: NonNullable<DashboardExtras['myTasks']> 
   return (
     <Section title={t('dash.myTasks')} to="/my-tasks" subtitle={t('dash.myTasksSummary', { open: fmt.number(d.open), overdue: fmt.number(d.overdue), today: fmt.number(d.dueToday) })}>
       {d.next.length === 0 ? <Empty icon={ListChecks} title={t('dash.noTasks')} /> : d.next.map((task) => {
-        const late = !!task.dueDate && new Date(task.dueDate).getTime() < Date.now() - 86_400_000;
+        const late = !!task.overdue;
         return (
           <Link key={task.id} to={`/tasks?open=${task.id}`} className={rowCls}>
             <div className="min-w-0 flex-1">
@@ -50,7 +50,7 @@ export function MyTasksCard({ d }: { d: NonNullable<DashboardExtras['myTasks']> 
               <p className="mt-0.5 truncate text-xs text-zinc-500">{[task.project?.name, task.client?.companyName].filter(Boolean).join(' · ') || t('common.unassigned')}</p>
             </div>
             <StatusBadge group="priority" value={task.priority} />
-            <span className={cx('shrink-0 text-xs tabular', late ? 'font-medium text-rose-600' : 'text-zinc-500')}>{fmt.date(task.dueDate)}</span>
+            <span className={cx('shrink-0 text-xs tabular', late ? 'font-medium text-rose-600' : 'text-zinc-500')}>{fmt.due(task.dueDate, task.dueTime)}</span>
           </Link>
         );
       })}

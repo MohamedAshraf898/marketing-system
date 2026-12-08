@@ -859,6 +859,7 @@ model Task {
   priority       Priority   @default(NORMAL)
   status         TaskStatus @default(TODO) // the status CATEGORY - custom statuses map onto one of these
   dueDate        DateTime?
+  dueTime        String? // "HH:MM" in Africa/Cairo; null = the default deadline hour (services/taskDue.ts)
   completedAt    DateTime?
   estimatedHours Float?
   actualHours    Float      @default(0)

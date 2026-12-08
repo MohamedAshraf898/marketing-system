@@ -74,7 +74,7 @@ export interface WorkloadResponse {
   items: WorkloadRow[];
 }
 export interface WorkloadTask {
-  id: string; title: string; status: string; priority: string; dueDate: string | null; estimatedHours: number | null; actualHours: number; overdue: boolean;
+  id: string; title: string; status: string; priority: string; dueDate: string | null; dueTime?: string | null; estimatedHours: number | null; actualHours: number; overdue: boolean;
   project: { id: string; name: string } | null; client: { id: string; companyName: string } | null;
 }
 export interface WorkloadTasksResponse { user: WorkloadRow['user']; items: WorkloadTask[] }

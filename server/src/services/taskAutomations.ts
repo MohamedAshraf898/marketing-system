@@ -6,6 +6,7 @@
 //  - A failing rule is logged and skipped; it never breaks the user's own action.
 //  - Actions still respect the data rules (an auto-assignee must be staff allowed on the task's client, a created task
 //    stays inside the same client / project / list).
+import { pastDueWhere } from './taskDue';
 import { currentReviewer } from './taskWrite';
 import type { AutomationAction, AutomationTrigger, Prisma, TaskStatus } from '@prisma/client';
 import { PRIORITIES } from '../../../shared/src/enums';
@@ -191,7 +192,7 @@ export async function runOverdueAutomations(): Promise<number> {
   const rules = await prisma.taskAutomation.findMany({ where: { enabled: true, trigger: 'TASK_OVERDUE' } });
   if (rules.length === 0) return 0;
   const tasks = await prisma.task.findMany({
-    where: { status: { not: 'DONE' }, archivedAt: null, dueDate: { lt: todayUtc() } },
+    where: { status: { not: 'DONE' }, archivedAt: null, ...pastDueWhere() },
     select: taskSelect,
     orderBy: { dueDate: 'asc' },
     take: 500,

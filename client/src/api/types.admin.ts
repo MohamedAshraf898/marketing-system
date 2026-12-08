@@ -27,7 +27,7 @@ export interface AuditLogRow extends Omit<AuditRow, 'user'> {
 export type AuditPage = { items: AuditLogRow[]; meta: Meta };
 
 // ── dashboard (phase-2 widgets: every one is optional - the API omits what the caller may not see) ──
-export interface DashTask { id: string; title: string; dueDate: string | null; priority: string; status: TaskStatus; project: { id: string; name: string } | null; client: { id: string; companyName: string } | null }
+export interface DashTask { id: string; title: string; dueDate: string | null; dueTime?: string | null; overdue?: boolean; priority: string; status: TaskStatus; project: { id: string; name: string } | null; client: { id: string; companyName: string } | null }
 export interface DashDeadline { kind: 'TASK' | 'PROJECT' | 'MILESTONE' | 'CONTENT'; id: string; title: string; date: string; projectId?: string | null; clientName?: string | null }
 export interface DashActivity { id: string; action: string; entity: string; entityId: string | null; clientId: string | null; projectId: string | null; actorName: string | null; createdAt: string; summary: Record<string, string | number> | null }
 export interface DashClientProject { id: string; name: string; status: string; dueDate: string | null; progress: number; milestoneCounts: { total: number; done: number } }

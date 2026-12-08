@@ -128,7 +128,7 @@ function MemberTasks({ userId, from, to }: { userId: string; from: string; to: s
           </div>
           <p className="mt-1 truncate text-xs text-zinc-500">{task.project || task.client ? <EntityTrail parts={[{ kind: 'project', id: task.project?.id, name: task.project?.name }, { kind: 'client', id: task.client?.id, name: task.client?.companyName }]} /> : '—'}</p>
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-600">
-            <span className={cx('tabular', task.overdue && 'font-semibold text-rose-600')}>{task.dueDate ? t('common.due', { date: fmt.date(task.dueDate) }) : t('workload.noDueDate')}{task.overdue ? ` · ${t('common.overdue')}` : ''}</span>
+            <span className={cx('tabular', task.overdue && 'font-semibold text-rose-600')}>{task.dueDate ? t('common.due', { date: fmt.due(task.dueDate, task.dueTime) }) : t('workload.noDueDate')}{task.overdue ? ` · ${t('common.overdue')}` : ''}</span>
             {task.estimatedHours !== null && <span className="tabular">{t('workload.estimate', { n: fmt.number(task.estimatedHours) })}</span>}
             {task.actualHours > 0 && <span className="tabular">{t('workload.loggedOnTask', { n: fmt.number(task.actualHours) })}</span>}
           </div>

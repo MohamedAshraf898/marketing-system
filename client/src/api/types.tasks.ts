@@ -52,7 +52,7 @@ export interface BulkResult { updated: number; skipped: Array<{ id: string; reas
 
 // ── client portal ──
 export interface SharedTask {
-  id: string; title: string; description: string | null; status: TaskStatus; priority: Priority; startDate: string | null; dueDate: string | null;
+  id: string; title: string; description: string | null; status: TaskStatus; priority: Priority; startDate: string | null; dueDate: string | null; dueTime?: string | null;
   completedAt: string | null; createdAt: string; updatedAt: string; project: { id: string; name: string } | null; parentId: string | null;
   overdue: boolean; subtasks: { done: number; total: number }; commentCount: number;
 }

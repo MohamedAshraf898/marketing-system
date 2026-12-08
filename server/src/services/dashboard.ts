@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { isPastDue, pastDueWhere } from './taskDue';
 import {
   ACTIVE_PROJECT_STATUSES, ACTIVE_TASK_STATUSES, CLIENT_STATUSES, CONTENT_STATUSES, OPEN_REQUEST_STATUSES, OUTSTANDING_INVOICE_STATUSES,
   type ContentStatus, type ClientStatus,
@@ -238,7 +239,7 @@ async function buildStaffWidgets(ctx: Ctx) {
       const mine = (extra?: Prisma.TaskWhereInput) => and<Prisma.TaskWhereInput>(tw(extra), assignedTo(s.userId));
       const [open, overdue, dueToday, dueSoon, completedThisWeek, next, overdueTotal, upcoming] = await Promise.all([
         prisma.task.count({ where: mine() }),
-        prisma.task.count({ where: mine({ dueDate: { lt: today } }) }),
+        prisma.task.count({ where: mine(pastDueWhere()) }),
         prisma.task.count({ where: mine({ dueDate: { gte: today, lt: tomorrow } }) }),
         prisma.task.count({ where: mine({ dueDate: { gte: tomorrow, lt: in8 } }) }),
         prisma.task.count({ where: and<Prisma.TaskWhereInput>(taskWhere(s), assignedTo(s.userId), { status: 'DONE', completedAt: { gte: weekStart } }) }),
@@ -246,17 +247,17 @@ async function buildStaffWidgets(ctx: Ctx) {
           where: mine({ dueDate: { not: null } }),
           orderBy: [{ dueDate: 'asc' }, { createdAt: 'asc' }],
           take: 5,
-          select: { id: true, title: true, dueDate: true, priority: true, status: true, project: { select: { id: true, name: true } }, client: { select: { id: true, companyName: true } } },
+          select: { id: true, title: true, dueDate: true, dueTime: true, priority: true, status: true, project: { select: { id: true, name: true } }, client: { select: { id: true, companyName: true } } },
         }),
-        prisma.task.count({ where: tw({ dueDate: { lt: today } }) }),
+        prisma.task.count({ where: tw(pastDueWhere()) }),
         prisma.task.findMany({
           where: tw({ dueDate: { gte: today, lt: in30 } }),
           orderBy: { dueDate: 'asc' },
           take: 10,
-          select: { id: true, title: true, dueDate: true, projectId: true, client: { select: { companyName: true } } },
+          select: { id: true, title: true, dueDate: true, dueTime: true, projectId: true, client: { select: { companyName: true } } },
         }),
       ]);
-      out.myTasks = { open, overdue, dueToday, upcoming: dueSoon, completedThisWeek, next };
+      out.myTasks = { open, overdue, dueToday, upcoming: dueSoon, completedThisWeek, next: next.map((t) => ({ ...t, overdue: isPastDue(t) })) };
       out.overdueTasks = { total: overdueTotal };
       for (const t of upcoming) if (t.dueDate) deadlineParts.push({ kind: 'TASK', id: t.id, title: t.title, date: t.dueDate, projectId: t.projectId, clientName: t.client?.companyName ?? null });
     });
@@ -459,7 +460,7 @@ async function buildStaffWidgets(ctx: Ctx) {
   // ── team workload snapshot (overdue work per person, only work the caller may see) ──
   if (has('workload.view') && has('tasks.view')) {
     job(async () => {
-      const overdueWhere = and<Prisma.TaskWhereInput>(tw({ dueDate: { lt: today } }));
+      const overdueWhere = and<Prisma.TaskWhereInput>(tw(pastDueWhere()));
       const grouped = await prisma.taskAssignee.groupBy({ by: ['userId'], where: { task: overdueWhere }, _count: { _all: true }, orderBy: { _count: { userId: 'desc' } }, take: 6 });
       const users = await prisma.user.findMany({ where: { id: { in: grouped.map((g) => g.userId) } }, select: { id: true, name: true } });
       const names = new Map(users.map((u) => [u.id, u.name]));
@@ -525,7 +526,7 @@ async function buildClientWidgets(ctx: Ctx) {
       where: and<Prisma.TaskWhereInput>(shared, { status: { not: 'DONE' } }),
       orderBy: [{ dueDate: 'asc' }, { createdAt: 'desc' }],
       take: 5,
-      select: { id: true, title: true, status: true, dueDate: true, project: { select: { id: true, name: true } } },
+      select: { id: true, title: true, status: true, dueDate: true, dueTime: true, project: { select: { id: true, name: true } } },
     }),
   ]);
   if (sharedOpen > 0) out.sharedTasks = { open: sharedOpen, items: sharedItems };

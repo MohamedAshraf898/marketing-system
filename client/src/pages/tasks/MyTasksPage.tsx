@@ -38,7 +38,7 @@ function TaskRow({ task, onOpen }: { task: Task; onOpen: () => void }) {
       </button>
       <span className="flex shrink-0 items-center gap-1.5"><ReceiveButton task={task} /><DeliverButton task={task} /></span>
       <StatusBadge group="priority" value={task.priority} className="max-lg:hidden" />
-      {task.dueDate && <span className={cx('shrink-0 text-xs tabular', task.overdue ? 'font-medium text-rose-600' : 'text-zinc-500')}>{fmt.date(task.dueDate)}</span>}
+      {task.dueDate && <span className={cx('shrink-0 text-xs tabular', task.overdue ? 'font-medium text-rose-600' : 'text-zinc-500')}>{fmt.due(task.dueDate, task.dueTime)}</span>}
       <span className="max-sm:hidden"><TaskTimerButton taskId={task.id} compact /></span>
     </li>
   );
