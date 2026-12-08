@@ -337,7 +337,7 @@ clientsRouter.patch(
     const statusChanged = body.status !== undefined && body.status !== existing.status;
     // archiving (or restoring an archived client) needs its own permission
     if (statusChanged && (body.status === 'ARCHIVED' || existing.status === 'ARCHIVED') && !ctx.scope.permissions.has('clients.delete')) throw Errors.forbidden();
-    const managerChanged = !!body.accountManagerId && body.accountManagerId !== existing.accountManagerId;
+    const managerChanged = body.accountManagerId !== undefined && (body.accountManagerId || null) !== existing.accountManagerId;
     if (managerChanged && body.accountManagerId) await assertAccountManager(ctx, body.accountManagerId, existing.id);
     const start = body.contractStart !== undefined ? body.contractStart : existing.contractStart;
     const end = body.contractEnd !== undefined ? body.contractEnd : existing.contractEnd;
@@ -346,9 +346,13 @@ clientsRouter.patch(
     const data = toData(body);
     const changes = Object.keys(body).filter((k) => k !== 'status');
     const client = await prisma.$transaction(async (tx) => {
-      if (managerChanged && body.accountManagerId) {
-        const m = await tx.user.findUnique({ where: { id: body.accountManagerId }, select: { role: true } });
-        if (m?.role === 'TEAM') await assignIfMissing(tx, body.accountManagerId, existing.id);
+      // the account manager is always on the client's team: the new one joins, the one replaced / removed leaves
+      if (managerChanged) {
+        if (existing.accountManagerId) await tx.clientAssignment.deleteMany({ where: { userId: existing.accountManagerId, clientId: existing.id } });
+        if (body.accountManagerId) {
+          const m = await tx.user.findUnique({ where: { id: body.accountManagerId }, select: { role: true } });
+          if (m?.role === 'TEAM') await assignIfMissing(tx, body.accountManagerId, existing.id);
+        }
       }
       // onboardingStatus is derived from the checklist once there is one
       const itemCount = await tx.onboardingItem.count({ where: { clientId: existing.id } });

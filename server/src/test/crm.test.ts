@@ -57,6 +57,27 @@ describe('clients: scope + CLIENT whitelist', () => {
     expect((await admin.patch(`/api/clients/${w.clientA.id}`).send({ accountManagerId: 'nope-nope' })).status).toBe(400);
   });
 
+  it('the account manager is always on the client\'s team: set -> assigned, replaced / removed -> unassigned, kept on a Users save', async () => {
+    const c = (await admin.post('/api/clients').send({ name: 'AM', companyName: 'AM Sync Co', email: 'am@sync.test' })).body.item;
+    const assigned = (u: string) => prisma.clientAssignment.count({ where: { userId: u, clientId: c.id } });
+    expect((await admin.patch(`/api/clients/${c.id}`).send({ accountManagerId: w.teamB.id })).status).toBe(200);
+    expect(await assigned(w.teamB.id)).toBe(1);
+    // the Users page saving teamB's list without this client must not drop it
+    expect((await admin.put(`/api/users/${w.teamB.id}/assignments`).send({ clientIds: [w.clientB.id], campaignIds: [] })).status).toBe(200);
+    expect(await assigned(w.teamB.id)).toBe(1);
+    // replaced: the new one joins, the old one leaves
+    await admin.patch(`/api/clients/${c.id}`).send({ accountManagerId: w.teamC.id });
+    expect(await assigned(w.teamC.id)).toBe(1);
+    expect(await assigned(w.teamB.id)).toBe(0);
+    // removed
+    await admin.patch(`/api/clients/${c.id}`).send({ accountManagerId: null });
+    expect(await assigned(w.teamC.id)).toBe(0);
+    // unrelated edits leave the team alone
+    await admin.patch(`/api/clients/${c.id}`).send({ accountManagerId: w.teamB.id });
+    await admin.patch(`/api/clients/${c.id}`).send({ industry: 'Retail' });
+    expect(await assigned(w.teamB.id)).toBe(1);
+  });
+
   it('admin fills the CRM fields; validation rejects unsafe / invalid values', async () => {
     expect((await admin.patch(`/api/clients/${w.clientA.id}`).send({ website: 'javascript:alert(1)' })).body.error.fields.website).toBe('invalid_url');
     expect((await admin.patch(`/api/clients/${w.clientA.id}`).send({ monthlyRetainer: -5 })).status).toBe(400);

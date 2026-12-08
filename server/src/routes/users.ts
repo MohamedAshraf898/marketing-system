@@ -106,6 +106,9 @@ async function assertRoleClientRule(role: string, clientId: string | null | unde
 }
 
 async function setAssignments(userId: string, clientIds: string[], campaignIds: string[]) {
+  // the clients this person is account manager of always stay assigned (they're changed from the client's profile)
+  const managed = await prisma.client.findMany({ where: { accountManagerId: userId }, select: { id: true } });
+  clientIds = [...new Set([...clientIds, ...managed.map((c) => c.id)])];
   const [clients, campaigns] = await Promise.all([
     prisma.client.findMany({ where: { id: { in: clientIds } }, select: { id: true } }),
     prisma.campaign.findMany({ where: { id: { in: campaignIds } }, select: { id: true } }),
