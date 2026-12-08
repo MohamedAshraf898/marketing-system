@@ -45,6 +45,7 @@ export interface NewTask {
   deliverableId: string | null;
   requestId: string | null;
   reviewerId: string | null;
+  reviewer2Id?: string | null;
   assigneeIds: string[];
   primaryAssigneeId: string | null;
   tagNames: string[];
@@ -84,6 +85,7 @@ export async function insertTask(db: Db, t: NewTask): Promise<string> {
       deliverableId: t.deliverableId,
       requestId: t.requestId,
       reviewerId: t.reviewerId,
+      reviewer2Id: t.reviewer2Id ?? null,
       assignedToId: primary,
       createdById: t.createdById,
       blockOnDependencies: t.blockOnDependencies,
@@ -139,6 +141,7 @@ export interface TaskPatch {
   deliverableId?: string | null;
   requestId?: string | null;
   reviewerId?: string | null;
+  reviewer2Id?: string | null;
   assignedToId?: string | null;
   assigneeIds?: string[];
   addAssigneeIds?: string[];
@@ -153,10 +156,20 @@ export interface TaskPatch {
 
 /** Fields that need `tasks.edit_all` or being the creator. Everything else only needs "may work on it". */
 const PLANNING_FIELDS: Array<keyof TaskPatch> = [
-  'title', 'priority', 'startDate', 'dueDate', 'assignedToId', 'assigneeIds', 'addAssigneeIds', 'reviewerId', 'projectId', 'campaignId', 'listId',
+  'title', 'priority', 'startDate', 'dueDate', 'assignedToId', 'assigneeIds', 'addAssigneeIds', 'reviewerId', 'reviewer2Id', 'projectId', 'campaignId', 'listId',
   'parentId', 'estimatedHours', 'visibility', 'deliverableId', 'requestId', 'blockOnDependencies', 'archived',
   'workType', 'units',
 ];
+
+/** Whose turn it is in REVIEW: the first reviewer, then (after they approved) the second; the creator when there is none. */
+export const currentReviewer = (t: { reviewerId: string | null; reviewer2Id?: string | null; reviewStep?: number; createdById: string | null }): string | null =>
+  (t.reviewStep === 2 && t.reviewer2Id ? t.reviewer2Id : t.reviewerId) ?? t.createdById;
+
+/** A second reviewer needs a first one, and they are two different people. */
+export function assertReviewers(first: string | null | undefined, second: string | null | undefined) {
+  if (second && !first) throw Errors.validation({ reviewerId: 'required' });
+  if (second && second === first) throw Errors.validation({ reviewer2Id: 'invalid_choice' });
+}
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
 const same = (a: unknown, b: unknown) => (a instanceof Date || b instanceof Date ? iso(a as Date | null) === iso(b as Date | null) : a === b);
@@ -251,6 +264,10 @@ export async function applyTaskPatch(ctx: Ctx, existing: TaskRow, body: TaskPatc
     await assertStaffForClient(id, links.clientId, links.campaignId, field);
   }
   if (body.reviewerId) await assertStaffForClient(body.reviewerId, links.clientId, links.campaignId, 'reviewerId');
+  if (body.reviewer2Id) await assertStaffForClient(body.reviewer2Id, links.clientId, links.campaignId, 'reviewer2Id');
+  const reviewer1 = body.reviewerId !== undefined ? body.reviewerId : existing.reviewerId;
+  const reviewer2 = body.reviewer2Id !== undefined ? body.reviewer2Id : existing.reviewer2Id;
+  assertReviewers(reviewer1, reviewer2);
 
   // ── status ──
   const spaceChanged = links.spaceId !== (existing.list?.spaceId ?? null);
@@ -264,6 +281,17 @@ export async function applyTaskPatch(ctx: Ctx, existing: TaskRow, body: TaskPatc
     if (r.status) status = r.status;
     customStatusId = r.customStatusId;
   }
+  // two reviewers review in order: the first one's "Done" passes the task on to the second (it stays in REVIEW)
+  let reviewStep = existing.reviewStep;
+  let handedToSecond = false;
+  // (the second reviewer approving it themselves finishes it straight away)
+  if (status === 'DONE' && existing.status === 'REVIEW' && reviewer2 && reviewStep < 2 && ctx.user.id !== reviewer2) {
+    status = 'REVIEW';
+    customStatusId = existing.customStatusId;
+    reviewStep = 2;
+    handedToSecond = true;
+  } else if (status !== existing.status) reviewStep = 1; // entering review (or sent back) starts again with the first reviewer
+  if (!reviewer2 && reviewStep > 1) reviewStep = 1;
   const statusChanged = status !== existing.status;
   const blockOn = body.blockOnDependencies ?? existing.blockOnDependencies;
   if (statusChanged && blockOn && STARTED.includes(status)) {
@@ -290,6 +318,8 @@ export async function applyTaskPatch(ctx: Ctx, existing: TaskRow, body: TaskPatc
   if (body.priority !== undefined) data.priority = body.priority;
   if (body.estimatedHours !== undefined) data.estimatedHours = body.estimatedHours;
   if (body.reviewerId !== undefined) data.reviewerId = body.reviewerId;
+  if (body.reviewer2Id !== undefined) data.reviewer2Id = body.reviewer2Id;
+  data.reviewStep = reviewStep;
   if (body.workType !== undefined) data.workType = body.workType;
   if (body.units !== undefined) data.units = body.units;
   if (body.blockOnDependencies !== undefined) data.blockOnDependencies = body.blockOnDependencies;
@@ -340,6 +370,7 @@ export async function applyTaskPatch(ctx: Ctx, existing: TaskRow, body: TaskPatc
   if (body.startDate !== undefined) track('startDate', existing.startDate, body.startDate);
   if (body.visibility !== undefined) track('visibility', existing.visibility, body.visibility);
   if (body.reviewerId !== undefined) track('reviewerId', existing.reviewerId, body.reviewerId);
+  if (body.reviewer2Id !== undefined) track('reviewer2Id', existing.reviewer2Id, body.reviewer2Id);
   if (body.blockOnDependencies !== undefined) track('blockOnDependencies', existing.blockOnDependencies, body.blockOnDependencies);
   if (work.deliverableId !== undefined) track('deliverableId', existing.deliverableId, work.deliverableId);
   if (work.requestId !== undefined) track('requestId', existing.requestId, work.requestId);
@@ -367,11 +398,15 @@ export async function applyTaskPatch(ctx: Ctx, existing: TaskRow, body: TaskPatc
   const edited = Object.keys(changes).length > 0 || (body.priority !== undefined && body.priority !== existing.priority) || (body.dueDate !== undefined && !same(existing.dueDate, body.dueDate)) || archiving;
   if (edited) {
     const watchers = await prisma.taskWatcher.findMany({ where: { taskId: existing.id }, select: { userId: true } });
-    const reviewer = body.reviewerId !== undefined ? body.reviewerId : existing.reviewerId;
-    const involved = [...nextAssignees, existing.createdById, reviewer, ...watchers.map((w) => w.userId)].filter((id): id is string => !!id && !added.includes(id));
+    const involved = [...nextAssignees, existing.createdById, reviewer1, reviewer2, ...watchers.map((w) => w.userId)].filter((id): id is string => !!id && !added.includes(id));
     await notify(involved, { type: 'TASK_UPDATED', entity: 'task', entityId: existing.id, data: { title, by: ctx.user.name } }, ctx.user.id);
   }
-  if (statusChanged) await afterStatusChange(ctx, { ...existing, title, status, reviewerId: body.reviewerId !== undefined ? body.reviewerId : existing.reviewerId, assigneeIds: nextAssignees }, existing.status);
+  if (statusChanged) await afterStatusChange(ctx, { ...existing, title, status, reviewerId: reviewer1, reviewer2Id: reviewer2, reviewStep, assigneeIds: nextAssignees }, existing.status);
+  if (handedToSecond) {
+    await audit(ctx, 'TASK_REVIEW_PASSED', 'task', existing.id, { title, status, step: 1 }, opt);
+    await notify([reviewer2!], { type: 'TASK_REVIEW', entity: 'task', entityId: existing.id, data: { title, by: ctx.user.name } }, ctx.user.id);
+    await notify([...nextAssignees, existing.createdById].filter((id): id is string => !!id && id !== reviewer2), { type: 'TASK_REVIEW_PASSED', entity: 'task', entityId: existing.id, data: { title, by: ctx.user.name } }, ctx.user.id);
+  }
   const depth = opts.automationDepth ?? 0;
   if (statusChanged) await runAutomations(ctx, 'STATUS_CHANGED', existing.id, { depth, fromStatus: existing.status });
   if (added.length) await runAutomations(ctx, 'TASK_ASSIGNED', existing.id, { depth, assigneeIds: added });
@@ -388,11 +423,11 @@ export async function afterReceived(ctx: Ctx, t: { id: string; title: string; st
 /** Built-in rules that always run on a status change (the configurable ones live in taskAutomations.ts). */
 async function afterStatusChange(
   actor: Actor,
-  t: { id: string; title: string; status: TaskStatus; createdById: string | null; reviewerId: string | null; parentId: string | null; clientId: string | null; projectId: string | null; assigneeIds: string[] },
+  t: { id: string; title: string; status: TaskStatus; createdById: string | null; reviewerId: string | null; reviewer2Id?: string | null; reviewStep?: number; parentId: string | null; clientId: string | null; projectId: string | null; assigneeIds: string[] },
   from: TaskStatus,
 ) {
   const by = actorName(actor);
-  const reviewTarget = t.status === 'REVIEW' ? (t.reviewerId ?? t.createdById) : null;
+  const reviewTarget = t.status === 'REVIEW' ? currentReviewer(t) : null;
   const watchers = [...t.assigneeIds, t.createdById].filter((id): id is string => !!id && id !== reviewTarget);
   await notify(watchers, { type: 'TASK_STATUS_CHANGED', entity: 'task', entityId: t.id, data: { title: t.title, taskStatus: t.status, from, by } }, actorId(actor));
   if (reviewTarget) await notify([reviewTarget], { type: 'TASK_REVIEW', entity: 'task', entityId: t.id, data: { title: t.title, by } }, actorId(actor));

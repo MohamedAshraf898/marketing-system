@@ -78,6 +78,16 @@ export function TaskProperties({ task, onPatch, busy }: { task: Task; onPatch: P
           ? <Select id={id} value={task.reviewerId ?? ''} disabled={busy} onChange={(e) => onPatch({ reviewerId: e.target.value || null })}><option value="">—</option>{(people.length ? people : task.reviewer ? [task.reviewer] : []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select>
           : <p className="flex h-10 items-center text-sm text-zinc-700">{task.reviewer?.name ?? '—'}</p>}
       </Field>
+      <Field label={t('tasks.reviewer2')}>
+        {(id) => a.canEditFields
+          ? <Select id={id} value={task.reviewer2Id ?? ''} disabled={busy || !task.reviewerId} title={task.reviewerId ? undefined : t('tasks.reviewer2Hint')} onChange={(e) => onPatch({ reviewer2Id: e.target.value || null })}><option value="">—</option>{(people.length ? people : task.reviewer2 ? [task.reviewer2] : []).filter((p) => p.id !== task.reviewerId).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select>
+          : <p className="flex h-10 items-center text-sm text-zinc-700">{task.reviewer2?.name ?? '—'}</p>}
+      </Field>
+      {task.status === 'REVIEW' && task.reviewer2Id && (
+        <p className="col-span-2 rounded-lg bg-violet-50 px-3 py-2 text-sm text-violet-800 sm:col-span-3">
+          {t('tasks.reviewStep', { step: task.reviewStep === 2 ? 2 : 1, name: (task.reviewStep === 2 ? task.reviewer2 : task.reviewer)?.name ?? '—' })}
+        </p>
+      )}
       <Field label={t('cat.workType')}>{(id) => <Select id={id} value={task.workType ?? ''} disabled={!a.canEditFields || busy} onChange={(e) => onPatch({ workType: e.target.value || null })}><option value="">{t('cat.noWorkType')}</option>{WORK_TYPES.map((w) => <option key={w} value={w}>{label('workType', w)}</option>)}</Select>}</Field>
       <Field label={t('cat.units')}>{(id) => <Input id={id} type="number" min={0} step="0.5" dir="ltr" placeholder="1" title={t('cat.unitsHint')} defaultValue={task.units ?? ''} key={`${task.id}-u-${task.units}`} disabled={!a.canEditFields || busy} onBlur={(e) => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== (task.units ?? null)) onPatch({ units: v }); }} className="text-start" />}</Field>
       {!task.parentId && (

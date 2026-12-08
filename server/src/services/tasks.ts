@@ -15,6 +15,7 @@ export const taskInclude = {
   assignedTo: { select: userLite },
   createdBy: { select: { id: true, name: true } },
   reviewer: { select: userLite },
+  reviewer2: { select: userLite },
   client: { select: { id: true, companyName: true } },
   project: { select: { id: true, name: true } },
   campaign: { select: { id: true, name: true } },
@@ -51,6 +52,7 @@ type AccessInput = {
   createdById: string | null;
   assignedToId: string | null;
   reviewerId?: string | null;
+  reviewer2Id?: string | null;
   assignees?: Array<{ user?: { id: string } | null; userId?: string }>;
 };
 
@@ -69,7 +71,7 @@ export function taskAccess(scope: Scope, t: AccessInput): TaskAccess {
   const editAll = scope.permissions.has('tasks.edit_all');
   const creator = t.createdById === scope.userId;
   const assignee = assigneeIdsOf(t).includes(scope.userId);
-  const reviewer = !!t.reviewerId && t.reviewerId === scope.userId;
+  const reviewer = (!!t.reviewerId && t.reviewerId === scope.userId) || (!!t.reviewer2Id && t.reviewer2Id === scope.userId);
   return {
     canWork: editAll || creator || assignee || reviewer,
     canEditFields: editAll || creator,

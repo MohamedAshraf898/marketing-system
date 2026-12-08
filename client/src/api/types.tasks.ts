@@ -23,7 +23,7 @@ export interface TemplateItem { id: string; title: string; description: string |
 export interface TaskTemplate {
   id: string; name: string; description: string | null; taskTitle: string; taskDescription: string | null; priority: Priority;
   estimatedHours: number | null; checklist: string[]; tags: string[]; items: TemplateItem[]; createdAt: string;
-  reviewerId?: string | null; workType?: string | null; units?: number | null;
+  reviewerId?: string | null; reviewer2Id?: string | null; workType?: string | null; units?: number | null;
 }
 
 export interface AutomationConfig { userId?: string; priority?: Priority; title?: string; description?: string; dueInDays?: number; assign?: 'same' | 'none' | 'user'; asSubtask?: boolean; message?: string }

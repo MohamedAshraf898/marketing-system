@@ -6,6 +6,7 @@
 //  - A failing rule is logged and skipped; it never breaks the user's own action.
 //  - Actions still respect the data rules (an auto-assignee must be staff allowed on the task's client, a created task
 //    stays inside the same client / project / list).
+import { currentReviewer } from './taskWrite';
 import type { AutomationAction, AutomationTrigger, Prisma, TaskStatus } from '@prisma/client';
 import { PRIORITIES } from '../../../shared/src/enums';
 import { prisma } from '../db';
@@ -42,7 +43,7 @@ export const parseConfig = (raw: string | null): AutomationConfig => {
 
 const taskSelect = {
   id: true, title: true, status: true, priority: true, listId: true, clientId: true, projectId: true, campaignId: true, parentId: true, depth: true,
-  assignedToId: true, reviewerId: true, createdById: true, deliverableId: true, visibility: true,
+  assignedToId: true, reviewerId: true, reviewer2Id: true, reviewStep: true, createdById: true, deliverableId: true, visibility: true,
   list: { select: { spaceId: true } },
   assignees: { select: { userId: true } },
 } satisfies Prisma.TaskSelect;
@@ -96,7 +97,7 @@ async function execute(actor: Actor, rule: { id: string; name: string; action: A
         did = assignees.length > 0;
         break;
       case 'NOTIFY_REVIEWER': {
-        const to = t.reviewerId ?? t.createdById;
+        const to = currentReviewer(t);
         if (to) await notify([to], { type: 'TASK_REVIEW', entity: 'task', entityId: t.id, data: { title: t.title, by: actor.user?.name ?? rule.name } }, actorId(actor));
         did = !!to;
         break;
@@ -161,7 +162,7 @@ async function createFollowUp(actor: Actor, rule: { id: string; name: string }, 
     title, description: cfg.description?.slice(0, 5000) ?? null, priority, status: 'TODO', customStatusId: null, startDate: null, dueDate: due, estimatedHours: null,
     visibility: 'INTERNAL',
     links: { clientId: t.clientId, projectId: t.projectId, campaignId: t.campaignId, listId: t.listId, spaceId: t.list?.spaceId ?? null, parentId: asSubtask ? t.id : t.parentId, depth: asSubtask ? t.depth + 1 : t.depth },
-    deliverableId: null, requestId: null, reviewerId: null, assigneeIds, primaryAssigneeId: null, tagNames: [], blockOnDependencies: false,
+    deliverableId: null, requestId: null, reviewerId: null, reviewer2Id: null, assigneeIds, primaryAssigneeId: null, tagNames: [], blockOnDependencies: false,
     createdById: actor.user?.id ?? t.createdById,
   });
   await afterCreate(actor, id, { automationDepth: depth + 1, extraAudit: { automationId: rule.id, from: t.id } });

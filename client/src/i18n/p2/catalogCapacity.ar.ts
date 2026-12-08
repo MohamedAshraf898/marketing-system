@@ -7,7 +7,7 @@ export const catalogCapacityAr: Record<keyof typeof catalogCapacityEn, string> =
   'workType.REEL': 'ريل', 'workType.STATIC': 'ستاتيك', 'workType.CAROUSEL': 'كاروسيل', 'workType.SHOPIFY_STORE': 'متجر Shopify',
   'workType.LANDING_PAGE': 'صفحة هبوط', 'workType.PAGE_EDIT': 'تعديل صفحة', 'workType.CONTENT_PLAN': 'خطة محتوى', 'workType.FREE_AUDIT': 'Free Audit',
   'cat.workType': 'نوع العمل', 'cat.noWorkType': 'غير محدد', 'cat.units': 'القطع', 'cat.unitsHint': 'عدد القطع التي تُحسب بها هذه المهمة في الطاقة الاستيعابية (فارغ = 1).',
-  'cat.defaultReviewer': 'المراجع الافتراضي', 'cat.noReviewer': 'بدون مراجع',
+  'cat.defaultReviewer': 'المراجع الافتراضي', 'cat.noReviewer': 'بدون مراجع', 'cat.secondReviewer': 'المراجع التاني', 'cat.secondReviewerHint': 'بيراجع بعد موافقة الأول (مثلاً صانع المحتوى الأول، وبعده الأكاونت مانجر)',
   'cat.addStandard': 'إضافة القوالب القياسية الثمانية', 'cat.standardAdded': 'تمت إضافة {n} من القوالب القياسية', 'cat.standardNone': 'القوالب القياسية الثمانية موجودة بالفعل',
 
   'cat.pieces': 'القطع', 'cat.piecesOfTarget': '{used} / {target} قطعة', 'cat.piecesNoTarget': '{used} قطعة · بدون هدف', 'cat.piecesHint': 'القطع المستحقة في الفترة (تُحسب المهمة بعدد قطعها، أو 1 إن لم يُحدد) مقارنةً بهدف القطع الأسبوعي.',

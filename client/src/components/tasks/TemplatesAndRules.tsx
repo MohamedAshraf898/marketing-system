@@ -61,7 +61,7 @@ export function TemplateEditor({ template, onClose }: { template?: TaskTemplate;
     name: template?.name ?? '', description: template?.description ?? '', taskTitle: template?.taskTitle ?? '', taskDescription: template?.taskDescription ?? '',
     priority: template?.priority ?? 'NORMAL', estimatedHours: template?.estimatedHours?.toString() ?? '', checklist: (template?.checklist ?? []).join('\n'), tags: (template?.tags ?? []).join(', '),
     items: template?.items.map((i) => ({ title: i.title, dueOffsetDays: i.dueOffsetDays?.toString() ?? '', estimatedHours: i.estimatedHours?.toString() ?? '' })) ?? [{ title: '', dueOffsetDays: '', estimatedHours: '' }],
-    reviewerId: template?.reviewerId ?? '', workType: template?.workType ?? '', units: template?.units?.toString() ?? '',
+    reviewerId: template?.reviewerId ?? '', reviewer2Id: template?.reviewer2Id ?? '', workType: template?.workType ?? '', units: template?.units?.toString() ?? '',
   });
   const reviewers = useAssignable(undefined);
   const body = () => ({
@@ -69,7 +69,7 @@ export function TemplateEditor({ template, onClose }: { template?: TaskTemplate;
     estimatedHours: f.estimatedHours ? Number(f.estimatedHours) : null, checklist: f.checklist.split('\n').map((x) => x.trim()).filter(Boolean),
     tags: f.tags.split(',').map((x) => x.trim()).filter(Boolean),
     items: f.items.filter((i) => i.title.trim()).map((i) => ({ title: i.title.trim(), dueOffsetDays: i.dueOffsetDays ? Number(i.dueOffsetDays) : null, estimatedHours: i.estimatedHours ? Number(i.estimatedHours) : null })),
-    reviewerId: f.reviewerId || null, workType: f.workType || null, units: f.units !== '' ? Number(f.units) : null,
+    reviewerId: f.reviewerId || null, reviewer2Id: (f.reviewerId && f.reviewer2Id) || null, workType: f.workType || null, units: f.units !== '' ? Number(f.units) : null,
   });
   const save = useAction(() => (template ? api.patch(`/task-templates/${template.id}`, body()) : api.post('/task-templates', body())), { success: t('tasks.templateSaved'), onSuccess: onClose });
   const errs = fieldErrors(save.error);
@@ -84,6 +84,7 @@ export function TemplateEditor({ template, onClose }: { template?: TaskTemplate;
         <Field label={t('cat.workType')} error={fieldText(t, errs.workType)}>{(id) => <Select id={id} value={f.workType} onChange={(e) => setF((s) => ({ ...s, workType: e.target.value }))}><option value="">{t('cat.noWorkType')}</option>{WORK_TYPES.map((w) => <option key={w} value={w}>{label('workType', w)}</option>)}</Select>}</Field>
         <Field label={t('cat.units')} hint={t('cat.unitsHint')} error={fieldText(t, errs.units)}>{(id) => <Input id={id} type="number" min={0} step="0.5" placeholder="1" value={f.units} onChange={(e) => setF((s) => ({ ...s, units: e.target.value }))} />}</Field>
         <Field label={t('cat.defaultReviewer')} error={fieldText(t, errs.reviewerId)}>{(id) => <Select id={id} value={f.reviewerId} onChange={(e) => setF((s) => ({ ...s, reviewerId: e.target.value }))}><option value="">{t('cat.noReviewer')}</option>{reviewers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select>}</Field>
+        <Field label={t('cat.secondReviewer')} error={fieldText(t, errs.reviewer2Id)} hint={t('cat.secondReviewerHint')}>{(id) => <Select id={id} value={f.reviewer2Id} disabled={!f.reviewerId} onChange={(e) => setF((s) => ({ ...s, reviewer2Id: e.target.value }))}><option value="">{t('cat.noReviewer')}</option>{reviewers.filter((p) => p.id !== f.reviewerId).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select>}</Field>
         <Field label={t('common.description')} className="sm:col-span-2">{(id) => <Textarea id={id} rows={2} value={f.taskDescription} onChange={(e) => setF((s) => ({ ...s, taskDescription: e.target.value }))} />}</Field>
         <Field label={t('tasks.templateChecklist')} hint={t('tasks.onePerLine')}>{(id) => <Textarea id={id} rows={4} value={f.checklist} onChange={(e) => setF((s) => ({ ...s, checklist: e.target.value }))} />}</Field>
         <Field label={t('tasks.tags')} hint={t('tasks.commaSeparated')}>{(id) => <Input id={id} value={f.tags} onChange={(e) => setF((s) => ({ ...s, tags: e.target.value }))} />}</Field>

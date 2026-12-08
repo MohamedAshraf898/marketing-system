@@ -447,6 +447,48 @@ describe('templates / recurring / automations', () => {
   });
 });
 
+describe('two reviewers, in order', () => {
+  it('a second reviewer needs a first one, and a different person', async () => {
+    const base = { title: 'Bad reviewers', projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: '2099-12-31' };
+    expect((await admin.post('/api/tasks').send({ ...base, reviewer2Id: leadId })).status).toBe(400);
+    expect((await admin.post('/api/tasks').send({ ...base, reviewerId: leadId, reviewer2Id: leadId })).status).toBe(400);
+    expect((await lead.post('/api/task-templates').send({ name: 'Two same', taskTitle: 'X', reviewerId: leadId, reviewer2Id: leadId })).status).toBe(400);
+  });
+
+  it('the first reviewer approves, then it waits for the second; sending it back starts over', async () => {
+    const r = (await admin.post('/api/tasks').send({ title: 'Design post', projectId: w.projA.id, assigneeIds: [w.teamA.id], reviewerId: leadId, reviewer2Id: w.admin.id, dueDate: '2099-12-31' })).body.item;
+    expect(r).toMatchObject({ reviewerId: leadId, reviewer2Id: w.admin.id, reviewStep: 1, reviewer2: { id: w.admin.id } });
+    const reviews = (userId: string) => prisma.notification.count({ where: { userId, type: 'TASK_REVIEW', entityId: r.id } });
+
+    await teamA.patch(`/api/tasks/${r.id}`).send({ status: 'REVIEW' });
+    expect(await reviews(leadId)).toBe(1);
+    expect(await reviews(w.admin.id)).toBe(0);
+
+    // first reviewer approves: still in review, now with the second one
+    const passed = (await lead.patch(`/api/tasks/${r.id}`).send({ status: 'DONE' })).body.item;
+    expect(passed).toMatchObject({ status: 'REVIEW', reviewStep: 2 });
+    expect(await reviews(w.admin.id)).toBe(1);
+    expect(await prisma.notification.count({ where: { userId: w.teamA.id, type: 'TASK_REVIEW_PASSED', entityId: r.id } })).toBe(1);
+
+    // the second reviewer asks for changes -> back to the first reviewer next time
+    expect((await admin.patch(`/api/tasks/${r.id}`).send({ status: 'IN_PROGRESS' })).body.item.reviewStep).toBe(1);
+    await teamA.patch(`/api/tasks/${r.id}`).send({ status: 'REVIEW' });
+    expect(await reviews(leadId)).toBe(2);
+    await lead.patch(`/api/tasks/${r.id}`).send({ status: 'DONE' });
+    expect((await admin.patch(`/api/tasks/${r.id}`).send({ status: 'DONE' })).body.item.status).toBe('DONE');
+
+    // either reviewer finds it by the reviewer filter
+    expect(ids((await admin.get(`/api/tasks?reviewerId=${w.admin.id}`)).body)).toContain(r.id);
+    expect(ids((await admin.get(`/api/tasks?reviewerId=${leadId}`)).body)).toContain(r.id);
+  });
+
+  it('the second reviewer approving at step 1 finishes it straight away', async () => {
+    const r = (await admin.post('/api/tasks').send({ title: 'Quick ok', projectId: w.projA.id, assigneeIds: [w.teamA.id], reviewerId: leadId, reviewer2Id: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
+    await teamA.patch(`/api/tasks/${r}`).send({ status: 'REVIEW' });
+    expect((await admin.patch(`/api/tasks/${r}`).send({ status: 'DONE' })).body.item.status).toBe('DONE');
+  });
+});
+
 // ───────────────────────── delete, reports, workload ─────────────────────────
 
 describe('delete, reports, workload', () => {

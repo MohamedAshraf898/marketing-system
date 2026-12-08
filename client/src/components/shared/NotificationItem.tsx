@@ -17,6 +17,7 @@ const ICONS: Record<string, { icon: LucideIcon; tone: string }> = {
   TASK_MENTION: { icon: AtSign, tone: 'bg-brand-50 text-brand-700' },
   TASK_STATUS_CHANGED: { icon: RefreshCw, tone: 'bg-violet-50 text-violet-700' },
   TASK_REVIEW: { icon: Eye, tone: 'bg-violet-50 text-violet-700' },
+  TASK_REVIEW_PASSED: { icon: Eye, tone: 'bg-violet-50 text-violet-700' },
   TASK_UPDATED: { icon: Pencil, tone: 'bg-violet-50 text-violet-700' },
   ATTENDANCE_PAUSED: { icon: Pause, tone: 'bg-amber-50 text-amber-700' },
   TASK_DEPENDENCY_DONE: { icon: GitBranch, tone: 'bg-emerald-50 text-emerald-700' },

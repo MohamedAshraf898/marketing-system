@@ -481,6 +481,7 @@ model User {
   taskAssignments   TaskAssignee[]
   watchedTasks      TaskWatcher[]
   tasksReviewing    Task[]         @relation("TaskReviewer")
+  tasksReviewing2   Task[]         @relation("TaskReviewer2")
   expensesCreated   Expense[]      @relation("ExpenseCreator")
   expensesFor       Expense[]      @relation("ExpenseMember")
 
@@ -872,6 +873,8 @@ model Task {
   startDate           DateTime?
   visibility          TaskVisibility @default(INTERNAL)
   reviewerId          String?
+  reviewer2Id         String? // second reviewer: reviews after the first one approved
+  reviewStep          Int                    @default(1) // in REVIEW: 1 = waiting for the first reviewer, 2 = for the second
   deliverableId       String?
   requestId           String?
   customStatusId      String?
@@ -892,6 +895,7 @@ model Task {
   assignedTo          User?                  @relation("TaskAssignee", fields: [assignedToId], references: [id])
   createdBy           User?                  @relation("TaskCreator", fields: [createdById], references: [id])
   reviewer            User?                  @relation("TaskReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  reviewer2           User?                  @relation("TaskReviewer2", fields: [reviewer2Id], references: [id], onDelete: SetNull)
   list                TaskList?              @relation(fields: [listId], references: [id], onDelete: SetNull)
   parent              Task?                  @relation("Subtasks", fields: [parentId], references: [id], onDelete: Cascade)
   subtasks            Task[]                 @relation("Subtasks")
@@ -927,6 +931,7 @@ model Task {
   @@index([deliverableId])
   @@index([requestId])
   @@index([reviewerId])
+  @@index([reviewer2Id])
   @@index([receivedAt])
 }
 
@@ -1155,6 +1160,7 @@ model TaskTemplate {
   checklist       String? // JSON array of strings
   tags            String? // JSON array of tag names
   reviewerId      String? // catalog: the default reviewer of tasks made from this template
+  reviewer2Id     String? // ...and the second one, who reviews after the first
   workType        String? // catalog: the kind of work (see Task.workType)
   units           Float? // catalog: pieces a task from this template counts for
   createdById     String?

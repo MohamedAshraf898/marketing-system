@@ -190,6 +190,7 @@ export function taskWhere(s: Scope): Prisma.TaskWhereInput {
       { assignedToId: s.userId },
       { assignees: { some: { userId: s.userId } } },
       { reviewerId: s.userId },
+      { reviewer2Id: s.userId },
       { createdById: s.userId },
       { watchers: { some: { userId: s.userId } } }, // mentioned in its discussion
       { campaignId: { in: s.campaignIds } },

@@ -19,6 +19,7 @@ import { audit } from '../services/audit';
 import { round2, todayUtc } from '../services/projects';
 import { and } from '../services/serializers';
 import { parseConfig } from '../services/taskAutomations';
+import { assertReviewers } from '../services/taskWrite';
 import { findTask, loadTaskDto } from '../services/tasks';
 import { createTaskFor } from './tasks';
 import { WORK_TYPES } from '../../../shared/src/workTypes';
@@ -49,6 +50,7 @@ const templateFields = {
   tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
   items: z.array(itemSchema).max(50).default([]),
   reviewerId: idField.nullish(),
+  reviewer2Id: idField.nullish(),
   workType: z.enum(WORK_TYPES).nullish(),
   units: z.number().min(0).max(1000).nullish(),
 };
@@ -110,9 +112,11 @@ taskTemplatesRouter.post(
     const ctx = ctxOf(req);
     const b = parse(templateSchema, req.body);
     await assertReviewer(b.reviewerId);
+    await assertReviewer(b.reviewer2Id);
+    assertReviewers(b.reviewerId, b.reviewer2Id);
     const t = await prisma.taskTemplate.create({
       data: {
-        reviewerId: b.reviewerId ?? null, workType: b.workType ?? null, units: b.units ?? null,
+        reviewerId: b.reviewerId ?? null, reviewer2Id: b.reviewer2Id ?? null, workType: b.workType ?? null, units: b.units ?? null,
         name: b.name, description: b.description ?? null, taskTitle: b.taskTitle, taskDescription: b.taskDescription ?? null, priority: b.priority,
         estimatedHours: b.estimatedHours ?? null, checklist: b.checklist?.length ? JSON.stringify(b.checklist) : null, tags: b.tags?.length ? JSON.stringify(b.tags) : null,
         createdById: ctx.user.id,
@@ -162,6 +166,8 @@ taskTemplatesRouter.patch(
     const existing = await findTemplate(idParam(req));
     const b = parse(templateUpdateSchema, req.body);
     await assertReviewer(b.reviewerId);
+    await assertReviewer(b.reviewer2Id);
+    assertReviewers(b.reviewerId !== undefined ? b.reviewerId : existing.reviewerId, b.reviewer2Id !== undefined ? b.reviewer2Id : existing.reviewer2Id);
     await prisma.$transaction(async (tx) => {
       const data: Prisma.TaskTemplateUpdateInput = {};
       if (b.name !== undefined) data.name = b.name;
@@ -173,6 +179,7 @@ taskTemplatesRouter.patch(
       if (b.checklist !== undefined) data.checklist = b.checklist.length ? JSON.stringify(b.checklist) : null;
       if (b.tags !== undefined) data.tags = b.tags.length ? JSON.stringify(b.tags) : null;
       if (b.reviewerId !== undefined) data.reviewerId = b.reviewerId;
+      if (b.reviewer2Id !== undefined) data.reviewer2Id = b.reviewer2Id;
       if (b.workType !== undefined) data.workType = b.workType;
       if (b.units !== undefined) data.units = b.units;
       await tx.taskTemplate.update({ where: { id: existing.id }, data });
@@ -253,6 +260,8 @@ taskTemplatesRouter.post(
     }, { requireProject: true });
     // the template's default reviewer, when they may review work of this client / campaign (otherwise left empty)
     const reviewerId = tpl.reviewerId ? await reviewerFor(tpl.reviewerId, parentId) : null;
+    let reviewer2Id = tpl.reviewer2Id ? await reviewerFor(tpl.reviewer2Id, parentId) : null;
+    if (reviewer2Id === reviewerId) reviewer2Id = null;
     const checklist = json(tpl.checklist);
     if (checklist.length) await prisma.taskChecklistItem.createMany({ data: checklist.map((text, position) => ({ taskId: parentId, text, position })) });
     for (const item of tpl.items) {
@@ -262,7 +271,9 @@ taskTemplatesRouter.post(
         estimatedHours: item.estimatedHours, assigneeIds: b.assignSubtasks ? b.assigneeIds : undefined,
       });
     }
-    if (reviewerId) await prisma.task.updateMany({ where: { OR: [{ id: parentId }, { parentId }] }, data: { reviewerId } });
+    // only one reviewer left (the first could not review this client)? they become the first
+    const [r1, r2] = reviewerId ? [reviewerId, reviewer2Id] : [reviewer2Id, null];
+    if (r1) await prisma.task.updateMany({ where: { OR: [{ id: parentId }, { parentId }] }, data: { reviewerId: r1, reviewer2Id: r2 } });
     const parent = await findTask(ctx.scope, parentId);
     await audit(ctx, 'TASK_TEMPLATE_APPLIED', 'task', parentId, { title: parent.title, status: parent.status, template: tpl.name, subtasks: tpl.items.length }, { clientId: parent.clientId, projectId: parent.projectId });
     res.status(201).json({ item: await loadTaskDto(ctx.scope, parentId) });

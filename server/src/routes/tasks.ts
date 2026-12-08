@@ -26,7 +26,7 @@ import {
   assignedTo, assigneeIdsOf, findTask, loadTaskDto, loadTaskDtos, loadTaskMeta, resolveCustomStatus, resolveTaskLinks, resolveWorkLinks,
   taskAccess, taskDto, taskInclude, taskSummary, type TaskRow,
 } from '../services/tasks';
-import { afterCreate, afterReceived, applyTaskPatch, deleteTaskTree, insertTask, MAX_ASSIGNEES, taskAuditOpts, type TaskPatch } from '../services/taskWrite';
+import { afterCreate, afterReceived, applyTaskPatch, assertReviewers, deleteTaskTree, insertTask, MAX_ASSIGNEES, taskAuditOpts, type TaskPatch } from '../services/taskWrite';
 
 export const tasksRouter = Router();
 tasksRouter.use(authenticate, requirePerm('tasks.view'));
@@ -50,6 +50,7 @@ const createSchema = z
     assignedToId: idField.nullish(),
     assigneeIds: z.array(idField).max(MAX_ASSIGNEES).optional(),
     reviewerId: idField.nullish(),
+    reviewer2Id: idField.nullish(),
     deliverableId: idField.nullish(),
     requestId: idField.nullish(),
     priority: z.enum(PRIORITIES).default('NORMAL'),
@@ -79,6 +80,7 @@ const updateSchema = z
     assignedToId: idField.nullable(),
     assigneeIds: z.array(idField).max(MAX_ASSIGNEES),
     reviewerId: idField.nullable(),
+    reviewer2Id: idField.nullable(),
     deliverableId: idField.nullable(),
     requestId: idField.nullable(),
     priority: z.enum(PRIORITIES),
@@ -210,7 +212,7 @@ function taskFilters(query: Request['query'], me: string, forceMine = false): Ar
     qs(query, 'parentId') ? { parentId: qs(query, 'parentId') } : undefined,
     qs(query, 'topLevel') === '1' ? { parentId: null } : undefined,
     qs(query, 'tag') ? { tagLinks: { some: { tagId: qs(query, 'tag') } } } : undefined,
-    qs(query, 'reviewerId') ? { reviewerId: qs(query, 'reviewerId') } : undefined,
+    qs(query, 'reviewerId') ? { OR: [{ reviewerId: qs(query, 'reviewerId') }, { reviewer2Id: qs(query, 'reviewerId') }] } : undefined,
     forceMine || qs(query, 'mine') === '1' ? assignedTo(me) : assignedToId ? assignedTo(assignedToId) : undefined,
     qs(query, 'unassigned') === '1' ? { assignedToId: null, assignees: { none: {} } } : undefined,
     due.from || due.to ? { dueDate: { ...(due.from ? { gte: due.from } : {}), ...(due.to ? { lte: due.to } : {}) } } : undefined,
@@ -472,6 +474,8 @@ async function createTaskFor(ctx: Ctx, body: z.infer<typeof createSchema>, opts:
     await assertStaffForClient(id, links.clientId, links.campaignId, field); // yourself too: still an active account on this client
   }
   if (body.reviewerId) await assertStaffForClient(body.reviewerId, links.clientId, links.campaignId, 'reviewerId');
+  if (body.reviewer2Id) await assertStaffForClient(body.reviewer2Id, links.clientId, links.campaignId, 'reviewer2Id');
+  assertReviewers(body.reviewerId, body.reviewer2Id);
   if (body.startDate && body.dueDate && body.dueDate < body.startDate) throw Errors.validation({ dueDate: 'end_before_start' });
   if (body.visibility === 'CLIENT_VISIBLE' && !links.clientId) throw Errors.validation({ visibility: 'needs_client' });
   const st = await resolveCustomStatus(links.spaceId, { customStatusId: body.customStatusId, status: body.status });
@@ -481,7 +485,7 @@ async function createTaskFor(ctx: Ctx, body: z.infer<typeof createSchema>, opts:
     insertTask(tx, {
       title: body.title, description: body.description ?? null, priority: body.priority, status: st.status ?? body.status, customStatusId: st.customStatusId,
       startDate: body.startDate ?? null, dueDate: body.dueDate ?? null, estimatedHours: body.estimatedHours ?? null, visibility: body.visibility,
-      links, deliverableId: work.deliverableId ?? null, requestId: work.requestId ?? null, reviewerId: body.reviewerId ?? null,
+      links, deliverableId: work.deliverableId ?? null, requestId: work.requestId ?? null, reviewerId: body.reviewerId ?? null, reviewer2Id: body.reviewer2Id ?? null,
       assigneeIds: assignees, primaryAssigneeId: body.assignedToId ?? null, tagNames: body.tags ?? [], blockOnDependencies: body.blockOnDependencies ?? false,
       createdById: ctx.user.id, fieldValues: values, workType: body.workType ?? null, units: body.units ?? null,
     }),

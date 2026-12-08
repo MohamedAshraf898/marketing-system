@@ -5,7 +5,7 @@ export const catalogCapacityEn = {
   'workType.REEL': 'Reel', 'workType.STATIC': 'Static', 'workType.CAROUSEL': 'Carousel', 'workType.SHOPIFY_STORE': 'Shopify store',
   'workType.LANDING_PAGE': 'Landing page', 'workType.PAGE_EDIT': 'Page edit', 'workType.CONTENT_PLAN': 'Content plan', 'workType.FREE_AUDIT': 'Free Audit',
   'cat.workType': 'Work type', 'cat.noWorkType': 'Not set', 'cat.units': 'Pieces', 'cat.unitsHint': 'How many pieces this counts for in capacity (empty = 1).',
-  'cat.defaultReviewer': 'Default reviewer', 'cat.noReviewer': 'No reviewer',
+  'cat.defaultReviewer': 'Default reviewer', 'cat.noReviewer': 'No reviewer', 'cat.secondReviewer': 'Second reviewer', 'cat.secondReviewerHint': 'Reviews after the first one approves (e.g. content creator first, then the account manager)',
   'cat.addStandard': 'Add the 8 standard templates', 'cat.standardAdded': '{n} standard templates added', 'cat.standardNone': 'All 8 standard templates already exist',
 
   'cat.pieces': 'Pieces', 'cat.piecesOfTarget': '{used} / {target} pieces', 'cat.piecesNoTarget': '{used} pieces · no target', 'cat.piecesHint': 'Pieces due in the period (a task counts for its pieces, 1 when not set) against the weekly pieces target.',

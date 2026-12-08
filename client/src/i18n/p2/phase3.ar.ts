@@ -91,7 +91,7 @@ export const phase3Ar: Record<keyof typeof phase3En, string> = {
 
   'tasks.tab.details': 'التفاصيل', 'tasks.tab.comments': 'التعليقات', 'tasks.tab.activity': 'النشاط',
   'tasks.visibility': 'الظهور', 'tasks.visibilityHint': 'المهام الداخلية لا تظهر للعملاء أبدًا.', 'tasks.startDate': 'تاريخ البداية', 'tasks.assignees': 'المكلَّفون',
-  'tasks.reviewer': 'المراجِع', 'tasks.tags': 'الوسوم', 'tasks.addTag': 'أضف وسمًا…', 'tasks.blockOnDependencies': 'لا تبدأ حتى تكتمل المهام التي تحجبها',
+  'tasks.reviewer': 'المراجِع', 'tasks.reviewer2': 'المراجع التاني', 'tasks.reviewer2Hint': 'اختار المراجع الأول الأول', 'tasks.reviewStep': 'مراجعة {step} من 2: مستنية {name}. لما تتنقل لـ «تم» بتروح للمراجع اللي بعده.', 'tasks.tags': 'الوسوم', 'tasks.addTag': 'أضف وسمًا…', 'tasks.blockOnDependencies': 'لا تبدأ حتى تكتمل المهام التي تحجبها',
   'tasks.blocked': 'محجوبة', 'tasks.subtasks': 'المهام الفرعية', 'tasks.subtaskProgress': '{done} / {total} مكتملة', 'tasks.noSubtasks': 'لا توجد مهام فرعية', 'tasks.newSubtask': 'مهمة فرعية جديدة',
   'tasks.markDone': 'تعليم كمكتملة', 'tasks.moveUp': 'تحريك لأعلى', 'tasks.moveDown': 'تحريك لأسفل',
   'tasks.dependencies': 'الاعتماديات', 'tasks.blockedBy': 'محجوبة بواسطة', 'tasks.blocking': 'تحجب', 'tasks.related': 'مرتبطة بـ', 'tasks.dependencyType': 'نوع الربط',
@@ -153,7 +153,7 @@ export const phase3Ar: Record<keyof typeof phase3En, string> = {
   'admin.perm.attendance.track': 'تسجيل الحضور والانصراف وطلب الإجازات', 'admin.perm.attendance.view_all': 'رؤية حضور الجميع',
   'admin.perm.attendance.manage': 'تصحيح الحضور والجداول والعطلات', 'admin.perm.leave.approve': 'اعتماد الإجازات',
 
-  'notif.TASK_MENTION': 'أشار إليك {by} في "{title}"', 'notif.TASK_STATUS_CHANGED': 'انتقلت "{title}" إلى {taskStatus}', 'notif.TASK_REVIEW': '"{title}" جاهزة لمراجعتك', 'notif.TASK_UPDATED': 'عدّل {by} في "{title}"', 'notif.ATTENDANCE_PAUSED': '{by} وقف مؤقتًا لحد {until}: {reason}',
+  'notif.TASK_MENTION': 'أشار إليك {by} في "{title}"', 'notif.TASK_STATUS_CHANGED': 'انتقلت "{title}" إلى {taskStatus}', 'notif.TASK_REVIEW': '"{title}" جاهزة لمراجعتك', 'notif.TASK_REVIEW_PASSED': 'وافق {by} على "{title}" واتنقلت للمراجع التاني', 'notif.TASK_UPDATED': 'عدّل {by} في "{title}"', 'notif.ATTENDANCE_PAUSED': '{by} وقف مؤقتًا لحد {until}: {reason}',
   'att.pauseTitle': 'إيقاف مؤقت', 'att.pauseReason': 'السبب', 'att.pauseReasonHint': 'السبب بيوصل للأكاونت مانجر. وقت الإيقاف مش بيتحسب تأخير ولا غياب.', 'att.pauseBackAt': 'هترجع الساعة كام؟', 'att.pausedLine': 'متوقف: {reason} · راجع الساعة {until}',
   'push.title': 'استقبل الإشعارات على الجهاز ده', 'push.offHint': 'إشعارات بتظهر على اللابتوب أو الموبايل زي واتساب، حتى والسيستم مقفول.', 'push.turnOn': 'تشغيل', 'push.turnOff': 'إيقاف', 'push.onTitle': 'الإشعارات شغالة على الجهاز ده', 'push.onHint': 'هيوصلك إشعار مع كل تنبيه جديد.', 'push.blocked': 'الإشعارات مقفولة للموقع ده. افتحها من إعدادات المتصفح (علامة القفل جنب العنوان).', 'push.needsInstall': 'على الآيفون: اضغط مشاركة ثم "إضافة إلى الشاشة الرئيسية"، وافتح السيستم من هناك وشغّل الإشعارات.', 'notif.TASK_ASSIGNED': 'أسند إليك {by} "{title}"', 'notif.TASK_COMMENT': 'علّق {by} على "{title}"', 'notif.ONBOARDING_ITEM_ASSIGNED': 'تجهيز {client}: "{title}" عليك', 'notif.PROOFING_COMMENT': 'ترك {by} ملاحظة على "{name}" (نسخة {version})', 'notif.REPORT_AVAILABLE': 'تقرير جديد لـ {campaign} ({date})',
   'notif.TASK_DEPENDENCY_DONE': 'اكتملت "{blocker}" - يمكن متابعة "{title}"', 'notif.TASK_AUTOMATION': '{rule}: "{title}"', 'notif.TASK_APPROVAL_REQUESTED': 'طُلبت موافقة العميل على "{title}"',
