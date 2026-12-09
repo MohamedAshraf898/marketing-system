@@ -18,6 +18,7 @@ import { FileTypeIcon } from '@/components/shared/Media';
 import { useTeamMembers } from '@/components/shared/options';
 import { UploadFileModal } from '@/components/forms/UploadFileModal';
 import { Linkify } from '@/components/ui/Linkify';
+import { useItemName, useServicePricing } from '@/pages/catalog/MenuPage';
 
 const OPEN = ['NEW', 'IN_PROGRESS', 'WAITING_CLIENT'];
 
@@ -33,6 +34,8 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 export function RequestDetailPage() {
   const { id = '' } = useParams();
   const { t, fmt, label } = useI18n();
+  const nameOf = useItemName();
+  const pricing = useServicePricing();
   const { user } = useAuth();
   const q = useApi<{ item: RequestRow }>(`/requests/${id}`);
   const [cancelling, setCancelling] = useState(false);
@@ -92,6 +95,13 @@ export function RequestDetailPage() {
           <Card>
             <CardHeader title={t('request.details')} />
             <CardBody className="pt-2">
+              {r.serviceItem && (
+                <div className="mb-3 rounded-xl border border-brand-200 bg-brand-50/60 p-3 text-sm">
+                  <p className="text-xs text-zinc-500">{t('request.service')}</p>
+                  <p className="font-semibold text-zinc-900">{nameOf(r.serviceItem)} · {pricing.price(r.serviceItem)}</p>
+                  {[pricing.note(r.serviceItem), pricing.delivery(r.serviceItem)].filter(Boolean).length > 0 && <p className="text-xs text-zinc-600">{[pricing.note(r.serviceItem), pricing.delivery(r.serviceItem)].filter(Boolean).join(' · ')}</p>}
+                </div>
+              )}
               {isClient ? (
                 <dl className="divide-y divide-line">
                   <Row label={t('common.status')}><StatusBadge group="requestStatus" value={r.status} /></Row>

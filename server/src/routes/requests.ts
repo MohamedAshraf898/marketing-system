@@ -28,6 +28,7 @@ const clientCreateSchema = z
     campaignId: z.string().nullish(),
     description: z.string().trim().min(3).max(5000),
     priority: z.enum(REQUEST_PRIORITIES).default('NORMAL'),
+    serviceItemId: z.string().min(1).max(64).nullish(), // a service from the menu (its price + delivery are shown in the form)
   })
   .strict();
 
@@ -60,6 +61,7 @@ const listInclude = {
   campaign: { select: { id: true, name: true } },
   assignedTo: { select: { id: true, name: true } },
   user: { select: { id: true, name: true } },
+  serviceItem: { select: { id: true, name: true, nameAr: true, price: true, priceType: true, minSpend: true, deliveryDays: true } },
 } satisfies Prisma.RequestInclude;
 
 requestsRouter.get(
@@ -102,6 +104,7 @@ requestsRouter.post(
     // client is taken from the session (CLIENT) or authorised against the caller's scope (staff)
     const target = await resolveTarget(ctx.scope, { clientId: body.clientId, campaignId: body.campaignId });
     if (body.assignedToId) await assertValidAssignee(body.assignedToId, target.clientId, target.campaign?.id ?? null);
+    if (body.serviceItemId && !(await prisma.serviceItem.findFirst({ where: { id: body.serviceItemId, active: true }, select: { id: true } }))) throw Errors.validation({ serviceItemId: 'invalid_choice' });
 
     const created = await prisma.request.create({
       data: {
@@ -115,6 +118,7 @@ requestsRouter.post(
         userId: ctx.user.id,
         assignedToId: body.assignedToId ?? null,
         dueDate: body.dueDate ?? null,
+        serviceItemId: body.serviceItemId ?? null,
       },
     });
     await audit(ctx, 'REQUEST_CREATED', 'request', created.id, { title: created.title, priority: created.priority }, { clientId: created.clientId, clientVisible: true });

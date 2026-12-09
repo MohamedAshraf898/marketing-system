@@ -18,9 +18,28 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Tabs } from '@/components/ui/Tabs';
 import { useClientOptions } from '@/components/shared/options';
 
-export interface ServiceItem {
-  id: string; name: string; nameAr: string | null; description: string | null; price: number;
+export const PRICE_TYPES = ['FIXED', 'MONTHLY', 'PERCENT_OF_SPEND'] as const;
+export type PriceType = (typeof PRICE_TYPES)[number];
+export interface ServicePricing { price: number; priceType: PriceType | string; minSpend: number | null; deliveryDays: number | null }
+export interface ServiceItem extends ServicePricing {
+  id: string; name: string; nameAr: string | null; description: string | null;
   workType: string | null; templateId: string | null; active: boolean; position: number;
+}
+
+/** What one unit costs when ordered (same as the server): ad management = its share of the minimum ad spend. */
+export const unitPrice = (i: ServicePricing) => (i.priceType === 'PERCENT_OF_SPEND' ? Math.round((i.price / 100) * (i.minSpend ?? 0) * 100) / 100 : i.price);
+
+/** "750 D", "2,000 D / month", "20% of ad spend" + its minimum, and the delivery time. */
+export function useServicePricing() {
+  const { t, fmt } = useI18n();
+  return {
+    price: (i: ServicePricing) =>
+      i.priceType === 'MONTHLY' ? t('svc.perMonth', { price: fmt.money(i.price) })
+        : i.priceType === 'PERCENT_OF_SPEND' ? t('svc.percentOfSpend', { pct: fmt.number(i.price) })
+          : fmt.money(i.price),
+    note: (i: ServicePricing) => (i.priceType === 'PERCENT_OF_SPEND' && i.minSpend ? t('svc.minSpend', { amount: fmt.money(i.minSpend) }) : null),
+    delivery: (i: ServicePricing) => (i.deliveryDays ? t('svc.deliveryDays', { n: fmt.number(i.deliveryDays) }) : i.priceType === 'MONTHLY' ? t('svc.deliveryMonthly') : null),
+  };
 }
 interface MenuResponse { items: ServiceItem[]; canManage: boolean; paymentMode: 'nomod' | 'manual' }
 
@@ -45,8 +64,9 @@ function OrderTab({ items }: { items: ServiceItem[] }) {
   const [clientId, setClientId] = useState('');
   const [cart, setCart] = useState<Record<string, number>>({});
   const [notes, setNotes] = useState('');
+  const pricing = useServicePricing();
   const lines = items.filter((i) => cart[i.id]);
-  const total = Math.round(lines.reduce((s, i) => s + i.price * cart[i.id]!, 0) * 100) / 100;
+  const total = Math.round(lines.reduce((s, i) => s + unitPrice(i) * cart[i.id]!, 0) * 100) / 100;
   const { deposit, balance } = splitTotal(total);
   const setQty = (id: string, q: number) => setCart((c) => { const n = { ...c }; if (q <= 0) delete n[id]; else n[id] = Math.min(100, q); return n; });
   const place = useAction(
@@ -64,8 +84,11 @@ function OrderTab({ items }: { items: ServiceItem[] }) {
             <Card key={i.id} className="flex flex-col p-5">
               <div className="flex items-start justify-between gap-3">
                 <h3 className="text-base font-semibold text-zinc-900">{nameOf(i)}</h3>
-                <span className="shrink-0 text-base font-semibold text-zinc-900">{fmt.money(i.price)}</span>
+                <span className="shrink-0 text-end text-base font-semibold text-zinc-900">{pricing.price(i)}</span>
               </div>
+              {(pricing.note(i) || pricing.delivery(i)) && (
+                <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-zinc-500">{pricing.note(i) && <span>{pricing.note(i)}</span>}{pricing.delivery(i) && <span>{pricing.delivery(i)}</span>}</p>
+              )}
               {i.description && <p className="mt-2 flex-1 whitespace-pre-line text-sm text-zinc-600">{i.description}</p>}
               <div className="mt-4 flex items-center justify-end gap-2">
                 {q ? (
@@ -98,7 +121,7 @@ function OrderTab({ items }: { items: ServiceItem[] }) {
             {lines.map((i) => (
               <li key={i.id} className="flex justify-between gap-2">
                 <span className="truncate">{nameOf(i)} × {cart[i.id]}</span>
-                <span className="shrink-0 text-zinc-700">{fmt.money(i.price * cart[i.id]!)}</span>
+                <span className="shrink-0 text-zinc-700">{fmt.money(unitPrice(i) * cart[i.id]!)}</span>
               </li>
             ))}
           </ul>
@@ -110,6 +133,8 @@ function OrderTab({ items }: { items: ServiceItem[] }) {
           <div className="flex justify-between text-zinc-600"><dt>{t('svc.balance')}</dt><dd>{fmt.money(balance)}</dd></div>
         </dl>
         <p className="text-xs text-zinc-500">{t('svc.splitNote')}</p>
+        {lines.some((i) => i.priceType === 'PERCENT_OF_SPEND') && <p className="text-xs text-zinc-500">{t('svc.percentCartNote')}</p>}
+        {lines.some((i) => i.priceType === 'MONTHLY') && <p className="text-xs text-zinc-500">{t('svc.monthlyCartNote')}</p>}
         <Button className="w-full" loading={place.isPending} disabled={!lines.length || (!isClient && !clientId)} onClick={() => place.mutate(undefined)}>{t('svc.placeOrder')}</Button>
       </Card>
     </div>
@@ -121,14 +146,17 @@ function ItemModal({ item, onClose }: { item: ServiceItem | null; onClose: () =>
   const templates = useApi<{ items: Array<{ id: string; name: string }> }>('/service-items/templates');
   const [f, setF] = useState({
     name: item?.name ?? '', nameAr: item?.nameAr ?? '', description: item?.description ?? '', price: item ? String(item.price) : '',
+    priceType: (item?.priceType ?? 'FIXED') as string, minSpend: item?.minSpend != null ? String(item.minSpend) : '', deliveryDays: item?.deliveryDays != null ? String(item.deliveryDays) : '',
     workType: item?.workType ?? '', templateId: item?.templateId ?? '', active: item?.active ?? true, position: item ? String(item.position) : '',
   });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
   const price = Number(f.price);
-  const valid = f.name.trim() !== '' && f.price.trim() !== '' && Number.isFinite(price) && price >= 0;
+  const percent = f.priceType === 'PERCENT_OF_SPEND';
+  const valid = f.name.trim() !== '' && f.price.trim() !== '' && Number.isFinite(price) && price >= 0 && (!percent || (price <= 100 && Number(f.minSpend) > 0));
   const save = useAction(() => {
     const body = {
-      name: f.name.trim(), nameAr: f.nameAr, description: f.description, price, workType: f.workType || null, templateId: f.templateId || null, active: f.active,
+      name: f.name.trim(), nameAr: f.nameAr, description: f.description, price, priceType: f.priceType,
+      minSpend: percent && f.minSpend.trim() ? Number(f.minSpend) : null, deliveryDays: f.deliveryDays.trim() ? Math.max(0, Math.floor(Number(f.deliveryDays) || 0)) : null, workType: f.workType || null, templateId: f.templateId || null, active: f.active,
       ...(f.position.trim() ? { position: Math.max(0, Math.floor(Number(f.position) || 0)) } : {}),
     };
     return item ? api.patch(`/service-items/${item.id}`, body) : api.post('/service-items', body);
@@ -140,7 +168,14 @@ function ItemModal({ item, onClose }: { item: ServiceItem | null; onClose: () =>
         <Field label={t('svc.name')} required>{(id) => <Input id={id} value={f.name} maxLength={120} onChange={(e) => set('name', e.target.value)} autoFocus />}</Field>
         <Field label={t('svc.nameAr')}>{(id) => <Input id={id} dir="rtl" value={f.nameAr} maxLength={120} onChange={(e) => set('nameAr', e.target.value)} />}</Field>
         <Field label={t('svc.description')} className="sm:col-span-2">{(id) => <Textarea id={id} rows={3} value={f.description} maxLength={2000} onChange={(e) => set('description', e.target.value)} />}</Field>
-        <Field label={t('svc.price')} required>{(id) => <Input id={id} type="number" min={0} step="any" inputMode="decimal" value={f.price} onChange={(e) => set('price', e.target.value)} />}</Field>
+        <Field label={t('svc.priceType')}>{(id) => (
+          <Select id={id} value={f.priceType} onChange={(e) => set('priceType', e.target.value)}>
+            {PRICE_TYPES.map((p) => <option key={p} value={p}>{t(`svc.priceType.${p}`)}</option>)}
+          </Select>
+        )}</Field>
+        <Field label={percent ? t('svc.percent') : f.priceType === 'MONTHLY' ? t('svc.pricePerMonth') : t('svc.price')} required>{(id) => <Input id={id} type="number" min={0} max={percent ? 100 : undefined} step="any" inputMode="decimal" value={f.price} onChange={(e) => set('price', e.target.value)} />}</Field>
+        {percent && <Field label={t('svc.minSpendLabel')} required>{(id) => <Input id={id} type="number" min={0} step="any" inputMode="decimal" value={f.minSpend} onChange={(e) => set('minSpend', e.target.value)} />}</Field>}
+        <Field label={t('svc.deliveryDaysLabel')} hint={t('common.optional')}>{(id) => <Input id={id} type="number" min={0} max={365} value={f.deliveryDays} onChange={(e) => set('deliveryDays', e.target.value)} />}</Field>
         <Field label={t('svc.workType')}>{(id) => (
           <Select id={id} value={f.workType} onChange={(e) => set('workType', e.target.value)}>
             <option value="">{t('svc.noWorkType')}</option>
@@ -161,8 +196,9 @@ function ItemModal({ item, onClose }: { item: ServiceItem | null; onClose: () =>
 }
 
 function ManageTab() {
-  const { t, fmt, label } = useI18n();
+  const { t, label } = useI18n();
   const nameOf = useItemName();
+  const pricing = useServicePricing();
   const all = useApi<MenuResponse>('/service-items', { all: '1' });
   const [editing, setEditing] = useState<ServiceItem | null | 'new'>(null);
   const [deleting, setDeleting] = useState<ServiceItem | null>(null);
@@ -185,7 +221,7 @@ function ManageTab() {
                   </p>
                   {i.description && <p className="mt-0.5 truncate text-xs text-zinc-500">{i.description}</p>}
                 </div>
-                <span className="text-sm font-semibold text-zinc-900">{fmt.money(i.price)}</span>
+                <span className="text-end text-sm font-semibold text-zinc-900">{pricing.price(i)}{pricing.note(i) && <span className="block text-xs font-normal text-zinc-500">{pricing.note(i)}</span>}</span>
                 <IconButton label={t('svc.editItem')} onClick={() => setEditing(i)}><Pencil className="size-4" /></IconButton>
                 <IconButton label={t('svc.deleteTitle')} onClick={() => setDeleting(i)}><Trash2 className="size-4" /></IconButton>
               </li>

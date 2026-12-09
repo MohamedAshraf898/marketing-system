@@ -12,6 +12,7 @@ export async function findRequest(scope: Scope, id: string) {
       campaign: { select: { id: true, name: true } },
       assignedTo: { select: { id: true, name: true } },
       user: { select: { id: true, name: true, role: true } },
+      serviceItem: { select: { id: true, name: true, nameAr: true, price: true, priceType: true, minSpend: true, deliveryDays: true } },
     },
   });
   if (!r) throw Errors.notFound();

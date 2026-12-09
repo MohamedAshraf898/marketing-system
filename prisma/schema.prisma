@@ -425,9 +425,9 @@ model User {
   // ── phase 2 ──
   jobTitle            String?
   permissions         String? // JSON array of granted permission keys (TEAM). null = role defaults. ADMIN always has all.
-  weeklyCapacityHours Int       @default(40)
+  weeklyCapacityHours Int           @default(40)
   jobRole             JobRole? // TEAM only: the main job role (always jobRoles[0])
-  jobRoles            JobRole[] @default([]) // TEAM only: every job role the member has, main one first
+  jobRoles            JobRole[]     @default([]) // TEAM only: every job role the member has, main one first
   monthlySalary       Float? // accounting: used for team cost per client (staff-only, never shown to clients)
   responsibilities    String? // catalog: the member's own job book text (on top of their job role's)
   weeklyUnitsTarget   Int? // catalog: personal target amount per targetPeriod (name kept from when it was weekly only); null = the job role's target
@@ -627,31 +627,34 @@ model Approval {
 }
 
 model Request {
-  id           String          @id @default(cuid())
-  title        String
-  clientId     String
-  userId       String
-  campaignId   String?
-  type         RequestType
-  description  String
-  priority     RequestPriority @default(NORMAL)
-  status       RequestStatus   @default(NEW)
-  assignedToId String?
-  dueDate      DateTime?
-  createdAt    DateTime        @default(now())
-  completedAt  DateTime?
-  updatedAt    DateTime        @updatedAt
+  id            String          @id @default(cuid())
+  title         String
+  clientId      String
+  userId        String
+  campaignId    String?
+  type          RequestType
+  description   String
+  priority      RequestPriority @default(NORMAL)
+  status        RequestStatus   @default(NEW)
+  assignedToId  String?
+  dueDate       DateTime?
+  serviceItemId String? // the menu service the client asked for (price + delivery were shown before sending)
+  createdAt     DateTime        @default(now())
+  completedAt   DateTime?
+  updatedAt     DateTime        @updatedAt
 
-  client     Client    @relation(fields: [clientId], references: [id])
-  user       User      @relation("RequestCreator", fields: [userId], references: [id])
-  campaign   Campaign? @relation(fields: [campaignId], references: [id])
-  assignedTo User?     @relation("RequestAssignee", fields: [assignedToId], references: [id])
-  comments   Comment[]
-  files      File[]
-  tasks      Task[]
+  client      Client       @relation(fields: [clientId], references: [id])
+  serviceItem ServiceItem? @relation(fields: [serviceItemId], references: [id], onDelete: SetNull)
+  user        User         @relation("RequestCreator", fields: [userId], references: [id])
+  campaign    Campaign?    @relation(fields: [campaignId], references: [id])
+  assignedTo  User?        @relation("RequestAssignee", fields: [assignedToId], references: [id])
+  comments    Comment[]
+  files       File[]
+  tasks       Task[]
 
   @@index([clientId, status])
   @@index([campaignId])
+  @@index([serviceItemId])
 }
 
 model Report {
@@ -875,7 +878,7 @@ model Task {
   visibility          TaskVisibility @default(INTERNAL)
   reviewerId          String?
   reviewer2Id         String? // second reviewer: reviews after the first one approved
-  reviewStep          Int                    @default(1) // in REVIEW: 1 = waiting for the first reviewer, 2 = for the second
+  reviewStep          Int            @default(1) // in REVIEW: 1 = waiting for the first reviewer, 2 = for the second
   deliverableId       String?
   requestId           String?
   customStatusId      String?
@@ -1783,14 +1786,14 @@ model AdCreativeDaily {
 
 // One row per job role: its job book (responsibilities) and the weekly pieces target capacity is measured against.
 model JobProfile {
-  jobRole           JobRole  @id
+  jobRole           JobRole      @id
   responsibilities  String?
-  weeklyUnitsTarget Int      @default(0) // target amount per targetPeriod (name kept from when it was weekly only); 0 = no target
+  weeklyUnitsTarget Int          @default(0) // target amount per targetPeriod (name kept from when it was weekly only); 0 = no target
   targetKind        TargetKind   @default(PIECES) // what is counted: pieces (tasks), accounts (clients) or sites
   targetPeriod      TargetPeriod @default(WEEKLY) // the amount is per day, week or month
   monthlyTarget     Int? // monthly target typed by hand; null = worked out from the target on working days
   unitLabel         String? // what a piece is for this role, e.g. "reels", "designs", "accounts"
-  updatedAt         DateTime @updatedAt
+  updatedAt         DateTime     @updatedAt
 }
 
 /// What a job target counts.
@@ -1845,17 +1848,21 @@ model StaffRequest {
 
 // The agency's price list (the "menu") clients order from.
 model ServiceItem {
-  id          String   @id @default(cuid())
-  name        String
-  nameAr      String?
-  description String?
-  price       Float
-  workType    String? // the template kind a confirmed order creates a task from
-  templateId  String?
-  active      Boolean  @default(true)
-  position    Int      @default(0)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id           String    @id @default(cuid())
+  name         String
+  nameAr       String?
+  description  String?
+  price        Float // FIXED: the price; MONTHLY: per month; PERCENT_OF_SPEND: the percentage (e.g. 20)
+  priceType    String    @default("FIXED") // FIXED | MONTHLY | PERCENT_OF_SPEND (ad management: a share of the ad spend)
+  minSpend     Float? // PERCENT_OF_SPEND: the minimum ad spend
+  deliveryDays Int? // how long it takes, shown to the client before ordering / requesting
+  workType     String? // the template kind a confirmed order creates a task from
+  templateId   String?
+  active       Boolean   @default(true)
+  position     Int       @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  requests     Request[]
 
   @@index([active, position])
 }

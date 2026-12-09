@@ -60,6 +60,33 @@ describe('menu admin', () => {
   });
 });
 
+describe('pricing types and the client request form', () => {
+  it('monthly and share-of-ad-spend services; the client sees price + delivery and can request one', async () => {
+    // a share of the ad spend is a percentage with a minimum spend
+    expect((await admin.post('/api/service-items').send({ name: 'Ads bad', price: 20, priceType: 'PERCENT_OF_SPEND' })).body.error.fields.minSpend).toBe('required');
+    expect((await admin.post('/api/service-items').send({ name: 'Ads bad', price: 120, priceType: 'PERCENT_OF_SPEND', minSpend: 3000 })).body.error.fields.price).toBe('too_big');
+    const ads = (await admin.post('/api/service-items').send({ name: 'Ads management', nameAr: 'إدارة إعلانات', price: 20, priceType: 'PERCENT_OF_SPEND', minSpend: 3000, deliveryDays: 3 })).body.item;
+    const social = (await admin.post('/api/service-items').send({ name: 'Monthly social media', price: 2000, priceType: 'MONTHLY' })).body.item;
+    expect(ads).toMatchObject({ priceType: 'PERCENT_OF_SPEND', minSpend: 3000, deliveryDays: 3 });
+
+    const menu = (await alice.get('/api/service-items')).body.items as Array<{ id: string; priceType: string; deliveryDays: number | null }>;
+    expect(menu.find((i) => i.id === ads.id)).toMatchObject({ priceType: 'PERCENT_OF_SPEND', deliveryDays: 3 });
+
+    // ordering: ad management costs its share of the minimum spend (20% of 3000), monthly = per month
+    const order = (await alice.post('/api/service-orders').send({ items: [{ serviceId: ads.id, qty: 1 }, { serviceId: social.id, qty: 2 }] })).body.item;
+    expect(order.total).toBe(600 + 4000);
+
+    // the client's New request is linked to the service and shows it back
+    const r = (await alice.post('/api/requests').send({ title: 'Ads management', type: 'CAMPAIGN', description: 'Run our ads', serviceItemId: ads.id })).body.item;
+    expect(r.serviceItemId).toBe(ads.id);
+    expect((await alice.get(`/api/requests/${r.id}`)).body.item.serviceItem).toMatchObject({ id: ads.id, price: 20, minSpend: 3000, deliveryDays: 3 });
+    // a hidden service cannot be requested
+    expect((await alice.post('/api/requests').send({ title: 'Hidden one', type: 'OTHER', description: 'x x x', serviceItemId: hidden })).body.error.fields.serviceItemId).toBe('invalid_choice');
+    await prisma.serviceOrder.delete({ where: { id: order.id } });
+    await prisma.serviceItem.deleteMany({ where: { id: { in: [ads.id, social.id] } } });
+  });
+});
+
 describe('orders, manual payment and confirmation', () => {
   let orderId: string;
 

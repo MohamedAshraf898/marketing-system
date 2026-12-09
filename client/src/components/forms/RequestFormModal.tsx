@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { REQUEST_PRIORITIES, REQUEST_TYPES } from '@shared/enums';
 import { api } from '@/api/client';
-import { useAction } from '@/api/hooks';
+import { useAction, useApi } from '@/api/hooks';
 import { uploadFile } from '@/api/upload';
 import { useAuth } from '@/auth/AuthContext';
 import { useI18n } from '@/i18n';
@@ -13,6 +13,7 @@ import { Field, Input, Select, Textarea } from '@/components/ui/Form';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
 import { useCampaignOptions, useClientOptions, useTeamMembers } from '@/components/shared/options';
+import { useItemName, useServicePricing, type ServiceItem } from '@/pages/catalog/MenuPage';
 
 export function RequestFormModal({ open, onClose, defaultCampaignId, defaultClientId }: { open: boolean; onClose: () => void; defaultCampaignId?: string; defaultClientId?: string }) {
   const { t, label } = useI18n();
@@ -20,17 +21,27 @@ export function RequestFormModal({ open, onClose, defaultCampaignId, defaultClie
   const nav = useNavigate();
   const toast = useToast();
   const isClient = user?.role === 'CLIENT';
-  const [f, setF] = useState({ title: '', type: 'DESIGN', clientId: defaultClientId ?? '', campaignId: defaultCampaignId ?? '', description: '', priority: 'NORMAL', assignedToId: '', dueDate: '' });
+  const [f, setF] = useState({ title: '', type: 'DESIGN', clientId: defaultClientId ?? '', campaignId: defaultCampaignId ?? '', description: '', priority: 'NORMAL', assignedToId: '', dueDate: '', serviceItemId: '' });
   const [file, setFile] = useState<File | null>(null);
   const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
 
   const { clients } = useClientOptions(open && !isClient);
   const { campaigns } = useCampaignOptions(isClient ? undefined : f.clientId || undefined, open && (isClient || !!f.clientId));
   const team = useTeamMembers(f.clientId || undefined, open && !isClient);
+  // the service menu: picking a service shows its price and delivery time before the request is sent
+  const menu = useApi<{ items: ServiceItem[] }>('/service-items', undefined, { enabled: open });
+  const services = menu.data?.items ?? [];
+  const service = services.find((s) => s.id === f.serviceItemId) ?? null;
+  const nameOf = useItemName();
+  const pricing = useServicePricing();
+  const pickService = (id: string) => {
+    const s = services.find((x) => x.id === id);
+    setF((cur) => ({ ...cur, serviceItemId: id, title: s && (cur.title.trim() === '' || services.some((x) => nameOf(x) === cur.title)) ? nameOf(s) : cur.title }));
+  };
 
   const save = useAction(
     async () => {
-      const body: Record<string, unknown> = { title: f.title, type: f.type, description: f.description, priority: f.priority, campaignId: f.campaignId || null };
+      const body: Record<string, unknown> = { title: f.title, type: f.type, description: f.description, priority: f.priority, campaignId: f.campaignId || null, serviceItemId: f.serviceItemId || null };
       if (!isClient) Object.assign(body, { clientId: f.clientId || undefined, assignedToId: f.assignedToId || null, dueDate: f.dueDate || null });
       const res = await api.post<{ item: { id: string } }>('/requests', body);
       if (file) {
@@ -50,6 +61,32 @@ export function RequestFormModal({ open, onClose, defaultCampaignId, defaultClie
       footer={<><Button variant="secondary" onClick={onClose} className="max-sm:h-11">{t('common.cancel')}</Button><Button onClick={() => save.mutate(undefined)} loading={save.isPending} disabled={f.title.trim().length < 3 || f.description.trim().length < 3 || (!isClient && !f.clientId && !f.campaignId)} className="max-sm:h-11">{t('request.submit')}</Button></>}
     >
       <form onSubmit={(e) => { e.preventDefault(); save.mutate(undefined); }} className="grid gap-4 sm:grid-cols-2">
+        {services.length > 0 && (
+          <div className="space-y-3 sm:col-span-2">
+            <Field label={t('request.service')} hint={service ? undefined : t('request.serviceHint')} error={err('serviceItemId')}>
+              {(id) => (
+                <Select id={id} value={f.serviceItemId} onChange={(e) => pickService(e.target.value)}>
+                  <option value="">{t('request.serviceNone')}</option>
+                  {services.map((s) => <option key={s.id} value={s.id}>{nameOf(s)} · {pricing.price(s)}</option>)}
+                </Select>
+              )}
+            </Field>
+            {service && (
+              <div className="grid gap-3 rounded-xl border border-brand-200 bg-brand-50/60 p-4 text-sm sm:grid-cols-2">
+                <div>
+                  <p className="text-xs text-zinc-500">{t('request.servicePrice')}</p>
+                  <p className="text-base font-semibold text-zinc-900">{pricing.price(service)}</p>
+                  {pricing.note(service) && <p className="text-xs text-zinc-600">{pricing.note(service)}</p>}
+                </div>
+                <div>
+                  <p className="text-xs text-zinc-500">{t('request.serviceDelivery')}</p>
+                  <p className="text-base font-semibold text-zinc-900">{pricing.delivery(service) ?? '—'}</p>
+                </div>
+                {service.description && <p className="whitespace-pre-line text-zinc-600 sm:col-span-2">{service.description}</p>}
+              </div>
+            )}
+          </div>
+        )}
         <Field label={t('request.title')} required error={err('title')} className="sm:col-span-2">{(id) => <Input id={id} value={f.title} onChange={(e) => set('title', e.target.value)} invalid={!!errs.title} maxLength={160} />}</Field>
         {!isClient && (
           <Field label={t('client.title')} required error={err('clientId')}>

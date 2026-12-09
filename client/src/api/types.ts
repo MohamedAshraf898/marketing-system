@@ -79,6 +79,8 @@ export interface RequestRow {
   clientId: string; userId: string; campaignId: string | null; assignedToId: string | null; dueDate: string | null; completedAt: string | null; createdAt: string; updatedAt: string;
   client?: ClientLite; campaign?: { id: string; name: string } | null; assignedTo?: { id: string; name: string } | null; user?: { id: string; name: string; role?: Role };
   files?: FileRow[];
+  serviceItemId?: string | null;
+  serviceItem?: { id: string; name: string; nameAr: string | null; price: number; priceType: string; minSpend: number | null; deliveryDays: number | null } | null;
 }
 
 export interface ReportRow extends Metrics {

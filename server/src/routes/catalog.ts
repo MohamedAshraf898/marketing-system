@@ -44,11 +44,19 @@ export const serviceItemsRouter = Router();
 serviceItemsRouter.use(authenticate);
 
 const text = (max: number) => z.string().trim().max(max).transform((v) => (v === '' ? null : v));
+export const PRICE_TYPES = ['FIXED', 'MONTHLY', 'PERCENT_OF_SPEND'] as const;
+/** What one unit of a menu service costs when ordered: the price, or for ad management the share of the minimum ad spend. */
+export const unitPrice = (i: { price: number; priceType: string; minSpend: number | null }) =>
+  i.priceType === 'PERCENT_OF_SPEND' ? round2((i.price / 100) * (i.minSpend ?? 0)) : i.price;
+
 const itemFields = {
   name: z.string().trim().min(1).max(120),
   nameAr: text(120).nullish(),
   description: text(2000).nullish(),
   price: z.number().min(0).max(10_000_000),
+  priceType: z.enum(PRICE_TYPES).optional(),
+  minSpend: z.number().min(0).max(100_000_000).nullish(),
+  deliveryDays: z.number().int().min(0).max(365).nullish(),
   workType: z.enum(WORK_TYPES).nullish(),
   templateId: z.string().min(1).max(64).nullish(),
   active: z.boolean().optional(),
@@ -56,6 +64,13 @@ const itemFields = {
 };
 const itemCreateSchema = z.object(itemFields).strict();
 const itemUpdateSchema = z.object(itemFields).partial().strict();
+
+/** A share of the ad spend is a percentage (at most 100) and needs the minimum spend. */
+function assertPricing(i: { price: number; priceType: string; minSpend: number | null | undefined }) {
+  if (i.priceType !== 'PERCENT_OF_SPEND') return;
+  if (i.price > 100) throw Errors.validation({ price: 'too_big' });
+  if (!i.minSpend) throw Errors.validation({ minSpend: 'required' });
+}
 
 async function assertTemplate(id: string | null | undefined) {
   if (id && !(await prisma.taskTemplate.findUnique({ where: { id }, select: { id: true } }))) throw Errors.validation({ templateId: 'not_found' });
@@ -88,9 +103,10 @@ serviceItemsRouter.post(
     const ctx = ctxOf(req);
     const b = parse(itemCreateSchema, req.body);
     await assertTemplate(b.templateId);
+    assertPricing({ price: b.price, priceType: b.priceType ?? 'FIXED', minSpend: b.minSpend });
     const position = b.position ?? ((await prisma.serviceItem.aggregate({ _max: { position: true } }))._max.position ?? -1) + 1;
     const item = await prisma.serviceItem.create({
-      data: { name: b.name, nameAr: b.nameAr ?? null, description: b.description ?? null, price: round2(b.price), workType: b.workType ?? null, templateId: b.templateId ?? null, active: b.active ?? true, position },
+      data: { name: b.name, nameAr: b.nameAr ?? null, description: b.description ?? null, price: round2(b.price), priceType: b.priceType ?? 'FIXED', minSpend: b.minSpend ?? null, deliveryDays: b.deliveryDays ?? null, workType: b.workType ?? null, templateId: b.templateId ?? null, active: b.active ?? true, position },
     });
     await audit(ctx, 'SERVICE_ITEM_CREATED', 'service_item', item.id, { name: item.name, price: item.price });
     res.status(201).json({ item });
@@ -103,9 +119,11 @@ serviceItemsRouter.patch(
   asyncHandler(async (req, res) => {
     const ctx = ctxOf(req);
     const id = idParam(req);
-    if (!(await prisma.serviceItem.findUnique({ where: { id } }))) throw Errors.notFound();
+    const existing = await prisma.serviceItem.findUnique({ where: { id } });
+    if (!existing) throw Errors.notFound();
     const b = parse(itemUpdateSchema, req.body);
     await assertTemplate(b.templateId);
+    assertPricing({ price: b.price ?? existing.price, priceType: b.priceType ?? existing.priceType, minSpend: b.minSpend !== undefined ? b.minSpend : existing.minSpend });
     const item = await prisma.serviceItem.update({ where: { id }, data: { ...b, ...(b.price !== undefined ? { price: round2(b.price) } : {}) } });
     await audit(ctx, 'SERVICE_ITEM_UPDATED', 'service_item', id, { name: item.name, fields: Object.keys(b) });
     res.json({ item });
@@ -272,7 +290,7 @@ serviceOrdersRouter.post(
     }
     const lines: Line[] = ids.map((id) => {
       const m = byId.get(id)!;
-      return { serviceId: m.id, name: m.name, nameAr: m.nameAr, price: m.price, qty: qty.get(id)!, workType: m.workType, templateId: m.templateId };
+      return { serviceId: m.id, name: m.name, nameAr: m.nameAr, price: unitPrice(m), qty: qty.get(id)!, workType: m.workType, templateId: m.templateId };
     });
     const total = round2(lines.reduce((s, l) => s + l.price * l.qty, 0));
     if (total <= 0) throw Errors.validation({ items: 'zero_total' });
