@@ -54,7 +54,7 @@ export interface Task {
   overdue: boolean; checklist: TaskChecklistProgress; commentCount: number; fileCount: number; permissions: TaskPermissions;
   // phase 3
   listId: string | null; parentId: string | null; depth: number; position: number; startDate: string | null; visibility: TaskVisibility;
-  reviewerId: string | null; reviewer: TaskUserLite | null; reviewer2Id: string | null; reviewer2: TaskUserLite | null; reviewStep: number; deliverableId: string | null; deliverable: { id: string; name: string; status: string } | null;
+  reviewerId: string | null; reviewer: TaskUserLite | null; reviewer2Id: string | null; reviewer2: TaskUserLite | null; reviewStep: number; revisionCount?: number; deliverableId: string | null; deliverable: { id: string; name: string; status: string } | null;
   requestId: string | null; request: { id: string; title: string; status: string } | null; customStatusId: string | null; customStatus: CustomStatusRef | null;
   blockOnDependencies: boolean; archivedAt: string | null; recurrenceSourceId: string | null; occurrenceDate: string | null;
   workType?: string | null; units?: number | null;

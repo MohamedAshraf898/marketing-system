@@ -880,6 +880,7 @@ model Task {
   reviewerId          String?
   reviewer2Id         String? // second reviewer: reviews after the first one approved
   reviewStep          Int            @default(1) // in REVIEW: 1 = waiting for the first reviewer, 2 = for the second
+  revisionCount       Int            @default(0) // times it was sent back from REVIEW for changes
   deliverableId       String?
   requestId           String?
   customStatusId      String?

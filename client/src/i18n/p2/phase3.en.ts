@@ -98,7 +98,7 @@ export const phase3En = {
   // ── tasks: detail ──
   'tasks.tab.details': 'Details', 'tasks.tab.comments': 'Comments', 'tasks.tab.activity': 'Activity',
   'tasks.visibility': 'Visibility', 'tasks.visibilityHint': 'Internal tasks are never shown to clients.', 'tasks.startDate': 'Start date', 'tasks.assignees': 'Assignees',
-  'tasks.reviewer': 'Reviewer', 'tasks.reviewer2': 'Second reviewer', 'tasks.reviewer2Hint': 'Pick the first reviewer first', 'tasks.reviewStep': 'Review {step} of 2: waiting for {name}. Moving it to Done passes it on to the next reviewer.', 'tasks.tags': 'Tags', 'tasks.addTag': 'Add a tag…', 'tasks.blockOnDependencies': 'Cannot start until its blocking tasks are completed',
+  'tasks.reviewer': 'Reviewer', 'tasks.reviewer2': 'Second reviewer', 'tasks.revisions': 'Revisions', 'tasks.revisionsHint': 'Times it was sent back from In review', 'tasks.reviewer2Hint': 'Pick the first reviewer first', 'tasks.reviewStep': 'Review {step} of 2: waiting for {name}. Moving it to Done passes it on to the next reviewer.', 'tasks.tags': 'Tags', 'tasks.addTag': 'Add a tag…', 'tasks.blockOnDependencies': 'Cannot start until its blocking tasks are completed',
   'tasks.blocked': 'Blocked', 'tasks.subtasks': 'Subtasks', 'tasks.subtaskProgress': '{done} / {total} done', 'tasks.noSubtasks': 'No subtasks', 'tasks.newSubtask': 'New subtask',
   'tasks.markDone': 'Mark as completed', 'tasks.moveUp': 'Move up', 'tasks.moveDown': 'Move down',
   'tasks.dependencies': 'Dependencies', 'tasks.blockedBy': 'Blocked by', 'tasks.blocking': 'Blocking', 'tasks.related': 'Related to', 'tasks.dependencyType': 'Link type',

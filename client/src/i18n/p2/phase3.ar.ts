@@ -91,7 +91,7 @@ export const phase3Ar: Record<keyof typeof phase3En, string> = {
 
   'tasks.tab.details': 'التفاصيل', 'tasks.tab.comments': 'التعليقات', 'tasks.tab.activity': 'النشاط',
   'tasks.visibility': 'الظهور', 'tasks.visibilityHint': 'المهام الداخلية لا تظهر للعملاء أبدًا.', 'tasks.startDate': 'تاريخ البداية', 'tasks.assignees': 'المكلَّفون',
-  'tasks.reviewer': 'المراجِع', 'tasks.reviewer2': 'المراجع التاني', 'tasks.reviewer2Hint': 'اختار المراجع الأول الأول', 'tasks.reviewStep': 'مراجعة {step} من 2: مستنية {name}. لما تتنقل لـ «تم» بتروح للمراجع اللي بعده.', 'tasks.tags': 'الوسوم', 'tasks.addTag': 'أضف وسمًا…', 'tasks.blockOnDependencies': 'لا تبدأ حتى تكتمل المهام التي تحجبها',
+  'tasks.reviewer': 'المراجِع', 'tasks.reviewer2': 'المراجع التاني', 'tasks.revisions': 'التعديلات', 'tasks.revisionsHint': 'عدد مرات رجوعها من In review', 'tasks.reviewer2Hint': 'اختار المراجع الأول الأول', 'tasks.reviewStep': 'مراجعة {step} من 2: مستنية {name}. لما تتنقل لـ «تم» بتروح للمراجع اللي بعده.', 'tasks.tags': 'الوسوم', 'tasks.addTag': 'أضف وسمًا…', 'tasks.blockOnDependencies': 'لا تبدأ حتى تكتمل المهام التي تحجبها',
   'tasks.blocked': 'محجوبة', 'tasks.subtasks': 'المهام الفرعية', 'tasks.subtaskProgress': '{done} / {total} مكتملة', 'tasks.noSubtasks': 'لا توجد مهام فرعية', 'tasks.newSubtask': 'مهمة فرعية جديدة',
   'tasks.markDone': 'تعليم كمكتملة', 'tasks.moveUp': 'تحريك لأعلى', 'tasks.moveDown': 'تحريك لأسفل',
   'tasks.dependencies': 'الاعتماديات', 'tasks.blockedBy': 'محجوبة بواسطة', 'tasks.blocking': 'تحجب', 'tasks.related': 'مرتبطة بـ', 'tasks.dependencyType': 'نوع الربط',

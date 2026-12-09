@@ -339,6 +339,8 @@ export async function applyTaskPatch(ctx: Ctx, existing: TaskRow, body: TaskPatc
   if (body.reviewerId !== undefined) data.reviewerId = body.reviewerId;
   if (body.reviewer2Id !== undefined) data.reviewer2Id = body.reviewer2Id;
   data.reviewStep = reviewStep;
+  // sent back for changes: REVIEW -> TODO / IN_PROGRESS / BLOCKED (approving it, DONE, is not a revision)
+  if (existing.status === 'REVIEW' && statusChanged && status !== 'DONE') data.revisionCount = { increment: 1 };
   if (body.workType !== undefined) data.workType = body.workType;
   if (body.units !== undefined) data.units = body.units;
   if (body.blockOnDependencies !== undefined) data.blockOnDependencies = body.blockOnDependencies;

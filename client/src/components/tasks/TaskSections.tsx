@@ -1,7 +1,7 @@
 // Sections of the task drawer. Every change goes straight to the API (which re-checks permissions); the UI only
 // disables controls the caller cannot use.
 import { useEffect, useState } from 'react';
-import { ArrowDown, ArrowUp, Ban, Download, GitBranch, Link2, Lock, Paperclip, Plus, Repeat, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Ban, Download, GitBranch, Link2, Lock, Paperclip, Plus, Repeat, Trash2, X, RotateCcw } from 'lucide-react';
 import { PRIORITIES, RECURRENCE_FREQUENCIES, TASK_STATUSES, TASK_VISIBILITIES } from '@shared/enums';
 import { WORK_TYPES } from '@shared/workTypes';
 import { api, fileUrl } from '@/api/client';
@@ -129,6 +129,13 @@ export function TaskProperties({ task, onPatch, busy }: { task: Task; onPatch: P
         {(id) => a.canEditFields
           ? <Select id={id} value={task.reviewer2Id ?? ''} disabled={busy || !task.reviewerId} title={task.reviewerId ? undefined : t('tasks.reviewer2Hint')} onChange={(e) => onPatch({ reviewer2Id: e.target.value || null })}><option value="">—</option>{(people.length ? people : task.reviewer2 ? [task.reviewer2] : []).filter((p) => p.id !== task.reviewerId).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select>
           : <p className="flex h-10 items-center text-sm text-zinc-700">{task.reviewer2?.name ?? '—'}</p>}
+      </Field>
+      <Field label={t('tasks.revisions')} hint={t('tasks.revisionsHint')}>
+        {() => (
+          <p className={`flex h-10 items-center gap-1.5 text-sm font-medium ${(task.revisionCount ?? 0) > 0 ? 'text-amber-700' : 'text-zinc-500'}`} data-testid="revision-count">
+            <RotateCcw className="size-4" aria-hidden />{task.revisionCount ?? 0}
+          </p>
+        )}
       </Field>
       {task.status === 'REVIEW' && task.reviewer2Id && (
         <p className="col-span-2 rounded-lg bg-violet-50 px-3 py-2 text-sm text-violet-800 sm:col-span-3">

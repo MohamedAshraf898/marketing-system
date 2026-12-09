@@ -546,3 +546,29 @@ describe('delete, reports, workload', () => {
     await admin.delete(`/api/tasks/${t}`);
   });
 });
+
+describe('revision counter', () => {
+  it('counts every time a task is sent back from In review; approving it does not count', async () => {
+    const r = (await admin.post('/api/tasks').send({ title: 'Revisions', projectId: w.projA.id, assigneeIds: [w.teamA.id], reviewerId: leadId, dueDate: '2099-12-31' })).body.item;
+    expect(r.revisionCount).toBe(0);
+    await teamA.patch(`/api/tasks/${r.id}`).send({ status: 'REVIEW' });
+    expect((await lead.patch(`/api/tasks/${r.id}`).send({ status: 'TODO' })).body.item.revisionCount).toBe(1);
+    await teamA.patch(`/api/tasks/${r.id}`).send({ status: 'REVIEW' });
+    expect((await lead.patch(`/api/tasks/${r.id}`).send({ status: 'IN_PROGRESS' })).body.item.revisionCount).toBe(2);
+    await teamA.patch(`/api/tasks/${r.id}`).send({ status: 'TODO' }); // not from review: no change
+    await teamA.patch(`/api/tasks/${r.id}`).send({ status: 'REVIEW' });
+    await lead.patch(`/api/tasks/${r.id}`).send({ status: 'DONE' });
+    expect((await admin.get(`/api/tasks/${r.id}`)).body.item).toMatchObject({ status: 'DONE', revisionCount: 2 });
+  });
+
+  it('the migration fills the count for older tasks from their history', async () => {
+    const { readFileSync } = await import('node:fs');
+    const t = (await admin.post('/api/tasks').send({ title: 'Older task', projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: '2099-12-31' })).body.item;
+    await teamA.patch(`/api/tasks/${t.id}`).send({ status: 'REVIEW' });
+    await admin.patch(`/api/tasks/${t.id}`).send({ status: 'TODO' });
+    await prisma.task.update({ where: { id: t.id }, data: { revisionCount: 0 } }); // as before the column existed
+    const sql = readFileSync(new URL('../../../prisma/migrations/20261210140000_task_revision_count/migration.sql', import.meta.url), 'utf8');
+    await prisma.$executeRawUnsafe(sql.split(';').find((s) => s.includes('UPDATE'))!);
+    expect((await prisma.task.findUniqueOrThrow({ where: { id: t.id } })).revisionCount).toBe(1);
+  });
+});
