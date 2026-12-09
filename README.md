@@ -1,4 +1,4 @@
-# Famolya
+# OG System
 
 A complete **Agency Management & Client Operations Platform** for a digital marketing agency: CRM, projects, tasks, a content calendar with visual creative proofing, client onboarding, contracts, invoices, time tracking, team workload, reporting/analytics and a client portal — all in one self-hosted app. Your team runs the whole client lifecycle (lead → onboarding → projects/campaigns → content → approval → reporting → invoicing); your clients log in to a private portal to review work, **approve or request changes**, send requests, and see their own performance numbers, files, contracts and invoices.
 
@@ -263,10 +263,10 @@ In production, Supabase backs up the database (Project → Database → Backups;
 For an extra copy of your own:
 
 ```bash
-npm run db:backup          # pg_dump of DIRECT_URL / DATABASE_URL -> backups/famolya-<timestamp>.sql (needs the PostgreSQL client tools)
+npm run db:backup          # pg_dump of DIRECT_URL / DATABASE_URL -> backups/og-system-<timestamp>.sql (needs the PostgreSQL client tools)
 ```
 
-Restore into an empty database with `psql "<connection string>" -f backups/famolya-<timestamp>.sql`.
+Restore into an empty database with `psql "<connection string>" -f backups/og-system-<timestamp>.sql`.
 
 ---
 

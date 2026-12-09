@@ -86,7 +86,7 @@ async function vapidHeader(endpoint: string): Promise<string> {
 }
 
 type Dict = Record<string, string>;
-const appName = (locale: string) => ((locale === 'ar' ? ar : en) as Dict)['app.name'] ?? 'Famolya';
+const appName = (locale: string) => ((locale === 'ar' ? ar : en) as Dict)['app.name'] ?? 'OG System';
 
 /** What the phone / laptop shows: the app name, the bell's sentence, and where a tap goes. */
 export function pushPayload(m: OutboundMessage) {

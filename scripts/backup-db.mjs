@@ -17,7 +17,7 @@ const url = process.env.DIRECT_URL || fromEnvFile('DIRECT_URL') || process.env.D
 
 const dir = path.join(root, 'backups');
 fs.mkdirSync(dir, { recursive: true });
-const out = path.join(dir, `famolya-${new Date().toISOString().replace(/[:.]/g, '-')}.sql`);
+const out = path.join(dir, `og-system-${new Date().toISOString().replace(/[:.]/g, '-')}.sql`);
 const r = spawnSync('pg_dump', ['--no-owner', '--no-privileges', '--schema=public', '--file', out, url], { stdio: 'inherit' });
 if (r.error) {
   console.error('pg_dump was not found. Install the PostgreSQL client tools (macOS: brew install libpq) and try again.');

@@ -43,7 +43,7 @@ export const ar: Record<TKey, string> = {
   ...catalogPortalAr,
   ...catalogMenuAr,
 
-  'app.name': 'فاموليا',
+  'app.name': 'OG System',
 
   // ── التنقل ──
   'nav.dashboard': 'لوحة التحكم', 'nav.clients': 'العملاء', 'nav.users': 'المستخدمون', 'nav.campaigns': 'الحملات', 'nav.deliverables': 'المخرجات',
@@ -53,7 +53,7 @@ export const ar: Record<TKey, string> = {
 
   // ── الدخول ──
   'auth.email': 'البريد الإلكتروني', 'auth.password': 'كلمة المرور', 'auth.login': 'تسجيل الدخول', 'auth.logout': 'تسجيل الخروج', 'auth.showPassword': 'إظهار كلمة المرور', 'auth.hidePassword': 'إخفاء كلمة المرور',
-  'login.title': 'أهلًا بعودتك', 'login.subtitle': 'سجّل الدخول إلى حسابك في فاموليا.',
+  'login.title': 'أهلًا بعودتك', 'login.subtitle': 'سجّل الدخول إلى حسابك في OG System.',
   'login.headline': 'كل حملة وموافقة وتقرير في مكان واحد هادئ.',
   'login.subheadline': 'راجع التصاميم ووافق عليها بلمسة واحدة وتابع الأداء، دون سلاسل رسائل بريدية لا تنتهي.',
   'login.point1': 'وافق أو اطلب التعديل في ثوانٍ', 'login.point2': 'تقارير أداء حقيقية ومحدَّثة دائمًا', 'login.point3': 'ملفاتك وبياناتك خاصة بشركتك فقط',

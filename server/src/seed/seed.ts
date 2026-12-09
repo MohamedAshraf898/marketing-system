@@ -88,7 +88,7 @@ async function main() {
   const [adminHash, demoHash] = await Promise.all([hashPassword(adminPassword), hashPassword(demoPassword)]);
 
   // ── people ──
-  const admin = await prisma.user.create({ data: { name: process.env.SEED_ADMIN_NAME?.trim() || 'Famolya Admin', email: adminEmail, role: 'ADMIN', passwordHash: adminHash } });
+  const admin = await prisma.user.create({ data: { name: process.env.SEED_ADMIN_NAME?.trim() || 'OG System Admin', email: adminEmail, role: 'ADMIN', passwordHash: adminHash } });
   const sara = await prisma.user.create({ data: { name: 'Sara Hassan (DEMO)', email: 'sara@demo.local', role: 'TEAM', jobRole: 'DESIGNER', jobTitle: 'Senior designer', monthlySalary: 1800, passwordHash: demoHash } });
   const omar = await prisma.user.create({ data: { name: 'عمر خالد (DEMO)', email: 'omar@demo.local', role: 'TEAM', jobRole: 'ACCOUNT_MANAGER', jobTitle: 'Account manager', monthlySalary: 2200, passwordHash: demoHash, locale: 'ar' } });
 

@@ -10,7 +10,7 @@ self.addEventListener('push', (event) => {
   } catch {
     data = { body: event.data ? event.data.text() : '' };
   }
-  const title = data.title || 'Famolya';
+  const title = data.title || 'OG System';
   event.waitUntil(
     self.registration.showNotification(title, {
       body: data.body || '',

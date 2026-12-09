@@ -43,7 +43,7 @@ export const en = {
   ...catalogPortalEn,
   ...catalogMenuEn,
 
-  'app.name': 'Famolya',
+  'app.name': 'OG System',
 
   // ── navigation / shell ──
   'nav.dashboard': 'Dashboard', 'nav.clients': 'Clients', 'nav.users': 'Users', 'nav.campaigns': 'Campaigns', 'nav.deliverables': 'Deliverables',
@@ -53,7 +53,7 @@ export const en = {
 
   // ── auth ──
   'auth.email': 'Email', 'auth.password': 'Password', 'auth.login': 'Sign in', 'auth.logout': 'Sign out', 'auth.showPassword': 'Show password', 'auth.hidePassword': 'Hide password',
-  'login.title': 'Welcome back', 'login.subtitle': 'Sign in to your Famolya account.',
+  'login.title': 'Welcome back', 'login.subtitle': 'Sign in to your OG System account.',
   'login.headline': 'Every campaign, approval and report in one calm place.',
   'login.subheadline': 'Review creative, approve with one tap, and follow performance — without a single email thread.',
   'login.point1': 'Approve or request changes in seconds', 'login.point2': 'Real performance reports, always up to date', 'login.point3': 'Your files and data stay private to your company',

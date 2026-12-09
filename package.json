@@ -2,7 +2,7 @@
   "name": "og-system",
   "version": "1.0.0",
   "private": true,
-  "description": "Famolya - Agency Management + Client Portal (Supabase + Cloudflare Workers)",
+  "description": "OG System - Agency Management + Client Portal (Supabase + Cloudflare Workers)",
   "workspaces": [
     "client",
     "server"

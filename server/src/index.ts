@@ -8,7 +8,7 @@ async function main() {
   if (config.storageDriver !== 's3') fs.mkdirSync(config.uploadDir, { recursive: true });
   const app = createApp();
   app.listen(config.port, () => {
-    console.log(`Famolya API listening on http://localhost:${config.port}  (${config.env})`);
+    console.log(`OG System API listening on http://localhost:${config.port}  (${config.env})`);
     if (!config.isProd) console.log(`Web app (dev): ${config.clientOrigins[0]}`);
     startMaintenance(); // contract expiry, overdue invoices, task reminders
   });

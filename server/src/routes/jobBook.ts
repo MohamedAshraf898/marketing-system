@@ -192,7 +192,7 @@ export function jobBookEmail(b: JobBook) {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:32px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:14px;padding:28px;text-align:${isAr ? 'right' : 'left'};font-size:14px;color:#27272a">
 <tr><td>
-<p style="font-size:13px;color:#71717a;font-weight:600;margin:0 0 12px">${esc(dict['app.name'] ?? 'Famolya')}</p>
+<p style="font-size:13px;color:#71717a;font-weight:600;margin:0 0 12px">${esc(dict['app.name'] ?? 'OG System')}</p>
 <h2 style="font-size:18px;margin:0 0 4px">${esc(title)}</h2>
 <p style="margin:0;color:#71717a">${esc(b.roles.map((r) => tr(`jobRole.${r.jobRole}`)).join(' · ') || tr('jobBook.noRoles'))}</p>
 ${h(tr('jobBook.responsibilities'))}${resp || `<p style="color:#71717a">${esc(tr('jobBook.noResponsibilities'))}</p>`}

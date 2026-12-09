@@ -1,4 +1,4 @@
-// Famolya - Prisma schema (PostgreSQL / Supabase)
+// OG System - Prisma schema (PostgreSQL / Supabase)
 // After editing this file run:  npx prisma migrate dev --name <change>
 
 generator client {
@@ -1525,7 +1525,7 @@ model TimeEntry {
 // Single row (id = "singleton"): agency name, colours, logo and favicon.
 model AppSettings {
   id             String   @id @default("singleton")
-  agencyName     String   @default("Famolya")
+  agencyName     String   @default("OG System")
   primaryColor   String   @default("#4f46e5")
   secondaryColor String   @default("#0f172a")
   logoKey        String?

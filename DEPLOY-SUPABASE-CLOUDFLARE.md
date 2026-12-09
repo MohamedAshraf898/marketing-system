@@ -1,4 +1,4 @@
-# Deploy Famolya on Supabase + Cloudflare
+# Deploy OG System on Supabase + Cloudflare
 
 Each service does one job:
 

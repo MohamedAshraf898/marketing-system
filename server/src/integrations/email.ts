@@ -53,7 +53,7 @@ const deliverable = (email?: string) => !!email && /^[^@\s]+@[^@\s]+\.[a-z]{2,}$
 export function buildEmail(m: OutboundMessage) {
   const isAr = m.locale === 'ar';
   const dict = dicts[m.locale] ?? dicts.en;
-  const appName = dict['app.name'] ?? 'Famolya';
+  const appName = dict['app.name'] ?? 'OG System';
   const sentence = notificationSentence(m.locale, m.type, m.data);
   const url = `${appUrl()}${notificationPath(m.entity ?? '', m.entityId)}`;
   const open = isAr ? 'فتح في النظام' : 'Open in the system';
