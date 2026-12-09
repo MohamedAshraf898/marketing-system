@@ -5,6 +5,8 @@
 // Approval excuses the lateness: the day keeps its check-in time but counts no late minutes and is no longer LATE,
 // so it drops out of the late-day counts in attendance, team reports and performance.
 // Withdrawing a pending appeal deletes it, so the person can appeal that day again.
+// A decision can be changed later (POST /:id/change): accepted -> rejected or back to pending puts the lateness back,
+// rejected -> accepted excuses it. The last person who changed it and when are kept on the appeal, every change is audited.
 import { Router } from 'express';
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
@@ -27,11 +29,16 @@ lateAppealsRouter.use(authenticate);
 export const APPEAL_WINDOW_DAYS = 30;
 
 const createSchema = z.object({ attendanceId: z.string().min(1).max(64), reason: z.string().trim().min(3).max(1000) }).strict();
+const changeSchema = z.object({
+  status: z.enum(['APPROVED', 'REJECTED', 'PENDING']),
+  reason: z.string().trim().max(1000).transform((v) => (v === '' ? null : v)).nullish(),
+}).strict();
 const rejectSchema = z.object({ reason: z.string().trim().max(1000).transform((v) => (v === '' ? null : v)).nullish() }).strict();
 
 const include = {
   user: { select: { id: true, name: true, avatar: true, jobTitle: true } },
   reviewedBy: { select: { id: true, name: true } },
+  editedBy: { select: { id: true, name: true } },
   attendance: { select: { date: true, checkInAt: true } },
 } satisfies Prisma.LateAppealInclude;
 type Row = Prisma.LateAppealGetPayload<{ include: typeof include }>;
@@ -41,12 +48,15 @@ const canSeeAll = (ctx: Ctx) => canApprove(ctx) || ctx.scope.permissions.has('at
 
 function dto(r: Row, ctx: Ctx) {
   const own = r.userId === ctx.user.id;
+  const decider = canApprove(ctx) && (!own || ctx.user.role === 'ADMIN');
   return {
     id: r.id, attendanceId: r.attendanceId, userId: r.userId, user: r.user, status: r.status,
     date: keyOf(r.attendance.date), checkInAt: r.attendance.checkInAt?.toISOString() ?? null, lateMinutes: r.lateMinutes, reason: r.reason,
-    reviewedBy: r.reviewedBy, reviewedAt: r.reviewedAt, rejectionReason: r.rejectionReason, createdAt: r.createdAt,
+    reviewedBy: r.reviewedBy, reviewedAt: r.reviewedAt, rejectionReason: r.rejectionReason,
+    editedBy: r.editedBy, editedAt: r.editedAt, createdAt: r.createdAt,
     permissions: {
-      canDecide: r.status === 'PENDING' && canApprove(ctx) && (!own || ctx.user.role === 'ADMIN'),
+      canDecide: r.status === 'PENDING' && decider,
+      canChange: r.status !== 'PENDING' && decider,
       canWithdraw: r.status === 'PENDING' && own,
     },
   };
@@ -160,6 +170,49 @@ lateAppealsRouter.post(
     const date = keyOf(r.attendance.date);
     await audit(ctx, 'LATE_APPEAL_REJECTED', 'late_appeal', r.id, { userId: r.userId, userName: r.user.name, date, reason: body.reason ?? null, changes: { status: { from: 'PENDING', to: 'REJECTED' } } });
     await notify([r.userId], { type: 'LATE_APPEAL_REJECTED', entity: 'late_appeal', entityId: r.id, data: { date, by: ctx.user.name, reason: body.reason ?? null } }, ctx.user.id);
+    res.json({ item: dto(await findAppeal(ctx, r.id), ctx) });
+  }),
+);
+
+/**
+ * Change a decision that was already made: APPROVED <-> REJECTED, or back to PENDING (the decision is cancelled).
+ * The day's lateness follows: excused only while the appeal is APPROVED.
+ */
+lateAppealsRouter.post(
+  '/:id/change',
+  requirePerm('leave.approve'),
+  asyncHandler(async (req, res) => {
+    const ctx = ctxOf(req);
+    const body = parse(changeSchema, req.body);
+    const r = await findAppeal(ctx, idParam(req));
+    if (r.userId === ctx.user.id && ctx.user.role !== 'ADMIN') throw Errors.forbidden();
+    if (r.status === 'PENDING') throw Errors.conflict('INVALID_STATE', 'This appeal has no decision yet.');
+    if (r.status === body.status && (body.status !== 'REJECTED' || (body.reason ?? null) === r.rejectionReason)) throw Errors.conflict('INVALID_STATE', 'Nothing changed.');
+    const now = new Date();
+    const decided = body.status !== 'PENDING';
+    await prisma.$transaction(async (tx) => {
+      const flipped = await tx.lateAppeal.updateMany({
+        where: { id: r.id, status: r.status },
+        data: {
+          status: body.status,
+          reviewedById: decided ? ctx.user.id : null, reviewedAt: decided ? now : null,
+          rejectionReason: body.status === 'REJECTED' ? body.reason ?? null : null,
+          editedById: ctx.user.id, editedAt: now,
+        },
+      });
+      if (flipped.count === 0) throw Errors.conflict('INVALID_STATE', 'This appeal was changed by someone else - reload and try again.');
+      const excused = body.status === 'APPROVED';
+      if (excused !== (r.status === 'APPROVED')) {
+        await tx.attendance.update({ where: { id: r.attendanceId }, data: { lateExcused: excused } });
+        await recompute(tx, r.attendanceId);
+      }
+    });
+    const date = keyOf(r.attendance.date);
+    await audit(ctx, 'LATE_APPEAL_CHANGED', 'late_appeal', r.id, {
+      userId: r.userId, userName: r.user.name, date, lateMinutes: r.lateMinutes, reason: body.status === 'REJECTED' ? body.reason ?? null : null,
+      changes: { status: { from: r.status, to: body.status } },
+    });
+    await notify([r.userId], { type: 'LATE_APPEAL_CHANGED', entity: 'late_appeal', entityId: r.id, data: { date, by: ctx.user.name, status: body.status } }, ctx.user.id);
     res.json({ item: dto(await findAppeal(ctx, r.id), ctx) });
   }),
 );

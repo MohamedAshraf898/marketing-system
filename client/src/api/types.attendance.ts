@@ -60,7 +60,8 @@ export interface LeaveResponse { items: LeaveRow[]; meta: Meta; pendingCount: nu
 export interface LateAppealRow {
   id: string; attendanceId: string; userId: string; user: { id: string; name: string; avatar: string | null; jobTitle: string | null }; status: LeaveStatus;
   date: string; checkInAt: string | null; lateMinutes: number; reason: string; reviewedBy: { id: string; name: string } | null; reviewedAt: string | null;
-  rejectionReason: string | null; createdAt: string; permissions: { canDecide: boolean; canWithdraw: boolean };
+  rejectionReason: string | null; editedBy: { id: string; name: string } | null; editedAt: string | null; createdAt: string;
+  permissions: { canDecide: boolean; canChange: boolean; canWithdraw: boolean };
 }
 export interface LateAppealResponse { items: LateAppealRow[]; meta: Meta; pendingCount: number | null }
 

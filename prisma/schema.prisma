@@ -478,6 +478,7 @@ model User {
   leaveReviews      LeaveRequest[] @relation("LeaveReviewer")
   lateAppeals       LateAppeal[]   @relation("LateAppealer")
   lateAppealReviews LateAppeal[]   @relation("LateAppealReviewer")
+  lateAppealEdits   LateAppeal[]   @relation("LateAppealEditor")
   taskAssignments   TaskAssignee[]
   watchedTasks      TaskWatcher[]
   tasksReviewing    Task[]         @relation("TaskReviewer")
@@ -1315,12 +1316,15 @@ model LateAppeal {
   reviewedById    String?
   reviewedAt      DateTime?
   rejectionReason String?
+  editedById      String? // last person who changed a decision after it was made
+  editedAt        DateTime?
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
 
   attendance Attendance @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
   user       User       @relation("LateAppealer", fields: [userId], references: [id], onDelete: Cascade)
   reviewedBy User?      @relation("LateAppealReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  editedBy   User?      @relation("LateAppealEditor", fields: [editedById], references: [id], onDelete: SetNull)
 
   @@index([status, createdAt])
   @@index([userId, createdAt])

@@ -35,6 +35,7 @@ const ICONS: Record<string, { icon: LucideIcon; tone: string }> = {
   LATE_APPEAL_SUBMITTED: { icon: Scale, tone: 'bg-violet-50 text-violet-700' },
   LATE_APPEAL_APPROVED: { icon: Scale, tone: 'bg-emerald-50 text-emerald-700' },
   LATE_APPEAL_REJECTED: { icon: Scale, tone: 'bg-rose-50 text-rose-700' },
+  LATE_APPEAL_CHANGED: { icon: Scale, tone: 'bg-amber-50 text-amber-700' },
   CAPACITY_LOW: { icon: Gauge, tone: 'bg-amber-50 text-amber-700' },
   CHAT_MESSAGE: { icon: MessageSquare, tone: 'bg-brand-50 text-brand-700' },
   TEAM_CHAT_MENTION: { icon: AtSign, tone: 'bg-brand-50 text-brand-700' },

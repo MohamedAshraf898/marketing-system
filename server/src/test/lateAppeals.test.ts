@@ -86,6 +86,32 @@ describe('late appeals (تظلم)', () => {
     expect((await teamA.post('/api/late-appeals').send({ attendanceId: lateDayId, reason: 'Again' })).body.error.code).toBe('NOT_LATE');
   });
 
+  it('a decision can be changed: rejected or cancelled puts the lateness back, accepted again removes it; who and when are kept', async () => {
+    const dayOf = () => prisma.attendance.findUniqueOrThrow({ where: { id: lateDayId } });
+    expect((await admin.get(`/api/late-appeals/${appealId}`)).body.item.permissions).toMatchObject({ canDecide: false, canChange: true });
+    expect((await teamA.post(`/api/late-appeals/${appealId}/change`).send({ status: 'REJECTED' })).status).toBe(403);
+    expect((await admin.post(`/api/late-appeals/${appealId}/change`).send({ status: 'APPROVED' })).body.error.code).toBe('INVALID_STATE');
+
+    const rej = await admin.post(`/api/late-appeals/${appealId}/change`).send({ status: 'REJECTED', reason: 'Accepted by mistake' });
+    expect(rej.status).toBe(200);
+    expect(rej.body.item).toMatchObject({ status: 'REJECTED', rejectionReason: 'Accepted by mistake', editedBy: { id: w.admin.id }, reviewedBy: { id: w.admin.id } });
+    expect(rej.body.item.editedAt).toBeTruthy();
+    expect(await dayOf()).toMatchObject({ lateExcused: false, lateMinutes: 25, status: 'LATE' });
+
+    const undo = await admin.post(`/api/late-appeals/${appealId}/change`).send({ status: 'PENDING' });
+    expect(undo.body.item).toMatchObject({ status: 'PENDING', reviewedBy: null, rejectionReason: null, editedBy: { id: w.admin.id }, permissions: { canDecide: true, canChange: false } });
+    expect(await dayOf()).toMatchObject({ lateExcused: false, status: 'LATE' });
+    expect((await admin.post(`/api/late-appeals/${appealId}/change`).send({ status: 'APPROVED' })).body.error.code).toBe('INVALID_STATE'); // pending: use approve
+
+    await admin.post(`/api/late-appeals/${appealId}/approve`).send({});
+    expect(await dayOf()).toMatchObject({ lateExcused: true, lateMinutes: 0, status: 'PRESENT' });
+
+    const audits = await prisma.auditLog.findMany({ where: { action: 'LATE_APPEAL_CHANGED', entityId: appealId }, orderBy: { createdAt: 'asc' } });
+    expect(audits.map((a) => (JSON.parse(a.metadata ?? '{}') as { changes: { status: { from: string; to: string } } }).changes.status)).toEqual([{ from: 'APPROVED', to: 'REJECTED' }, { from: 'REJECTED', to: 'PENDING' }]);
+    expect(audits.every((a) => a.userId === w.admin.id)).toBe(true);
+    expect(await prisma.notification.count({ where: { userId: w.teamA.id, type: 'LATE_APPEAL_CHANGED' } })).toBe(2);
+  });
+
   it('rejection keeps the day late; reason optional; a pending appeal can be withdrawn and sent again', async () => {
     at('2026-03-04T09:30:00Z');
     const dayId = (await teamB.post('/api/attendance/check-in').send({})).body.item.id;

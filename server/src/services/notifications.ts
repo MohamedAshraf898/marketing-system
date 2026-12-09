@@ -10,7 +10,7 @@ export interface NotificationInput {
   // phase 2: TASK_ASSIGNED | TASK_DUE_SOON | TASK_OVERDUE | CONTRACT_EXPIRING | INVOICE_OVERDUE | REPORT_AVAILABLE (each needs a 'notif.<TYPE>' text)
   // phase 3: TASK_MENTION | TASK_STATUS_CHANGED | TASK_REVIEW | TASK_UPDATED | TASK_DEPENDENCY_DONE | TASK_APPROVAL_REQUESTED | TASK_AUTOMATION
   //          LEAVE_REQUESTED | LEAVE_APPROVED | LEAVE_REJECTED | ATTENDANCE_CORRECTED
-  //          LATE_APPEAL_SUBMITTED | LATE_APPEAL_APPROVED | LATE_APPEAL_REJECTED
+  //          LATE_APPEAL_SUBMITTED | LATE_APPEAL_APPROVED | LATE_APPEAL_REJECTED | LATE_APPEAL_CHANGED
   entity: 'deliverable' | 'request' | 'campaign' | 'task' | 'project' | 'contract' | 'invoice' | 'report' | 'content' | 'client' | 'leave' | 'attendance' | 'late_appeal' | 'chat' | 'staff_request' | 'job_book' | 'service_order' | 'team_chat';
   entityId: string;
   data: Record<string, unknown>;
