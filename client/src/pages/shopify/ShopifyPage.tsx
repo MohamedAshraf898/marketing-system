@@ -14,7 +14,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Tabs } from '@/components/ui/Tabs';
 import { useClientOptions } from '@/components/shared/options';
 import { Delta, TrendChart } from '@/components/shared/TrendChart';
-import { RangePicker, useRange } from '@/components/shared/RangePicker';
+import { DAILY_PRESETS, RangePicker, useRange } from '@/components/shared/RangePicker';
 import { useMoneyIn } from '@/lib/money';
 import { ShopifySetup } from './ShopifySetup';
 
@@ -57,7 +57,7 @@ function ShopifyResults({ onSetup }: { onSetup?: () => void }) {
           {clients.map((c) => <option key={c.id} value={c.id}>{c.companyName}</option>)}
         </Select>
       )}
-      <RangePicker range={range} />
+      <RangePicker range={range} presets={DAILY_PRESETS} />
       <span className="ms-auto text-xs text-zinc-500">
         {lastSync ? t('shopify.lastSync', { when: fmt.relative(lastSync) }) : d?.stores.length ? t('shopify.neverSynced') : null}
         {errors > 0 && <Badge tone="amber" className="ms-2">{isClient ? t('shopify.syncProblem') : t('shopify.syncErrors', { n: errors })}</Badge>}

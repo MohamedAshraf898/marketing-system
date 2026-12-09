@@ -19,7 +19,7 @@ async function assertClientVisible(scope: Scope, clientId: string) {
 }
 
 async function windowFor(req: Request, clientId: string) {
-  const range = resolveRange({ from: qs(req.query, 'from'), to: qs(req.query, 'to'), days: qs(req.query, 'days') }, await clientToday(clientId));
+  const range = resolveRange({ from: qs(req.query, 'from'), to: qs(req.query, 'to'), days: qs(req.query, 'days'), ago: qs(req.query, 'ago') }, await clientToday(clientId));
   if (!range) throw Errors.validation({ from: 'invalid_range' });
   return range;
 }

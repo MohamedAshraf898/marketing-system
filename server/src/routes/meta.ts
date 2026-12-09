@@ -165,7 +165,7 @@ metaRouter.get(
     const scope = req.scope!;
     const clientId = scope.role === 'CLIENT' ? scope.clientId! : qs(req.query, 'clientId');
     if (clientId) await assertClientVisible(scope, clientId);
-    const range = resolveRange({ from: qs(req.query, 'from'), to: qs(req.query, 'to'), days: qs(req.query, 'days') }, new Date());
+    const range = resolveRange({ from: qs(req.query, 'from'), to: qs(req.query, 'to'), days: qs(req.query, 'days'), ago: qs(req.query, 'ago') }, new Date());
     if (!range) throw Errors.validation({ from: 'invalid_range' });
     const { from, to, days, prevFrom } = range;
     const clientFilter: { clientId?: string | { in: string[] } } =
@@ -255,7 +255,7 @@ metaRouter.get(
     const campaignId = idParam(req, 'campaignId');
     const campaign = await prisma.campaign.findFirst({ where: { id: campaignId, client: clientWhere(scope) }, select: { id: true, clientId: true } });
     if (!campaign) throw Errors.notFound();
-    const range = resolveRange({ from: qs(req.query, 'from'), to: qs(req.query, 'to'), days: qs(req.query, 'days') }, new Date());
+    const range = resolveRange({ from: qs(req.query, 'from'), to: qs(req.query, 'to'), days: qs(req.query, 'days'), ago: qs(req.query, 'ago') }, new Date());
     if (!range) throw Errors.validation({ from: 'invalid_range' });
     const ads = await prisma.adCreative.findMany({
       where: { campaignId },

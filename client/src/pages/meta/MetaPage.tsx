@@ -15,7 +15,7 @@ import { Tabs } from '@/components/ui/Tabs';
 import { StatusBadge } from '@/components/ui/Badge';
 import { useClientOptions } from '@/components/shared/options';
 import { Delta, TrendChart } from '@/components/shared/TrendChart';
-import { RangePicker, useRange } from '@/components/shared/RangePicker';
+import { DAILY_PRESETS, RangePicker, useRange } from '@/components/shared/RangePicker';
 import { META_CURRENCY, useMoneyIn } from '@/lib/money';
 import { MetaSetup } from './MetaSetup';
 
@@ -55,7 +55,7 @@ function MetaResults() {
           {clients.map((c) => <option key={c.id} value={c.id}>{c.companyName}</option>)}
         </Select>
       )}
-      <RangePicker range={range} />
+      <RangePicker range={range} presets={DAILY_PRESETS} />
       <span className="ms-auto text-xs text-zinc-500">
         {d?.sync.lastSyncAt ? t('meta.lastSync', { when: fmt.relative(d.sync.lastSyncAt) }) : t('meta.neverSynced')}
         {!isClient && d && d.sync.errors > 0 && <Badge tone="amber" className="ms-2">{t('meta.syncErrors', { n: d.sync.errors })}</Badge>}

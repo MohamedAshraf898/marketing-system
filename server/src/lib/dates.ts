@@ -15,9 +15,10 @@ const DAY_MS = 86_400_000;
 
 /**
  * Reporting window from the query: either `?from=YYYY-MM-DD&to=YYYY-MM-DD` (custom range, at most `maxDays` long,
- * `to` is capped at `today`) or `?days=N` ending today. The previous period is the same length right before it.
+ * `to` is capped at `today`) or `?days=N` ending today - or `ago` days before today (`?days=1&ago=1` is yesterday).
+ * The previous period is the same length right before it.
  */
-export function resolveRange(query: { from?: string; to?: string; days?: string }, today: Date, maxDays = 366): { from: Date; to: Date; days: number; prevFrom: Date } | null {
+export function resolveRange(query: { from?: string; to?: string; days?: string; ago?: string }, today: Date, maxDays = 366): { from: Date; to: Date; days: number; prevFrom: Date } | null {
   const todayUtc = new Date(`${dayKey(today)}T00:00:00.000Z`);
   let from: Date;
   let to: Date;
@@ -29,7 +30,8 @@ export function resolveRange(query: { from?: string; to?: string; days?: string 
     if (from.getTime() > to.getTime()) return null;
   } else {
     const n = Math.min(Math.max(Number(query.days ?? 30) || 30, 1), maxDays);
-    to = todayUtc;
+    const ago = Math.min(Math.max(Math.trunc(Number(query.ago ?? 0)) || 0, 0), maxDays);
+    to = new Date(todayUtc.getTime() - ago * DAY_MS);
     from = new Date(to.getTime() - (n - 1) * DAY_MS);
   }
   const days = Math.round((to.getTime() - from.getTime()) / DAY_MS) + 1;

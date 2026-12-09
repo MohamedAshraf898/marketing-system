@@ -107,7 +107,7 @@ shopifyRouter.get(
     const stores = await prisma.shopifyStore.findMany({ where: clientFilter, select: { clientId: true, shopName: true, currency: true, timezone: true, lastSyncAt: true, lastSyncError: true, client: { select: { companyName: true } } } });
     // "today" in the store's time zone when there is one store, else UTC
     const tz = stores.length === 1 ? stores[0].timezone : null;
-    const range = resolveRange({ from: qs(req.query, 'from'), to: qs(req.query, 'to'), days: qs(req.query, 'days') }, new Date(`${shopify.storeDay(new Date(), tz)}T12:00:00.000Z`));
+    const range = resolveRange({ from: qs(req.query, 'from'), to: qs(req.query, 'to'), days: qs(req.query, 'days'), ago: qs(req.query, 'ago') }, new Date(`${shopify.storeDay(new Date(), tz)}T12:00:00.000Z`));
     if (!range) throw Errors.validation({ from: 'invalid_range' });
     const { from, to, days, prevFrom } = range;
 
