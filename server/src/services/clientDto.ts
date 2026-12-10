@@ -33,6 +33,7 @@ export function portalClientDto<T extends Client>(c: T) {
     status: c.status,
     industry: c.industry,
     businessModel: c.businessModel, // picks the numbers the portal shows
+    weeklySalesTarget: c.weeklySalesTarget, // the weekly sales target on the client's home page
     website: c.website,
     address: c.address,
     country: c.country,

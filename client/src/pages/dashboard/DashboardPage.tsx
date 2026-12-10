@@ -24,7 +24,7 @@ import {
   ActivityCard, ClientProjectsCard, DeadlinesCard, MyTasksCard, OverdueByPersonCard, SharedTasksCard, TeamAttendanceCard, UpcomingContentCard,
 } from './widgets';
 import { RoleWidgets } from './RoleWidgets';
-import { PortalOverview } from '@/components/portal/PortalOverview';
+import { ClientHome } from '@/components/portal/ClientHome';
 import { EntityLink, EntityTrail } from '@/components/ui/EntityLink';
 
 type Modal = 'client' | 'user' | 'campaign' | 'deliverable' | 'upload' | 'request' | 'report' | null;
@@ -98,7 +98,6 @@ export function DashboardPage() {
             <p className="mt-0.5 text-sm text-zinc-500">{isClient ? t('dashboard.clientSubtitle', { company: user.client?.companyName ?? '' }) : role === 'ADMIN' ? t('dashboard.adminSubtitle') : user.jobRole ? t(`dash.roleSubtitle.${user.jobRole}` as never, { role: label('jobRole', user.jobRole) }) : t('dashboard.teamSubtitle')}</p>
           </div>
         </div>
-        {isClient && <Button variant="brand" icon={<Plus className="size-4" />} onClick={() => setModal('request')} className="max-sm:h-11">{t('request.new')}</Button>}
       </div>
 
       {!isClient && (
@@ -115,13 +114,12 @@ export function DashboardPage() {
 
       <RoleWidgets />
 
-      {q.isError ? <ErrorState onRetry={() => void q.refetch()} /> : (
+      {isClient ? <ClientHome onRequest={() => setModal('request')} /> : q.isError ? <ErrorState onRetry={() => void q.refetch()} /> : (
         <>
           <div className={`grid grid-cols-2 gap-3 sm:gap-4 ${role === 'ADMIN' ? 'lg:grid-cols-3 xl:grid-cols-6' : role === 'TEAM' ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}`}>
             {kpis.map((c) => <StatCard key={c.label} label={c.label} value={c.value} icon={c.icon} tone={c.tone} loading={q.isLoading} />)}
           </div>
 
-          {isClient && <PortalOverview />}
 
           {!q.isLoading && d && <PhaseThree d={d} role={role} />}
 

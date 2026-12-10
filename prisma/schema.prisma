@@ -323,6 +323,7 @@ model Client {
   accountManagerId String?
   clientType       ClientType       @default(BUSINESS)
   businessModel    String? // catalog: ECOMMERCE | LEADS | AWARENESS - picks the numbers the client portal shows
+  weeklySalesTarget Float? // client home: the sales the client aims for each week (Monday to Sunday); null = not set
   tags             String? // JSON array of strings
   notes            String? // CLIENT-VISIBLE note
   onboardingStatus OnboardingStatus @default(NOT_STARTED)

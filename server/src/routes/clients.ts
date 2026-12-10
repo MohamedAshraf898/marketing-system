@@ -59,6 +59,7 @@ const clientObject = z.object({
     // CRM
     industry: optText(120),
     businessModel: z.enum(['ECOMMERCE', 'LEADS', 'AWARENESS']).nullish(),
+    weeklySalesTarget: z.number().min(0).max(1_000_000_000).nullish(),
     website: websiteField.nullish().or(z.literal('')),
     address: optText(300),
     country: optText(80),
@@ -94,6 +95,7 @@ function toData(body: Partial<ClientBody>): Prisma.ClientUncheckedUpdateInput {
   if (body.status !== undefined) d.status = body.status;
   if (body.industry !== undefined) d.industry = blank(body.industry);
   if (body.businessModel !== undefined) d.businessModel = body.businessModel ?? null;
+  if (body.weeklySalesTarget !== undefined) d.weeklySalesTarget = body.weeklySalesTarget ? body.weeklySalesTarget : null;
   if (body.website !== undefined) d.website = blank(body.website);
   if (body.address !== undefined) d.address = blank(body.address);
   if (body.country !== undefined) d.country = blank(body.country);

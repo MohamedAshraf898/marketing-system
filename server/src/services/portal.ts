@@ -191,3 +191,58 @@ export async function profitReport(clientId: string, w: Window) {
     }),
   };
 }
+
+// ───────────────────────── client home ─────────────────────────
+
+/** Monday of the week that `today` (a client-local day at 12:00 UTC) is in, as a date-only value. */
+export function weekStartOf(today: Date): Date {
+  const day = new Date(`${dayKey(today)}T00:00:00.000Z`);
+  return new Date(day.getTime() - ((day.getUTCDay() + 6) % 7) * DAY);
+}
+
+/** What the agency delivered: deliverables sent to the client (designs, videos ...). */
+export const HOME_WORK_TYPES = ['DESIGN', 'VIDEO', 'REEL', 'STORY', 'BANNER', 'COPY', 'OTHER'] as const;
+
+/**
+ * The client's first page, kept to what a client needs at a glance:
+ * sales, ad spend and what each 1 of ad spend brought back (for the picked window, same sources as the Meta and Shopify pages),
+ * this week's sales against the weekly target, the work delivered this week and how many items wait for their approval.
+ */
+export async function portalHome(clientId: string, w: Window, today: Date) {
+  const { from, to, days } = w;
+  const weekFrom = weekStartOf(today);
+  const weekTo = new Date(`${dayKey(today)}T00:00:00.000Z`);
+  const adWhere = { clientId, campaign: { platform: 'META' as const } };
+  const [client, store, sales, ads, weekSales, weekAds, work, pendingApprovals] = await Promise.all([
+    prisma.client.findUniqueOrThrow({ where: { id: clientId }, select: { weeklySalesTarget: true } }),
+    prisma.shopifyStore.findUnique({ where: { clientId }, select: { id: true } }),
+    prisma.shopifyDaily.findMany({ where: { clientId, date: { gte: from, lte: to } }, select: { orders: true, revenue: true, refunds: true } }),
+    prisma.report.aggregate({ where: { ...adWhere, date: { gte: from, lte: to } }, _sum: { spend: true, conversionValue: true } }),
+    prisma.shopifyDaily.findMany({ where: { clientId, date: { gte: weekFrom, lte: weekTo } }, select: { orders: true, revenue: true, refunds: true } }),
+    prisma.report.aggregate({ where: { ...adWhere, date: { gte: weekFrom, lte: weekTo } }, _sum: { conversionValue: true } }),
+    prisma.deliverable.findMany({
+      where: { clientId, submittedAt: { gte: weekFrom } },
+      orderBy: { submittedAt: 'desc' },
+      take: 20,
+      select: { id: true, name: true, type: true, status: true, submittedAt: true },
+    }),
+    prisma.deliverable.count({ where: { clientId, status: 'PENDING_APPROVAL' } }),
+  ]);
+  // sales come from the store when there is one, else from the purchase value Meta tracked
+  const salesSource: 'store' | 'ads' = store ? 'store' : 'ads';
+  const salesNow = store ? sumSales(sales).revenue : ads._sum.conversionValue ?? 0;
+  const spend = ads._sum.spend ?? 0;
+  const weekAchieved = store ? sumSales(weekSales).revenue : weekAds._sum.conversionValue ?? 0;
+  const target = client.weeklySalesTarget && client.weeklySalesTarget > 0 ? client.weeklySalesTarget : null;
+  const byType: Record<string, number> = {};
+  for (const d of work) byType[d.type] = (byType[d.type] ?? 0) + 1;
+  return {
+    range: { from: dayKey(from), to: dayKey(to), days },
+    sales: round2(salesNow), salesSource,
+    spend: round2(spend),
+    perDirham: spend > 0 ? round2(salesNow / spend) : null,
+    weekTarget: { from: dayKey(weekFrom), to: dayKey(weekTo), target, achieved: round2(weekAchieved), percent: target ? Math.round((weekAchieved / target) * 100) : null },
+    work: { from: dayKey(weekFrom), total: work.length, byType, items: work },
+    pendingApprovals,
+  };
+}

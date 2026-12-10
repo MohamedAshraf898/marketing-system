@@ -12,7 +12,7 @@ import { FilterBar, FilterSelect, SearchInput, useDebounced, useEnumOptions } fr
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { StatusBadge } from '@/components/ui/Badge';
-import { BudgetBar } from '@/components/shared/Media';
+import { SpendBudget } from '@/components/shared/Media';
 import { useClientOptions } from '@/components/shared/options';
 import { CampaignFormModal } from '@/components/forms/CampaignFormModal';
 import { EntityLink } from '@/components/ui/EntityLink';
@@ -60,7 +60,7 @@ export function CampaignsPage() {
               { key: 'name', header: t('campaign.name'), primary: true, cell: (c) => <div><p className="font-medium text-zinc-900">{c.name}</p>{staff && <p className="text-xs font-normal text-zinc-500"><EntityLink kind="client" id={c.client?.id}>{c.client?.companyName}</EntityLink></p>}</div> },
               { key: 'platform', header: t('campaign.platform'), hideOnTablet: true, cell: (c) => <div><p>{label('platform', c.platform)}</p><p className="text-xs text-zinc-500">{label('objective', c.objective)}</p></div> },
               { key: 'status', header: t('common.status'), cell: (c) => <StatusBadge group="campaignStatus" value={c.status} /> },
-              { key: 'budget', header: t('campaign.budgetSpent'), cell: (c) => (<div className="min-w-36"><p className="mb-1.5 text-xs tabular text-zinc-600">{fmt.money(c.spent, { compact: true })} / {fmt.money(c.budget, { compact: true })}</p><BudgetBar spent={c.spent} budget={c.budget} /></div>) },
+              { key: 'budget', header: t('campaign.budgetSpent'), cell: (c) => <SpendBudget spent={c.spent} budget={c.budget} /> },
               { key: 'dates', header: t('campaign.dates'), hideOnTablet: true, cell: (c) => <span className="text-xs text-zinc-500">{c.startDate ? fmt.date(c.startDate) : '—'} → {c.endDate ? fmt.date(c.endDate) : '—'}</span> },
             ]}
           />

@@ -3,6 +3,7 @@ import { File as FileIcon, FileText, Image as ImageIcon, Film, Music, Sheet, Arc
 import { clientLogoUrl, fileUrl } from '@/api/client';
 import { Avatar } from '@/components/ui/Avatar';
 import { cx } from '@/components/ui/cx';
+import { useI18n } from '@/i18n';
 
 export function FileTypeIcon({ mime, className }: { mime: string; className?: string }) {
   const c = cx('size-5', className);
@@ -54,6 +55,25 @@ export function BudgetBar({ spent, budget }: { spent: number; budget: number }) 
   return (
     <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-100" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
       <div className={cx('h-full rounded-full transition-all', tone)} style={{ width: `${pct}%` }} />
+    </div>
+  );
+}
+
+/**
+ * "Spent X · Budget Y" with a word on each number, so the two can't be read the wrong way round
+ * (a bare "X / Y" flips visually in Arabic). No budget on the campaign (Meta keeps it on the ad sets) -> no bar.
+ */
+export function SpendBudget({ spent, budget, className }: { spent: number; budget: number; className?: string }) {
+  const { t, fmt } = useI18n();
+  const m = (n: number) => <bdi className="tabular">{fmt.money(n, { compact: true })}</bdi>;
+  return (
+    <div className={cx('min-w-36', className)}>
+      <p className="mb-1.5 text-xs text-zinc-600" data-testid="spend-budget">
+        <span className="font-medium text-zinc-900">{t('campaign.spentShort', { v: '' })}{m(spent)}</span>
+        <span className="text-zinc-400"> · </span>
+        {budget > 0 ? <span>{t('campaign.budgetShort', { v: '' })}{m(budget)}</span> : <span className="text-zinc-400">{t('campaign.noBudget')}</span>}
+      </p>
+      {budget > 0 && <BudgetBar spent={spent} budget={budget} />}
     </div>
   );
 }

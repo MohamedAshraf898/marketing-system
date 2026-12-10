@@ -101,10 +101,11 @@ export function PerformanceSnapshot() {
 /** The role-specific cards at the top of the home screen. */
 export function RoleWidgets() {
   const { user, can } = useAuth();
-  if (!user) return null;
+  // a client's home is the simple ClientHome (one spend number there, same as the Meta page)
+  if (!user || user.role === 'CLIENT') return null;
   const blocks = [
     can('performance.view') && <PerformanceSnapshot key="perf" />,
-    (user.role === 'CLIENT' || can('meta.view')) && <MetaSnapshot key="meta" />,
+    can('meta.view') && <MetaSnapshot key="meta" />,
     can('profit.view') && <AccountingSnapshot key="acc" />,
   ].filter(Boolean);
   if (!blocks.length) return null;

@@ -4,7 +4,7 @@ import type { Campaign, Deliverable, RequestRow } from '@/api/types';
 import { useI18n } from '@/i18n';
 import { StatusBadge } from '@/components/ui/Badge';
 import { cx } from '@/components/ui/cx';
-import { BudgetBar, DeliverablePreview } from './Media';
+import { DeliverablePreview, SpendBudget } from './Media';
 
 /** Compact list rows used on dashboards and detail tabs. */
 
@@ -56,10 +56,7 @@ export function CampaignRowItem({ c, showClient }: { c: Campaign; showClient?: b
         </div>
         <span className="hidden sm:block"><StatusBadge group="campaignStatus" value={c.status} /></span>
       </div>
-      <div className="mt-2.5 flex items-center gap-3">
-        <BudgetBar spent={c.spent} budget={c.budget} />
-        <span className="shrink-0 text-xs text-zinc-500 tabular">{fmt.money(c.spent, { compact: true })} / {fmt.money(c.budget, { compact: true })}</span>
-      </div>
+      <SpendBudget spent={c.spent} budget={c.budget} className="mt-2.5" />
     </Link>
   );
 }

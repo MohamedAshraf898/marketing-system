@@ -9,7 +9,7 @@ import { resolveRange } from '../lib/dates';
 import { Errors } from '../lib/errors';
 import { asyncHandler, idParam, parse, qs } from '../lib/http';
 import { audit } from '../services/audit';
-import { clientToday, PROFIT_FIELDS, profitInputsOf, profitReport, portalOverview } from '../services/portal';
+import { clientToday, PROFIT_FIELDS, profitInputsOf, profitReport, portalHome, portalOverview } from '../services/portal';
 
 // catalogPortal: the client portal overview (store sales + social numbers) and the net profit calculator.
 
@@ -38,6 +38,20 @@ portalRouter.get(
     if (!clientId) throw Errors.validation({ clientId: 'required' });
     await assertClientVisible(scope, clientId);
     res.json(await portalOverview(clientId, await windowFor(req, clientId)));
+  }),
+);
+
+// ── GET /portal/home: the client's first page (CLIENT: their own company; staff: ?clientId=) ──
+
+portalRouter.get(
+  '/home',
+  requirePermOrClient('clients.view'),
+  asyncHandler(async (req, res) => {
+    const scope = req.scope!;
+    const clientId = scope.role === 'CLIENT' ? scope.clientId : qs(req.query, 'clientId');
+    if (!clientId) throw Errors.validation({ clientId: 'required' });
+    await assertClientVisible(scope, clientId);
+    res.json(await portalHome(clientId, await windowFor(req, clientId), await clientToday(clientId)));
   }),
 );
 

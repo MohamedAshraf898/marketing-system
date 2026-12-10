@@ -63,6 +63,7 @@ export function ClientFormModal({ open, onClose, client, onCreated }: { open: bo
     leadSource: client?.leadSource ?? '', accountManagerId: client?.accountManagerId ?? '', clientSince: dayInput(client?.clientSince), contractStart: dayInput(client?.contractStart), contractEnd: dayInput(client?.contractEnd),
     monthlyRetainer: client?.monthlyRetainer != null ? String(client.monthlyRetainer) : '', notes: client?.notes ?? '', internalNotes: client?.internalNotes ?? '',
     businessModel: client?.businessModel ?? '',
+    weeklySalesTarget: client?.weeklySalesTarget != null ? String(client.weeklySalesTarget) : '',
   });
   const [tags, setTags] = useState<string[]>(client?.tags ?? []);
   const [logo, setLogo] = useState<File | null>(null);
@@ -80,6 +81,7 @@ export function ClientFormModal({ open, onClose, client, onCreated }: { open: bo
         companyName: f.companyName, name: f.name, email: f.email, phone: blank(f.phone), status: f.status,
         industry: blank(f.industry), website: blank(f.website), clientType: f.clientType, address: blank(f.address), city: blank(f.city), country: blank(f.country),
         leadSource: blank(f.leadSource), accountManagerId: f.accountManagerId || null, tags, notes: blank(f.notes), businessModel: f.businessModel || null,
+        weeklySalesTarget: f.weeklySalesTarget === '' ? null : Number(f.weeklySalesTarget),
         clientSince: f.clientSince || null, contractStart: f.contractStart || null, contractEnd: f.contractEnd || null,
         ...(canMoney ? { monthlyRetainer: f.monthlyRetainer === '' ? null : Number(f.monthlyRetainer) } : {}),
         ...(canInternal ? { internalNotes: blank(f.internalNotes) } : {}),
@@ -124,6 +126,7 @@ export function ClientFormModal({ open, onClose, client, onCreated }: { open: bo
         <Field label={t('crm.field.industry')} hint={t('common.optional')} error={err('industry')}>{(id) => <Input id={id} value={f.industry} onChange={(e) => set('industry', e.target.value)} maxLength={120} />}</Field>
         <Field label={t('crm.field.clientType')}>{(id) => <Select id={id} value={f.clientType} onChange={(e) => set('clientType', e.target.value)}>{CLIENT_TYPES.map((v) => <option key={v} value={v}>{label('clientType', v)}</option>)}</Select>}</Field>
         <Field label={t('portal.businessModel')} hint={t('portal.businessModelHint')}>{(id) => <Select id={id} value={f.businessModel} onChange={(e) => set('businessModel', e.target.value)}><option value="">{t('portal.model.none')}</option>{BUSINESS_MODELS.map((v) => <option key={v} value={v}>{t(`portal.model.${v}`)}</option>)}</Select>}</Field>
+        <Field label={t('home.targetField')} hint={t('home.targetFieldHint')}>{(id) => <Input id={id} type="number" inputMode="decimal" min="0" step="any" dir="ltr" value={f.weeklySalesTarget} onChange={(e) => set('weeklySalesTarget', e.target.value)} className="text-start" />}</Field>
         <Field label={t('crm.field.country')} hint={t('common.optional')} error={err('country')}>{(id) => <Input id={id} value={f.country} onChange={(e) => set('country', e.target.value)} maxLength={80} />}</Field>
         <Field label={t('crm.field.city')} hint={t('common.optional')} error={err('city')}>{(id) => <Input id={id} value={f.city} onChange={(e) => set('city', e.target.value)} maxLength={80} />}</Field>
         <Field label={t('crm.field.address')} hint={t('common.optional')} error={err('address')} className="sm:col-span-2">{(id) => <Input id={id} value={f.address} onChange={(e) => set('address', e.target.value)} maxLength={300} />}</Field>

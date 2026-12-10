@@ -117,3 +117,53 @@ describe('net profit', () => {
     expect(list.body.items.map((c: { id: string }) => c.id)).toEqual([w.clientA.id]);
   });
 });
+
+describe('client home', () => {
+  it('shows sales, ad spend, what each 1 of ads brought - the same spend as the Meta page', async () => {
+    const r = await alice.get(`/api/portal/home?${RANGE}`);
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ sales: 2000, salesSource: 'store', spend: 500, perDirham: 4 });
+    const metaPage = await alice.get(`/api/meta/overview?${RANGE}`);
+    expect(metaPage.body.ads.totals.spend).toBe(500);
+  });
+
+  it('weekly target with progress, this week\'s work and the approval count', async () => {
+    const { weekStartOf } = await import('../services/portal');
+    const todayKey = new Date().toISOString().slice(0, 10); // the store is on UTC
+    const today = new Date(`${todayKey}T00:00:00.000Z`);
+    expect(weekStartOf(new Date(`${todayKey}T12:00:00.000Z`)).getUTCDay()).toBe(1); // Monday
+    await prisma.shopifyDaily.upsert({ where: { clientId_date: { clientId: w.clientA.id, date: today } }, create: { clientId: w.clientA.id, date: today, orders: 3, revenue: 300, refunds: 0 }, update: { revenue: 300 } });
+    const design = await prisma.deliverable.create({ data: { name: 'Eid post', clientId: w.clientA.id, type: 'DESIGN', status: 'PENDING_APPROVAL', submittedAt: new Date() } });
+    await prisma.deliverable.create({ data: { name: 'Draft, not sent', clientId: w.clientA.id, type: 'VIDEO', status: 'DRAFT' } });
+
+    expect((await alice.get('/api/portal/home?days=7')).body.weekTarget).toMatchObject({ target: null, percent: null });
+    expect((await alice.patch(`/api/clients/${w.clientA.id}`).send({ weeklySalesTarget: 1000 })).status).toBe(403); // the client can't set it
+    expect((await admin.patch(`/api/clients/${w.clientA.id}`).send({ weeklySalesTarget: 1000 })).body.item.weeklySalesTarget).toBe(1000);
+
+    const r = (await alice.get('/api/portal/home?days=7')).body;
+    expect(r.weekTarget).toMatchObject({ target: 1000, achieved: 300, percent: 30 });
+    const names = r.work.items.map((x: { name: string }) => x.name);
+    expect(names).toContain('Eid post');
+    expect(names).not.toContain('Draft, not sent'); // drafts are not "delivered"
+    expect(r.work.items[0].id).toBe(design.id); // newest first
+    expect(r.work.byType.DESIGN).toBeGreaterThanOrEqual(1);
+    expect(r.work.byType.VIDEO).toBeUndefined();
+    expect(r.pendingApprovals).toBeGreaterThanOrEqual(1);
+  });
+
+  it('keeps every client to their own company; staff pick one', async () => {
+    expect((await bob.get(`/api/portal/home?clientId=${w.clientA.id}&${RANGE}`)).body.spend).not.toBe(500);
+    expect((await admin.get(`/api/portal/home?clientId=${w.clientA.id}&${RANGE}`)).body.spend).toBe(500);
+    expect((await admin.get(`/api/portal/home?${RANGE}`)).status).toBe(400);
+  });
+});
+
+describe('Meta campaign dates', () => {
+  it('"no date" from Meta (the 1970 epoch) is kept empty', async () => {
+    const { metaDate } = await import('../services/meta');
+    expect(metaDate('1969-12-31T23:59:59+0000')).toBeNull();
+    expect(metaDate('1970-01-01T00:00:00+0000')).toBeNull();
+    expect(metaDate(undefined)).toBeNull();
+    expect(metaDate('2026-11-16T09:02:06+0000')?.toISOString()).toBe('2026-11-16T09:02:06.000Z');
+  });
+});

@@ -135,8 +135,8 @@ export function CampaignDetailPage() {
               <CardHeader title={t('campaign.budgetSpent')} />
               <CardBody>
                 <p className="text-2xl font-semibold tracking-tight text-zinc-900 tabular">{money(c.spent)}</p>
-                <p className="mt-1 text-sm text-zinc-500 tabular">{t('campaign.ofBudget', { budget: money(c.budget) })}</p>
-                <div className="mt-4"><BudgetBar spent={c.spent} budget={c.budget} /></div>
+                <p className="mt-1 text-sm text-zinc-500 tabular">{c.budget > 0 ? t('campaign.ofBudget', { budget: money(c.budget) }) : t('campaign.noBudget')}</p>
+                {c.budget > 0 && <div className="mt-4"><BudgetBar spent={c.spent} budget={c.budget} /></div>}
                 <p className="mt-2 text-xs text-zinc-500 tabular">{c.budget > 0 ? t('campaign.percentUsed', { pct: fmt.number(Math.round((c.spent / c.budget) * 100)) }) : ''}</p>
               </CardBody>
             </Card>

@@ -28,6 +28,7 @@ export interface Client {
   id: string; name: string; companyName: string; email: string; phone: string | null; status: ClientStatus; hasLogo: boolean; createdAt: string;
   // CRM (phase 2). Fields marked "staff" are NOT sent to CLIENT users.
   businessModel?: BusinessModel | null;
+  weeklySalesTarget?: number | null;
   industry?: string | null; website?: string | null; address?: string | null; country?: string | null; city?: string | null;
   notes?: string | null; // client-visible
   leadSource?: string | null; accountManagerId?: string | null; clientType?: ClientType; tags?: string[]; // staff

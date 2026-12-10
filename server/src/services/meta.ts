@@ -163,6 +163,13 @@ export function pickConversions(actions: any[] | undefined, values: any[] | unde
   return { conversions: 0, conversionValue: 0 };
 }
 
+/** A Meta campaign date, or null when there is none (Meta sends "no date" as the Unix epoch, 31 Dec 1969 / 1 Jan 1970). */
+export function metaDate(v: unknown): Date | null {
+  if (!v) return null;
+  const d = new Date(String(v));
+  return Number.isNaN(d.getTime()) || d.getUTCFullYear() < 2000 ? null : d;
+}
+
 async function syncAds(clientId: string, adAccountId: string, token: string, since: Date, until: Date) {
   const campaigns = await graphAll<any>(`${adAccountId}/campaigns`, token, {
     fields: 'id,name,objective,effective_status,daily_budget,lifetime_budget,start_time,stop_time', limit: 200,
@@ -174,8 +181,8 @@ async function syncAds(clientId: string, adAccountId: string, token: string, sin
       name: String(c.name ?? c.id).slice(0, 200),
       objective: OBJECTIVES[String(c.objective)] ?? 'TRAFFIC',
       status: STATUSES[String(c.effective_status)] ?? 'PAUSED',
-      startDate: c.start_time ? new Date(c.start_time) : null,
-      endDate: c.stop_time ? new Date(c.stop_time) : null,
+      startDate: metaDate(c.start_time),
+      endDate: metaDate(c.stop_time),
       budget,
       syncedAt: new Date(),
     };
