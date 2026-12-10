@@ -142,7 +142,11 @@ export function TaskProperties({ task, onPatch, busy }: { task: Task; onPatch: P
           {t('tasks.reviewStep', { step: task.reviewStep === 2 ? 2 : 1, name: (task.reviewStep === 2 ? task.reviewer2 : task.reviewer)?.name ?? '—' })}
         </p>
       )}
-      <Field label={t('cat.workType')}>{(id) => <Select id={id} value={task.workType ?? ''} disabled={!a.canEditFields || busy} onChange={(e) => onPatch({ workType: e.target.value || null })}><option value="">{t('cat.noWorkType')}</option>{WORK_TYPES.map((w) => <option key={w} value={w}>{label('workType', w)}</option>)}</Select>}</Field>
+      <Field label={t('cat.workType')}>{(id) => <Select id={id} value={task.workType === 'REEL' ? ((task.estimatedHours ?? 1) > 1 ? 'REEL_LONG' : 'REEL_SHORT') : (task.workType ?? '')} disabled={!a.canEditFields || busy}
+        onChange={(e) => { const v = e.target.value; onPatch(v === 'REEL_SHORT' || v === 'REEL_LONG' ? { workType: 'REEL', estimatedHours: v === 'REEL_SHORT' ? 1 : 2 } : { workType: v || null }); }}>
+        <option value="">{t('cat.noWorkType')}</option>
+        {WORK_TYPES.flatMap((w) => (w === 'REEL' ? [<option key="REEL_SHORT" value="REEL_SHORT">{t('cat.reelShort')}</option>, <option key="REEL_LONG" value="REEL_LONG">{t('cat.reelLong')}</option>] : [<option key={w} value={w}>{label('workType', w)}</option>]))}
+      </Select>}</Field>
       <Field label={t('cat.units')}>{(id) => <Input id={id} type="number" min={0} step="0.5" dir="ltr" placeholder="1" title={t('cat.unitsHint')} defaultValue={task.units ?? ''} key={`${task.id}-u-${task.units}`} disabled={!a.canEditFields || busy} onBlur={(e) => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== (task.units ?? null)) onPatch({ units: v }); }} className="text-start" />}</Field>
       {!task.parentId && (
         <Field label={t('tasks.list')} className="col-span-2 sm:col-span-3">

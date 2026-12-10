@@ -27,6 +27,13 @@ export function TaskFormModal({ open, onClose, defaultClientId, defaultProjectId
     assigneeIds: [] as string[], priority: 'NORMAL' as (typeof PRIORITIES)[number], startDate: '', dueDate: '', dueTime: '', estimatedHours: '',
     visibility: 'INTERNAL' as (typeof TASK_VISIBILITIES)[number], tags: [] as string[], workType: '', units: '',
   });
+  // a reel is picked by length, which fills the estimate: under a minute = 1 hour, over = 2 hours
+  const [workChoice, setWorkChoice] = useState('');
+  const pickWork = (v: string) => {
+    setWorkChoice(v);
+    if (v === 'REEL_SHORT' || v === 'REEL_LONG') setF((s) => ({ ...s, workType: 'REEL', estimatedHours: v === 'REEL_SHORT' ? '1' : '2' }));
+    else setF((s) => ({ ...s, workType: v }));
+  };
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
   const tree = useApi<SpaceTree>(open && !parentId ? '/spaces/tree' : null);
   const lists = (tree.data?.items ?? []).flatMap((s) => [...s.lists, ...s.folders.flatMap((x) => x.lists)].map((l) => ({ ...l, label: `${s.name} / ${l.name}`, clientId: s.clientId })));
@@ -120,7 +127,7 @@ export function TaskFormModal({ open, onClose, defaultClientId, defaultProjectId
           </div>
         )}</Field>
         <Field label={t('work.task.estimatedHours')} error={err('estimatedHours')} hint={t('common.optional')}>{(id) => <Input id={id} type="number" min={0} step="0.25" dir="ltr" value={f.estimatedHours} onChange={(e) => set('estimatedHours', e.target.value)} invalid={!!errs.estimatedHours} className="text-start" />}</Field>
-        <Field label={t('cat.workType')} hint={t('common.optional')} error={err('workType')}>{(id) => <Select id={id} value={f.workType} onChange={(e) => set('workType', e.target.value)}><option value="">{t('cat.noWorkType')}</option>{WORK_TYPES.map((w) => <option key={w} value={w}>{label('workType', w)}</option>)}</Select>}</Field>
+        <Field label={t('cat.workType')} hint={t('common.optional')} error={err('workType')}>{(id) => <Select id={id} value={workChoice} onChange={(e) => pickWork(e.target.value)}><option value="">{t('cat.noWorkType')}</option>{WORK_TYPES.flatMap((w) => (w === 'REEL' ? [<option key="REEL_SHORT" value="REEL_SHORT">{t('cat.reelShort')}</option>, <option key="REEL_LONG" value="REEL_LONG">{t('cat.reelLong')}</option>] : [<option key={w} value={w}>{label('workType', w)}</option>]))}</Select>}</Field>
         <Field label={t('cat.units')} hint={t('cat.unitsHint')} error={err('units')}>{(id) => <Input id={id} type="number" min={0} step="0.5" dir="ltr" placeholder="1" value={f.units} onChange={(e) => set('units', e.target.value)} className="text-start" />}</Field>
         <Field label={t('tasks.tags')} hint={t('common.optional')}>{() => <TagInput value={f.tags} onChange={(v) => set('tags', v)} />}</Field>
         <Field label={t('common.description')} error={err('description')} className="sm:col-span-2">{(id) => <Textarea id={id} value={f.description} onChange={(e) => set('description', e.target.value)} />}</Field>

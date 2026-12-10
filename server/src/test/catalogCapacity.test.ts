@@ -56,14 +56,15 @@ describe('task templates: reviewer, work type, pieces', () => {
     expect((await admin.patch(`/api/tasks/${t.body.item.id}`).send({ workType: 'NOPE' })).status).toBe(400);
   });
 
-  it('adds the 8 standard templates once (idempotent) and needs tasks.templates', async () => {
-    await prisma.taskTemplate.create({ data: { name: 'Reel', taskTitle: 'My own reel' } });
+  it('adds the 9 standard templates once (idempotent) and needs tasks.templates', async () => {
+    await prisma.taskTemplate.create({ data: { name: 'Reel Over 1 Minute', taskTitle: 'My own reel' } });
     const first = await admin.post('/api/task-templates/standard').send({});
     expect(first.status).toBe(201);
-    expect(first.body.created).toBe(7); // "Reel" already existed
+    expect(first.body.created).toBe(8); // "Reel Over 1 Minute" already existed
     const again = await admin.post('/api/task-templates/standard').send({});
     expect(again.body.created).toBe(0);
     const names = (await prisma.taskTemplate.findMany({ where: { workType: { not: null } }, select: { name: true } })).map((x) => x.name);
+    expect(await prisma.taskTemplate.findFirst({ where: { name: 'Reel Under 1 Minute' } })).toMatchObject({ workType: 'REEL', estimatedHours: 1 });
     for (const n of ['Static', 'Carousel', 'Shopify store', 'Landing page', 'Page edit', 'Content plan', 'Free Audit']) expect(names).toContain(n);
     const store = await prisma.taskTemplate.findFirst({ where: { name: 'Shopify store' } });
     expect(store).toMatchObject({ workType: 'SHOPIFY_STORE', estimatedHours: 24 });

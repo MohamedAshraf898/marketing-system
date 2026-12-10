@@ -218,7 +218,7 @@ async function reviewerFor(userId: string, taskId: string): Promise<string | nul
   }
 }
 
-/** Adds the 8 standard templates (Reel, Static, ...) that do not exist yet (matched by name). Safe to run again. */
+/** Adds the 9 standard templates (two reels, Static, ...) that do not exist yet (matched by name). Safe to run again. */
 taskTemplatesRouter.post(
   '/standard',
   requirePerm('tasks.templates'),

@@ -16,7 +16,7 @@ import { useAssignable } from './taskUi';
 
 /** Pick a template and where the new task goes. The created tasks go through the normal (scoped) create checks. */
 export function ApplyTemplateModal({ listId, onClose, onCreated }: { listId?: string; onClose: () => void; onCreated?: (id: string) => void }) {
-  const { t } = useI18n();
+  const { t, fmt } = useI18n();
   const templates = useApi<{ items: TaskTemplate[] }>('/task-templates');
   const tree = useApi<SpaceTree>('/spaces/tree');
   const { clients } = useClientOptions();
@@ -41,7 +41,8 @@ export function ApplyTemplateModal({ listId, onClose, onCreated }: { listId?: st
       {templates.data && templates.data.items.length === 0 ? <p className="text-sm text-zinc-500">{t('tasks.noTemplates')}</p> : (
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t('tasks.template')} required className="sm:col-span-2">{(id) => <Select id={id} value={f.templateId} onChange={(e) => setF((s) => ({ ...s, templateId: e.target.value }))}><option value="">—</option>{(templates.data?.items ?? []).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>}</Field>
-          {tpl && <p className="text-xs text-zinc-500 sm:col-span-2">{t('tasks.templateCreates', { title: tpl.taskTitle, n: tpl.items.length })}: {tpl.items.map((i) => i.title).join(', ')}</p>}
+          {tpl && tpl.estimatedHours != null && <p className="text-sm font-medium text-zinc-700 sm:col-span-2" data-testid="template-estimate">{t('cat.estimateFromTemplate', { h: tpl.estimatedHours === 1 ? t('cat.oneHour') : tpl.estimatedHours === 2 ? t('cat.twoHours') : t('cat.nHours', { n: fmt.number(tpl.estimatedHours) }) })}</p>}
+          {tpl && tpl.items.length > 0 && <p className="text-xs text-zinc-500 sm:col-span-2">{t('tasks.templateCreates', { title: tpl.taskTitle, n: tpl.items.length })}: {tpl.items.map((i) => i.title).join(', ')}</p>}
           <Field label={t('work.task.title')} hint={t('common.optional')} className="sm:col-span-2">{(id) => <Input id={id} value={f.title} placeholder={tpl?.taskTitle} onChange={(e) => setF((s) => ({ ...s, title: e.target.value }))} maxLength={200} />}</Field>
           <Field label={t('tasks.list')} error={fieldText(t, errs.listId)}>{(id) => <Select id={id} value={f.listId} onChange={(e) => setF((s) => ({ ...s, listId: e.target.value, projectId: '', assigneeIds: [] }))}><option value="">{t('tasks.noList')}</option>{lists.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</Select>}</Field>
           {!listFixed && <Field label={t('common.client')} required error={fieldText(t, errs.clientId)}>{(id) => <Select id={id} value={f.clientId} onChange={(e) => setF((s) => ({ ...s, clientId: e.target.value, projectId: '', assigneeIds: [] }))}><option value="">{t('common.select')}</option>{clients.map((c) => <option key={c.id} value={c.id}>{c.companyName}</option>)}</Select>}</Field>}
