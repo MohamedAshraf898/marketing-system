@@ -44,6 +44,7 @@ const TONE_MAP: Record<string, Record<string, Tone>> = {
   attendanceStatus: { PRESENT: 'green', LATE: 'amber', ABSENT: 'red', HALF_DAY: 'orange', ON_LEAVE: 'violet', DAY_OFF: 'neutral', HOLIDAY: 'teal', WFH: 'blue' },
   presence: { WORKING: 'green', ON_BREAK: 'amber', CHECKED_OUT: 'blue', NOT_CHECKED_IN: 'neutral', ABSENT: 'red', ON_LEAVE: 'violet', DAY_OFF: 'neutral', HOLIDAY: 'teal' },
   leaveStatus: { PENDING: 'amber', APPROVED: 'green', REJECTED: 'red', CANCELLED: 'neutral' },
+  complaintStatus: { NEW: 'red', IN_REVIEW: 'amber', CLOSED: 'green' },
   taskVisibility: { INTERNAL: 'neutral', CLIENT_VISIBLE: 'teal' },
 };
 

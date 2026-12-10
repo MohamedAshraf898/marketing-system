@@ -3,7 +3,7 @@ import {
   Palette, Receipt, ScrollText, UserCog, Users, CalendarRange, CalendarCheck2, ListTodo, UsersRound, Radar, FileBarChart, Activity, Calculator, TrendingUp, ShoppingBag, Briefcase, Inbox, Bell, Settings, type LucideIcon,
 } from 'lucide-react';
 import { MessagesSquare, MessageCircleMore } from 'lucide-react';
-import { BookOpen } from 'lucide-react';
+import { BookOpen, MessageSquareWarning } from 'lucide-react';
 import { ShoppingCart, UtensilsCrossed } from 'lucide-react';
 import type { JobRole, Role } from '@shared/enums';
 import { defaultPermissionsFor } from '@shared/permissions';
@@ -32,6 +32,7 @@ const invoices = I('/invoices', Receipt, 'nav.invoices', { perm: 'invoices.view'
 const time = I('/time', Clock, 'nav.time', { perm: 'time.track' });
 const workload = I('/workload', Gauge, 'nav.workload', { perm: 'workload.view' });
 const jobBook = I('/job-book', BookOpen, 'nav.jobBook', { roles: ['TEAM', 'ADMIN'] });
+const complaints = I('/complaints', MessageSquareWarning, 'nav.complaints', { roles: ['TEAM', 'ADMIN'] });
 const accountManager = I('/account-manager', Briefcase, 'nav.accountManager', { roles: ['ADMIN', 'TEAM'] }); // ACCOUNT_MANAGER / OPERATIONS_MANAGER menus
 const adminAccountManager = { ...accountManager, roles: ['ADMIN'] as Role[] }; // default menu: administrators only
 const onboarding = I('/onboarding', ClipboardCheck, 'nav.onboarding', { perm: 'clients.view' });
@@ -178,6 +179,9 @@ export function navSections(role: Role, can: (perm: string) => boolean, jobRoles
   if (role !== 'CLIENT') {
     const home = sections.find((s) => s.title === 'nav.section.team') ?? sections[sections.length - 1];
     if (home && !home.items.some((i) => i.to === jobBook.to)) sections = sections.map((s) => (s === home ? { ...s, items: [...s.items, jobBook] } : s));
+    // and can raise a complaint with the administrators (administrators read them there)
+    const withBook = sections.find((s) => s.items.some((i) => i.to === jobBook.to));
+    if (withBook && !withBook.items.some((i) => i.to === complaints.to)) sections = sections.map((s) => (s === withBook ? { ...s, items: [...s.items, complaints] } : s));
   }
   const ecommerce = !!client?.hasShopify && (!client.businessModel || client.businessModel === 'ECOMMERCE');
   const allowed = (i: NavItem) => (role === 'CLIENT' && (!i.ecommerceClient || ecommerce)) || (role !== 'CLIENT' && (!i.perm || can(i.perm)) && (!i.anyPerm || i.anyPerm.some((p) => can(p))));

@@ -18,6 +18,7 @@ import { ctxOf } from '../lib/context';
 import { ApiError, Errors } from '../lib/errors';
 import { asyncHandler, parse, qs } from '../lib/http';
 import { audit } from '../services/audit';
+import { COMPLAINTS_EMAIL } from './complaints';
 import { jobProfiles, monthRange, percentOf, piecesByUser, SITE_WORK_TYPES, targetOf, targetPer, weekRange, workDaysPerMonth } from '../services/capacity';
 import { DAY_MS, round2 } from '../services/time';
 
@@ -134,6 +135,8 @@ export async function buildJobBook(userId: string, now = new Date()) {
   return {
     user: { id: user.id, name: user.name, email: user.email, locale: user.locale, role: user.role, jobTitle: user.jobTitle, jobRoles: roles },
     roles: roles.map((r) => profileDto(r, profiles.get(r))),
+    // where to raise a problem someone else caused (the same for the whole team)
+    complaintsEmail: COMPLAINTS_EMAIL,
     personalResponsibilities: user.responsibilities,
     target: {
       amount: target.amount, kind: target.kind, period: target.period, source: target.source, unitLabel: target.unitLabel, monthlyOverride: target.monthlyOverride,
@@ -197,6 +200,7 @@ export function jobBookEmail(b: JobBook) {
 <h2 style="font-size:18px;margin:0 0 4px">${esc(title)}</h2>
 <p style="margin:0;color:#71717a">${esc(b.roles.map((r) => tr(`jobRole.${r.jobRole}`)).join(' · ') || tr('jobBook.noRoles'))}</p>
 ${h(tr('jobBook.responsibilities'))}${resp || `<p style="color:#71717a">${esc(tr('jobBook.noResponsibilities'))}</p>`}
+${h(tr('jobBook.complaints'))}<p style="margin:0">${esc(tr('jobBook.complaintsText'))} <a href="mailto:${esc(b.complaintsEmail)}" dir="ltr" style="color:#18181b;font-weight:600">${esc(b.complaintsEmail)}</a></p>
 ${h(tr('jobBook.target'))}<p style="margin:0">${esc(b.target.monthly > 0 ? tr(`jobBook.targetPer.${b.target.period}`, { n: b.target.period === 'MONTHLY' ? b.target.monthly : b.target.amount, unit }) : tr('jobBook.noTarget'))}${b.target.monthly > 0 && b.target.period !== 'MONTHLY' ? ` · ${esc(tr('jobBook.targetPer.MONTHLY', { n: b.target.monthly, unit }))}` : ''}</p>
 ${h(tr('jobBook.schedule'))}${b.schedule ? `<p style="margin:0">${esc(b.schedule.workDays.map((d) => dayNames[d]).join(isAr ? '، ' : ', '))}<br>${esc(`${hm12(b.schedule.startTime)} – ${hm12(b.schedule.endTime)}`)} · ${esc(tr('jobBook.break', { n: b.schedule.breakMinutes }))}</p>` : `<p>${esc(tr('jobBook.noSchedule'))}</p>`}
 ${h(`${tr('jobBook.month')} (${b.month.from} → ${b.month.to})`)}

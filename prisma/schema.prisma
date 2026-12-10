@@ -2008,3 +2008,33 @@ model PushSubscription {
 
   @@index([userId])
 }
+
+// شكاوى الفريق: a team member reports a problem someone else caused that might be counted against them. Only the
+// reporter and administrators (role ADMIN) ever see it; the person it is about never does.
+enum ComplaintStatus {
+  NEW
+  IN_REVIEW
+  CLOSED
+}
+
+model Complaint {
+  id           String          @id @default(cuid())
+  status       ComplaintStatus @default(NEW)
+  reporterId   String
+  aboutUserId  String? // the team member who caused it
+  aboutName    String? // or a name, when it isn't a team member
+  happenedOn   DateTime // date-only
+  happenedTime String? // "HH:MM", optional
+  description  String
+  taskId       String?
+  taskLink     String?
+  analysis     String? // administrators only
+  outcome      String? // the answer the reporter sees
+  reviewerId   String?
+  reviewedAt   DateTime?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  @@index([reporterId, createdAt])
+  @@index([status, createdAt])
+}

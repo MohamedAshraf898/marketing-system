@@ -24,7 +24,7 @@ export function notificationSentence(locale: string, type: string, data: Record<
   if (!s) return type;
   for (const [k, v] of Object.entries(data ?? {})) {
     // a voice message without text (chat / team chat): "🎤 Voice message" in the reader's language
-    const val = k === 'preview' && data.voice && !v ? tr('chat.voiceMessage') ?? '' : k === 'status' ? label('requestStatus', v) : k === 'kind' && type.startsWith('STAFF_REQUEST_') ? label('staffRequestType', v) : k === 'decision' ? label('leaveStatus', v) : k === 'taskStatus' || (k === 'from' && type === 'TASK_STATUS_CHANGED') ? label('taskStatus', v) : String(v ?? '');
+    const val = k === 'preview' && data.voice && !v ? tr('chat.voiceMessage') ?? '' : k === 'status' ? label('requestStatus', v) : k === 'kind' && type.startsWith('STAFF_REQUEST_') ? label('staffRequestType', v) : k === 'state' && type.startsWith('COMPLAINT_') ? label('complaintStatus', v) : k === 'decision' ? label('leaveStatus', v) : k === 'taskStatus' || (k === 'from' && type === 'TASK_STATUS_CHANGED') ? label('taskStatus', v) : String(v ?? '');
     s = s.replaceAll(`{${k}}`, val);
   }
   return s;
@@ -39,6 +39,7 @@ export function notificationPath(entity: string, id: string | null | undefined):
     invoice: `/invoices?open=${id}`, report: '/reports', leave: '/attendance?tab=leave', attendance: '/attendance', late_appeal: '/attendance?tab=appeals', job_book: `/job-book?user=${id}`,
     chat: `/chat?client=${id}`,
     staff_request: '/my-requests',
+    complaint: `/complaints?open=${id}`,
     service_order: `/orders?open=${id}`,
     team_chat: `/team-chat?c=${id}`,
   };

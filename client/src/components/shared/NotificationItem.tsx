@@ -42,6 +42,8 @@ const ICONS: Record<string, { icon: LucideIcon; tone: string }> = {
   TEAM_CHAT_DM: { icon: MessagesSquare, tone: 'bg-sky-50 text-sky-700' },
   STAFF_REQUEST_CREATED: { icon: Send, tone: 'bg-amber-50 text-amber-700' },
   STAFF_REQUEST_DECIDED: { icon: CheckCircle2, tone: 'bg-emerald-50 text-emerald-700' },
+  COMPLAINT_CREATED: { icon: Send, tone: 'bg-rose-50 text-rose-700' },
+  COMPLAINT_UPDATED: { icon: CheckCircle2, tone: 'bg-sky-50 text-sky-700' },
 };
 
 /** Where a notification leads. `?open=<id>` opens the item's details panel on list pages. */
@@ -65,6 +67,7 @@ export const notificationLink = (n: Pick<NotificationRow, 'entity' | 'entityId'>
     case 'job_book': return `/job-book?user=${id}`;
     case 'chat': return `/chat?client=${id}`;
     case 'staff_request': return '/my-requests';
+    case 'complaint': return id ? `/complaints?open=${id}` : '/complaints';
     case 'service_order': return `/orders?open=${id}`;
     case 'team_chat': return `/team-chat?c=${id}`;
     default: return null;
@@ -79,7 +82,7 @@ export function useNotificationText() {
     const params: Record<string, string | number> = {};
     for (const [k, v] of Object.entries(n.data ?? {})) {
       // a voice message without text (chat / team chat): "🎤 Voice message" in the reader's language
-      params[k] = k === 'preview' && n.data?.voice && !v ? t('chat.voiceMessage') : k === 'status' ? label('requestStatus', String(v)) : k === 'kind' && n.type.startsWith('STAFF_REQUEST_') ? label('staffRequestType', String(v)) : k === 'decision' ? label('leaveStatus', String(v)) : k === 'taskStatus' || (k === 'from' && n.type === 'TASK_STATUS_CHANGED') ? label('taskStatus', String(v)) : v;
+      params[k] = k === 'preview' && n.data?.voice && !v ? t('chat.voiceMessage') : k === 'status' ? label('requestStatus', String(v)) : k === 'kind' && n.type.startsWith('STAFF_REQUEST_') ? label('staffRequestType', String(v)) : k === 'state' && n.type.startsWith('COMPLAINT_') ? label('complaintStatus', String(v)) : k === 'decision' ? label('leaveStatus', String(v)) : k === 'taskStatus' || (k === 'from' && n.type === 'TASK_STATUS_CHANGED') ? label('taskStatus', String(v)) : v;
     }
     return t(key, params);
   };

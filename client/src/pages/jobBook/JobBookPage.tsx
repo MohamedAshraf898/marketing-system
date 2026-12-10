@@ -1,5 +1,5 @@
-import { useSearchParams } from 'react-router-dom';
-import { BookOpen, CalendarClock, Mail, Target } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { BookOpen, CalendarClock, Mail, MessageSquareWarning, Target } from 'lucide-react';
 import type { JobRole, TargetKind, TargetPeriod } from '@shared/enums';
 import { api } from '@/api/client';
 import { useAction, useApi } from '@/api/hooks';
@@ -17,6 +17,7 @@ import type { JobProfile } from '../settings/JobProfilesCard';
 interface JobBook {
   user: { id: string; name: string; email: string; role: string; jobTitle: string | null; jobRoles: JobRole[] };
   roles: JobProfile[];
+  complaintsEmail: string;
   personalResponsibilities: string | null;
   target: { amount: number; kind: TargetKind; period: TargetPeriod; source: 'personal' | 'role' | 'none'; unitLabel: string | null; monthlyOverride: number | null; daily: number; weekly: number; monthly: number; workDaysPerMonth: number };
   weeklyTarget: { target: number; source: 'personal' | 'role' | 'none'; unitLabel: string | null; personal: number | null };
@@ -89,6 +90,18 @@ export function JobBookPage() {
             </CardBody>
           </Card>
 
+          <div className="flex flex-wrap items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50/60 px-4 py-3.5" data-testid="job-book-complaints">
+            <MessageSquareWarning className="mt-0.5 size-4 shrink-0 text-rose-600" />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-zinc-900">{t('jobBook.complaints')}</p>
+              <p className="mt-0.5 text-[13px] leading-relaxed text-zinc-700">
+                {t('jobBook.complaintsText')}{' '}
+                <a href={`mailto:${b.complaintsEmail}`} dir="ltr" className="font-semibold text-rose-700 hover:underline">{b.complaintsEmail}</a>
+              </p>
+            </div>
+            <Link to="/complaints" className="shrink-0 rounded-lg bg-white px-3 py-1.5 text-[13px] font-medium text-rose-700 shadow-sm ring-1 ring-rose-200 hover:bg-rose-50">{t('cmp.new')}</Link>
+          </div>
+
           <div className="grid gap-5 md:grid-cols-2">
             <Card>
               <CardHeader title={<span className="flex items-center gap-2"><Target className="size-4 text-brand-600" />{t('jobBook.target')}</span>} subtitle={b.target.source === 'personal' ? t('jobBook.targetPersonal') : b.target.source === 'role' ? t('jobBook.targetRole') : undefined} />
@@ -114,7 +127,7 @@ export function JobBookPage() {
                 {!b.schedule ? <p className="text-sm text-zinc-500">{t('jobBook.noSchedule')}</p> : (
                   <dl className="space-y-2 text-sm">
                     <div className="flex justify-between gap-4"><dt className="text-zinc-500">{t('jobBook.days')}</dt><dd className="text-end font-medium text-zinc-800">{b.schedule.workDays.map(dayName).join(locale === 'ar' ? '، ' : ', ')}</dd></div>
-                    <div className="flex justify-between gap-4"><dt className="text-zinc-500">{t('jobBook.hours')}</dt><dd dir="ltr" className="font-medium tabular text-zinc-800">{b.schedule.startTime} – {b.schedule.endTime}</dd></div>
+                    <div className="flex justify-between gap-4"><dt className="text-zinc-500">{t('jobBook.hours')}</dt><dd dir="ltr" className="font-medium tabular text-zinc-800">{fmt.hm(b.schedule.startTime)} – {fmt.hm(b.schedule.endTime)}</dd></div>
                     <p className="text-xs text-zinc-500">{b.schedule.breakMinutes > 0 ? `${t('jobBook.break', { n: fmt.number(b.schedule.breakMinutes) })} · ` : ''}{b.schedule.timezone}</p>
                   </dl>
                 )}
