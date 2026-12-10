@@ -151,6 +151,19 @@ describe('client home', () => {
     expect(r.pendingApprovals).toBeGreaterThanOrEqual(1);
   });
 
+  it('upcoming posts: the next 14 days of the content calendar, only what was sent to the client', async () => {
+    const inDays = (n: number) => new Date(Date.now() + n * 86_400_000);
+    const sent = await prisma.deliverable.create({ data: { name: 'Sent post design', clientId: w.clientA.id, type: 'DESIGN', status: 'PENDING_APPROVAL', submittedAt: new Date(), createdById: w.teamA.id } });
+    await prisma.contentItem.create({ data: { clientId: w.clientA.id, title: 'Sent post', platform: 'INSTAGRAM', contentType: 'POST', status: 'CLIENT_APPROVAL', publishDate: inDays(2), deliverableId: sent.id } });
+    await prisma.contentItem.create({ data: { clientId: w.clientA.id, title: 'Unsent idea', status: 'IDEA', publishDate: inDays(1) } });
+    const far = await prisma.deliverable.create({ data: { name: 'Far design', clientId: w.clientA.id, type: 'DESIGN', status: 'PENDING_APPROVAL', submittedAt: new Date(), createdById: w.teamA.id } });
+    await prisma.contentItem.create({ data: { clientId: w.clientA.id, title: 'Far post', status: 'CLIENT_APPROVAL', publishDate: inDays(30), deliverableId: far.id } });
+    const titles = (await alice.get(`/api/portal/home?${RANGE}`)).body.upcoming.map((c: { title: string }) => c.title);
+    expect(titles).toContain('Sent post');
+    expect(titles).not.toContain('Unsent idea');
+    expect(titles).not.toContain('Far post');
+  });
+
   it('keeps every client to their own company; staff pick one', async () => {
     expect((await bob.get(`/api/portal/home?clientId=${w.clientA.id}&${RANGE}`)).body.spend).not.toBe(500);
     expect((await admin.get(`/api/portal/home?clientId=${w.clientA.id}&${RANGE}`)).body.spend).toBe(500);

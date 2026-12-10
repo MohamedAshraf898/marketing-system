@@ -36,6 +36,8 @@ export const contentAr: Record<keyof typeof contentEn, string> = {
   'content.files': 'الملفات',
   'content.noFiles': 'لا توجد ملفات مرفقة بعد.',
   'content.openInReview': 'فتح في صفحة المراجعة',
+  'content.clientReview': 'شوف التصميم ووافق',
+  'content.clientView': 'شوف التصميم',
   'content.sendForApproval': 'إرسال لاعتماد العميل',
   'content.sendForApprovalTitle': 'إرسال هذا المحتوى لاعتماد العميل؟',
   'content.sendForApprovalMessage': 'سيتم إشعار العميل وسيُطلب منه الاعتماد أو طلب تعديلات. سيتم بذلك إنشاء التسليمة المرتبطة أو تحديثها.',

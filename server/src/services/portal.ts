@@ -206,14 +206,16 @@ export const HOME_WORK_TYPES = ['DESIGN', 'VIDEO', 'REEL', 'STORY', 'BANNER', 'C
 /**
  * The client's first page, kept to what a client needs at a glance:
  * sales, ad spend and what each 1 of ad spend brought back (for the picked window, same sources as the Meta and Shopify pages),
- * this week's sales against the weekly target, the work delivered this week and how many items wait for their approval.
+ * this week's sales against the weekly target, the work delivered this week, the posts coming up on the content calendar
+ * and how many items wait for their approval.
  */
 export async function portalHome(clientId: string, w: Window, today: Date) {
   const { from, to, days } = w;
   const weekFrom = weekStartOf(today);
   const weekTo = new Date(`${dayKey(today)}T00:00:00.000Z`);
   const adWhere = { clientId, campaign: { platform: 'META' as const } };
-  const [client, store, sales, ads, weekSales, weekAds, work, pendingApprovals] = await Promise.all([
+  const in14 = new Date(weekTo.getTime() + 14 * DAY);
+  const [client, store, sales, ads, weekSales, weekAds, work, pendingApprovals, upcoming] = await Promise.all([
     prisma.client.findUniqueOrThrow({ where: { id: clientId }, select: { weeklySalesTarget: true } }),
     prisma.shopifyStore.findUnique({ where: { clientId }, select: { id: true } }),
     prisma.shopifyDaily.findMany({ where: { clientId, date: { gte: from, lte: to } }, select: { orders: true, revenue: true, refunds: true } }),
@@ -227,6 +229,13 @@ export async function portalHome(clientId: string, w: Window, today: Date) {
       select: { id: true, name: true, type: true, status: true, submittedAt: true },
     }),
     prisma.deliverable.count({ where: { clientId, status: 'PENDING_APPROVAL' } }),
+    // posts on the content calendar for the next 14 days; the client only sees what was sent to them (same rule as the calendar)
+    prisma.contentItem.findMany({
+      where: { clientId, deliverable: { is: { submittedAt: { not: null } } }, publishDate: { gte: weekTo, lt: in14 }, status: { not: 'REJECTED' } },
+      orderBy: { publishDate: 'asc' },
+      take: 8,
+      select: { id: true, title: true, platform: true, contentType: true, publishDate: true },
+    }),
   ]);
   // sales come from the store when there is one, else from the purchase value Meta tracked
   const salesSource: 'store' | 'ads' = store ? 'store' : 'ads';
@@ -244,5 +253,6 @@ export async function portalHome(clientId: string, w: Window, today: Date) {
     weekTarget: { from: dayKey(weekFrom), to: dayKey(weekTo), target, achieved: round2(weekAchieved), percent: target ? Math.round((weekAchieved / target) * 100) : null },
     work: { from: dayKey(weekFrom), total: work.length, byType, items: work },
     pendingApprovals,
+    upcoming,
   };
 }

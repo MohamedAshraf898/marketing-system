@@ -10,6 +10,7 @@ import { EmptyState, ErrorState, SkeletonCards } from '@/components/ui/Feedback'
 import { ProgressBar } from '@/components/ui/Progress';
 import { DAILY_PRESETS, RangePicker, useRange } from '@/components/shared/RangePicker';
 import { useMoneyIn } from '@/lib/money';
+import { UpcomingContentCard } from '@/pages/dashboard/widgets';
 
 export interface ClientHomeData {
   range: { from: string; to: string; days: number };
@@ -17,6 +18,7 @@ export interface ClientHomeData {
   weekTarget: { from: string; to: string; target: number | null; achieved: number; percent: number | null };
   work: { from: string; total: number; byType: Record<string, number>; items: Array<{ id: string; name: string; type: string; status: string; submittedAt: string }> };
   pendingApprovals: number;
+  upcoming: Array<{ id: string; title: string; platform: string; contentType: string; publishDate: string | null }>;
 }
 
 function BigNumber({ icon: Icon, label, value, hint, children }: { icon: typeof Coins; label: string; value: ReactNode; hint?: string; children?: ReactNode }) {
@@ -99,6 +101,7 @@ export function ClientHome({ onRequest }: { onRequest: () => void }) {
           )}
         </Card>
       )}
+      {d && <UpcomingContentCard items={d.upcoming} />}
     </div>
   );
 }

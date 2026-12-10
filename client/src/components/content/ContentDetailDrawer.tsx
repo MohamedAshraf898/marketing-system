@@ -109,6 +109,13 @@ export function ContentDetailDrawer({ id, open, onClose }: { id: string; open: b
               </div>
             )}
 
+            {!isStaff && item.deliverableId && (
+              // the design itself and the approve / request-changes buttons live on the review page
+              <Link to={`/deliverables/${item.deliverableId}`} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-brand-600 px-4 text-sm font-medium text-white hover:bg-brand-700">
+                {item.approvalStatus === 'PENDING' ? t('content.clientReview') : t('content.clientView')}<ExternalLink className="size-3.5" />
+              </Link>
+            )}
+
             {isStaff && item.deliverableId && (
               <Link to={`/deliverables/${item.deliverableId}`} className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 hover:text-brand-700">
                 {t('content.openInReview')}<ExternalLink className="size-3.5" />

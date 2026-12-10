@@ -34,6 +34,8 @@ export const contentEn = {
   'content.files': 'Files',
   'content.noFiles': 'No files attached yet.',
   'content.openInReview': 'Open in review',
+  'content.clientReview': 'See the design and approve',
+  'content.clientView': 'See the design',
   'content.sendForApproval': 'Send for client approval',
   'content.sendForApprovalTitle': 'Send for client approval?',
   'content.sendForApprovalMessage': 'The client will be notified and asked to approve or request changes. This creates (or updates) the linked deliverable.',
