@@ -302,12 +302,11 @@ function MentionComposer({ members, allowAll, disabled, onSend, onVoice, initial
 
 /** One channel: messages, polling, composer with mentions, edit / delete own messages. Fills its parent's height. */
 export function TeamThread({ channel, header, className }: { channel: TeamChannel; header?: ReactNode; className?: string }) {
-  const { t, locale } = useI18n();
+  const { t, locale, fmt } = useI18n();
   const { user } = useAuth();
   const toast = useToast();
   const qc = useQueryClient();
   const dayLabel = useDayLabel();
-  const timeFmt = useMemo(() => new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en-GB', { hour: '2-digit', minute: '2-digit' }), [locale]);
   const channelId = channel.id;
 
   const [messages, setMessages] = useState<TeamMessage[]>([]);
@@ -520,7 +519,7 @@ export function TeamThread({ channel, header, className }: { channel: TeamChanne
                       name={m.sender?.name ?? '—'}
                       avatar={m.sender?.avatar}
                       createdAt={m.createdAt}
-                      time={timeFmt.format(new Date(m.createdAt))}
+                      time={fmt.time(m.createdAt)}
                       meta={m.editedAt && !m.deleted ? ` · ${t('teamChat.edited')}` : undefined}
                       muted={m.deleted}
                       highlight={mentionsMe}

@@ -60,14 +60,14 @@ const intlTag = (locale: string) => (locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-U
 
 /** Formatters for plain 'YYYY-MM-DD' days (rendered in UTC so the day never shifts) and for instants in the user's own zone. */
 export function useTimeFormat() {
-  const { locale } = useI18n();
+  const { locale, fmt } = useI18n();
   const day = useCallback(
     (d: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(intlTag(locale), { ...o, timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`)),
     [locale],
   );
   const clock = useCallback(
-    (iso: string) => new Intl.DateTimeFormat(intlTag(locale), { hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso)),
-    [locale],
+    (iso: string) => fmt.time(iso),
+    [fmt],
   );
   return { day, clock };
 }

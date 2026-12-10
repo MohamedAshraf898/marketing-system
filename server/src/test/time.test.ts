@@ -367,7 +367,7 @@ describe('client time report', () => {
     expect(csv).toContain(`'=Evil Name`);
     expect(csv).toContain(`'@SUM(1+1) task`);
     expect(csv).toContain(`"'+1, ""quoted""\nline"`);
-    expect(csv).toContain('2026-05-04,09:00,10:30,1.50,90');
+    expect(csv).toContain('2026-05-04,9:00 AM,10:30 AM,1.50,90');
     expect(csv).toContain('Total,,,3.00,180');
     // no cell may start with a formula character
     for (const line of csv.replace('﻿', '').split('\r\n')) expect(/(^|,)[=+@]/.test(line.replace(/"[^"]*"/g, '""'))).toBe(false);

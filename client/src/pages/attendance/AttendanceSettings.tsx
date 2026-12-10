@@ -97,7 +97,7 @@ export function AttendanceSettings() {
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold text-zinc-900">{s.name} {s.isDefault && <Badge tone="violet" dot={false} className="ms-1">{t('att.default')}</Badge>}</p>
-                  <p className="mt-0.5 text-xs text-zinc-500">{s.workDays.map(wd).join(' · ')} · {s.startTime}–{s.endTime} · {s.timezone}</p>
+                  <p className="mt-0.5 text-xs text-zinc-500">{s.workDays.map(wd).join(' · ')} · {fmt.hm(s.startTime)}–{fmt.hm(s.endTime)} · {s.timezone}</p>
                   <p className="mt-0.5 text-xs text-zinc-500">{t('att.scheduleMeta', { brk: mins(s.breakMinutes), grace: mins(s.graceMinutes), min: mins(s.minimumMinutes), n: fmt.number(s.memberCount ?? 0) })}</p>
                 </div>
                 {!s.isDefault && <IconButton label={t('att.makeDefault')} className="size-8" onClick={() => s.id && makeDefault.mutate(s.id)}><Star className="size-4" /></IconButton>}

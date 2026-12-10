@@ -13,6 +13,7 @@ import { en } from '../../../client/src/i18n/en';
 import { ar } from '../../../client/src/i18n/ar';
 import { authenticate } from '../auth/middleware';
 import { prisma } from '../db';
+import { hm12 } from '../lib/dates';
 import { ctxOf } from '../lib/context';
 import { ApiError, Errors } from '../lib/errors';
 import { asyncHandler, parse, qs } from '../lib/http';
@@ -197,7 +198,7 @@ export function jobBookEmail(b: JobBook) {
 <p style="margin:0;color:#71717a">${esc(b.roles.map((r) => tr(`jobRole.${r.jobRole}`)).join(' · ') || tr('jobBook.noRoles'))}</p>
 ${h(tr('jobBook.responsibilities'))}${resp || `<p style="color:#71717a">${esc(tr('jobBook.noResponsibilities'))}</p>`}
 ${h(tr('jobBook.target'))}<p style="margin:0">${esc(b.target.monthly > 0 ? tr(`jobBook.targetPer.${b.target.period}`, { n: b.target.period === 'MONTHLY' ? b.target.monthly : b.target.amount, unit }) : tr('jobBook.noTarget'))}${b.target.monthly > 0 && b.target.period !== 'MONTHLY' ? ` · ${esc(tr('jobBook.targetPer.MONTHLY', { n: b.target.monthly, unit }))}` : ''}</p>
-${h(tr('jobBook.schedule'))}${b.schedule ? `<p style="margin:0">${esc(b.schedule.workDays.map((d) => dayNames[d]).join(isAr ? '، ' : ', '))}<br>${esc(`${b.schedule.startTime} – ${b.schedule.endTime}`)} · ${esc(tr('jobBook.break', { n: b.schedule.breakMinutes }))}</p>` : `<p>${esc(tr('jobBook.noSchedule'))}</p>`}
+${h(tr('jobBook.schedule'))}${b.schedule ? `<p style="margin:0">${esc(b.schedule.workDays.map((d) => dayNames[d]).join(isAr ? '، ' : ', '))}<br>${esc(`${hm12(b.schedule.startTime)} – ${hm12(b.schedule.endTime)}`)} · ${esc(tr('jobBook.break', { n: b.schedule.breakMinutes }))}</p>` : `<p>${esc(tr('jobBook.noSchedule'))}</p>`}
 ${h(`${tr('jobBook.month')} (${b.month.from} → ${b.month.to})`)}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
 ${row(tr(`jobBook.done.${b.target.kind}`), b.month.monthlyTarget > 0 ? `${b.month.done} / ${b.month.monthlyTarget}` : b.month.done)}${row(tr('jobBook.hoursWorked'), b.month.hoursWorked)}${row(tr('jobBook.hoursLogged'), b.month.hoursLogged)}${row(tr('jobBook.leaveTaken'), b.month.leaveDays)}

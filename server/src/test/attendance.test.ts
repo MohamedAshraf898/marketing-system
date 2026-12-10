@@ -134,7 +134,7 @@ describe('check in / breaks / check out', () => {
     expect(p.status).toBe(201);
     expect(p.body.item.breaks[0]).toMatchObject({ reason: 'Doctor appointment', backAt: '2026-03-02T12:45:00.000Z', endAt: null });
     const n = await prisma.notification.findFirst({ where: { userId: w.teamB.id, type: 'ATTENDANCE_PAUSED' } });
-    expect(JSON.parse(n!.data!)).toMatchObject({ reason: 'Doctor appointment', until: '12:45' });
+    expect(JSON.parse(n!.data!)).toMatchObject({ reason: 'Doctor appointment', until: '12:45 PM' });
     expect(await prisma.notification.count({ where: { userId: w.admin.id, type: 'ATTENDANCE_PAUSED' } })).toBe(0); // the manager, not every admin
     await prisma.client.update({ where: { id: w.clientA.id }, data: { accountManagerId: null } });
     at('2026-03-02T12:05:00Z');

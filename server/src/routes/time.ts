@@ -10,7 +10,7 @@ import { requirePerm } from '../authz/permissions';
 import { timeEntryWhere } from '../authz/scope';
 import { prisma } from '../db';
 import { ctxOf, type Ctx } from '../lib/context';
-import { endOfDayUtc, isDateOnly, parseDateOnly } from '../lib/dates';
+import { endOfDayUtc, hm12, isDateOnly, parseDateOnly } from '../lib/dates';
 import { Errors } from '../lib/errors';
 import { asyncHandler, idParam, pageMeta, paging, parse, qs } from '../lib/http';
 import { audit } from '../services/audit';
@@ -406,7 +406,7 @@ async function sendCsv(req: Request, res: Response, clientId: string) {
   const r = await loadReport(ctx, clientId, req.query);
   const lines = [csvRow(['Date', 'Start', 'End', 'Hours', 'Minutes', 'User', 'Project', 'Task', 'Notes'])];
   for (const e of r.rows) {
-    const hm = (d: Date) => new Date(d.getTime() + r.tz * 60_000).toISOString().slice(11, 16);
+    const hm = (d: Date) => hm12(new Date(d.getTime() + r.tz * 60_000).toISOString().slice(11, 16));
     lines.push(csvRow([
       dayKeyTz(e.startedAt.getTime(), r.tz), hm(e.startedAt), e.endedAt ? hm(e.endedAt) : '',
       (e.durationSec / 3600).toFixed(2), Math.round(e.durationSec / 60),

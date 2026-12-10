@@ -32,9 +32,8 @@ export function useMinutes() {
 
 /** Local wall time of an instant, e.g. "09:05". */
 export function useClockTime() {
-  const { locale } = useI18n();
-  const f = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
-  return (iso: string | null | undefined) => (iso ? f.format(new Date(iso)) : '—');
+  const { fmt } = useI18n();
+  return (iso: string | null | undefined) => fmt.time(iso);
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -161,7 +160,7 @@ export function CheckInCard({ compact }: { compact?: boolean }) {
         {done && <p className="text-sm text-zinc-600">{t('att.dayDone', { worked: mins(d.item.workedMinutes) })}{d.item.overtimeMinutes > 0 ? ` · ${t('att.overtimeOf', { d: mins(d.item.overtimeMinutes) })}` : ''}</p>}
       </div>
       {pausing && <PauseModal onClose={() => setPausing(false)} />}
-      {!compact && <p className="mt-3 text-xs text-zinc-400">{t('att.scheduleLine', { name: d.schedule.name, start: d.schedule.startTime, end: d.schedule.endTime, tz: d.schedule.timezone })}</p>}
+      {!compact && <p className="mt-3 text-xs text-zinc-400">{t('att.scheduleLine', { name: d.schedule.name, start: fmt.hm(d.schedule.startTime), end: fmt.hm(d.schedule.endTime), tz: d.schedule.timezone })}</p>}
     </Card>
   );
 }
@@ -181,7 +180,7 @@ export function RecordDrawer({ id, virtual, onClose }: { id: string | null; virt
   const canFix = can('attendance.manage') && !!r && (r.userId !== user?.id || user?.role === 'ADMIN');
 
   return (
-    <Drawer open={open} onClose={onClose} title={r ? `${r.user?.name ?? ''} · ${fmt.date(`${r.date}T00:00:00Z`)}` : <Skeleton className="h-5 w-40" />} subtitle={r ? t('att.scheduleLine', { name: r.schedule.name, start: r.schedule.startTime, end: r.schedule.endTime, tz: r.schedule.timezone }) : undefined}
+    <Drawer open={open} onClose={onClose} title={r ? `${r.user?.name ?? ''} · ${fmt.date(`${r.date}T00:00:00Z`)}` : <Skeleton className="h-5 w-40" />} subtitle={r ? t('att.scheduleLine', { name: r.schedule.name, start: fmt.hm(r.schedule.startTime), end: fmt.hm(r.schedule.endTime), tz: r.schedule.timezone }) : undefined}
       footer={canFix ? <Button icon={<PencilLine className="size-4" />} onClick={() => setEditing(true)}>{r?.id ? t('att.correct') : t('att.createRecord')}</Button> : undefined}>
       {!r ? <Skeleton className="h-40 w-full" /> : (
         <div className="space-y-6">

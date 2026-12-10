@@ -104,12 +104,11 @@ export function useVisiblePolling(fn: () => void, ms: number, enabled: boolean) 
 
 /** One conversation: messages, polling, composer. Fills the height of its parent. */
 export function ChatThread({ clientId, header = 'agency', className }: { clientId: string; header?: 'agency' | 'client' | 'none'; className?: string }) {
-  const { t, locale } = useI18n();
+  const { t, fmt } = useI18n();
   const { user } = useAuth();
   const toast = useToast();
   const qc = useQueryClient();
   const dayLabel = useDayLabel();
-  const timeFmt = useMemo(() => new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en-GB', { hour: '2-digit', minute: '2-digit' }), [locale]);
 
   const [messages, setMessages] = useState<ChatMessageRow[]>([]);
   const [meta, setMeta] = useState<Omit<ChatThreadResponse, 'items' | 'hasMore'> | null>(null);
@@ -338,7 +337,7 @@ export function ChatThread({ clientId, header = 'agency', className }: { clientI
               return (
                 <Fragment key={m.id}>
                   {newDay && <ChatDayDivider label={dayLabel(m.createdAt)} />}
-                  <ChatBubbleRow mine={mine} grouped={grouped} name={name} avatar={m.sender?.avatar} createdAt={m.createdAt} time={timeFmt.format(new Date(m.createdAt))}>
+                  <ChatBubbleRow mine={mine} grouped={grouped} name={name} avatar={m.sender?.avatar} createdAt={m.createdAt} time={fmt.time(m.createdAt)}>
                     {m.file && (
                       <ChatAttachment
                         href={fileUrl(clientId, m.file.id)}
@@ -420,6 +419,7 @@ export function ChatBubbleRow({ mine, grouped, name, avatar, createdAt, time, me
   mine: boolean; grouped: boolean; name: string; avatar?: string | null; createdAt: string; time: string;
   meta?: ReactNode; actions?: ReactNode; muted?: boolean; highlight?: boolean; children: ReactNode;
 }) {
+  const { fmt } = useI18n();
   return (
     <div className={cx('group flex items-end gap-2', mine ? 'justify-end' : 'justify-start', !grouped && 'pt-1.5')}>
       {!mine && (grouped ? <span className="w-8 shrink-0" /> : <Avatar name={name} src={avatar} size="sm" />)}
@@ -440,7 +440,7 @@ export function ChatBubbleRow({ mine, grouped, name, avatar, createdAt, time, me
           </div>
           {actions}
         </div>
-        <time dateTime={createdAt} title={new Date(createdAt).toLocaleString()} className="mt-0.5 px-1 text-[10.5px] text-zinc-400 tabular">
+        <time dateTime={createdAt} title={fmt.dateTime(createdAt)} className="mt-0.5 px-1 text-[10.5px] text-zinc-400 tabular">
           {time}{meta}
         </time>
       </div>

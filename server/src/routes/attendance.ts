@@ -264,7 +264,7 @@ attendanceRouter.post(
     });
     await audit(ctx, 'ATTENDANCE_BREAK_STARTED', 'attendance', open.id, { date: keyOf(open.date), reason: body.reason, backAt: body.backAt.toISOString() });
     // the reason goes to the account manager(s) of the clients this person works on (administrators when there are none)
-    const until = new Intl.DateTimeFormat('en-GB', { timeZone: s.timezone, hour: '2-digit', minute: '2-digit', hour12: false }).format(body.backAt);
+    const until = new Intl.DateTimeFormat('en-US', { timeZone: s.timezone, hour: 'numeric', minute: '2-digit', hour12: true }).format(body.backAt);
     await notify(await pauseRecipients(ctx.user.id), { type: 'ATTENDANCE_PAUSED', entity: 'attendance', entityId: open.id, data: { by: ctx.user.name, reason: body.reason, until } }, ctx.user.id);
     res.status(201).json({ item: await dtoOf(await loadRow(open.id), book, now) });
   }),

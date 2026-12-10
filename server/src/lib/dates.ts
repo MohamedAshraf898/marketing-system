@@ -38,3 +38,10 @@ export function resolveRange(query: { from?: string; to?: string; days?: string;
   if (days > maxDays) return null;
   return { from, to, days, prevFrom: new Date(from.getTime() - days * DAY_MS) };
 }
+
+/** "17:05" -> "5:05 PM". Every time the system shows people is 12-hour with AM/PM. */
+export function hm12(hm: string): string {
+  const [h, m] = hm.split(':').map(Number);
+  if (!Number.isFinite(h)) return hm;
+  return `${h % 12 === 0 ? 12 : h % 12}:${String(m || 0).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
