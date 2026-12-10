@@ -16,6 +16,7 @@ import { FilterBar, FilterSelect } from '@/components/ui/Filters';
 import { useClientOptions, useProjectOptions } from '@/components/shared/options';
 import { addDays, localDateStr, tzOffsetMin, useTimeFormat } from '@/components/shared/timer';
 import { EntityLink, EntityTrail } from '@/components/ui/EntityLink';
+import { TeamDaysBoard } from './TeamDaysBoard';
 
 type Preset = 'today' | 'thisWeek' | 'nextWeek' | 'thisMonth';
 
@@ -140,6 +141,23 @@ function MemberTasks({ userId, from, to }: { userId: string; from: string; to: s
 
 /** Team capacity view (workload.view). A capacity indicator - planned hours against weekly hours - NOT a performance ranking. */
 export function WorkloadPage() {
+  const { t } = useI18n();
+  // the default view answers "who is free today and tomorrow" (account managers fill the gaps); the week / month view stays one click away
+  const [view, setView] = useState<'days' | 'range'>('days');
+  return (
+    <div>
+      <PageHeader
+        title={t('workload.title')}
+        subtitle={view === 'days' ? t('days.subtitle') : t('workload.subtitle')}
+        actions={<Segmented value={view} onChange={setView} options={[{ id: 'days', label: t('days.tab') }, { id: 'range', label: t('days.tabWeek') }]} />}
+      />
+      {view === 'days' ? <TeamDaysBoard /> : <RangeWorkload />}
+    </div>
+  );
+}
+
+/** Planned hours against weekly capacity for a week / month. */
+function RangeWorkload() {
   const { t, fmt } = useI18n();
   const tf = useTimeFormat();
   const [preset, setPreset] = useState<Preset>('thisWeek');
@@ -155,17 +173,13 @@ export function WorkloadPage() {
 
   return (
     <div>
-      <PageHeader
-        title={t('workload.title')}
-        subtitle={t('workload.subtitle')}
-        actions={
-          <Segmented
-            value={preset}
-            onChange={setPreset}
-            options={[{ id: 'today', label: t('common.today') }, { id: 'thisWeek', label: t('workload.thisWeek') }, { id: 'nextWeek', label: t('workload.nextWeek') }, { id: 'thisMonth', label: t('workload.thisMonth') }]}
-          />
-        }
-      />
+      <div className="mb-4">
+        <Segmented
+          value={preset}
+          onChange={setPreset}
+          options={[{ id: 'today', label: t('common.today') }, { id: 'thisWeek', label: t('workload.thisWeek') }, { id: 'nextWeek', label: t('workload.nextWeek') }, { id: 'thisMonth', label: t('workload.thisMonth') }]}
+        />
+      </div>
       <FilterBar>
         <FilterSelect value={clientId} onChange={(v) => { setClientId(v); setProjectId(''); }} allLabel={t('common.allClients')} options={clients.map((c) => ({ value: c.id, label: c.companyName }))} />
         <FilterSelect value={projectId} onChange={setProjectId} allLabel={t('work.task.allProjects')} options={projects.map((p) => ({ value: p.id, label: p.name }))} />

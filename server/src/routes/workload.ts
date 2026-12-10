@@ -17,6 +17,7 @@ import { asyncHandler, idParam, qs } from '../lib/http';
 import { and } from '../services/serializers';
 import { assignedTo, assigneeIdsOf } from '../services/tasks';
 import { defaultWorkDaysPerWeek, jobProfiles, percentOf, piecesByUser, weeklyTargetOf } from '../services/capacity';
+import { isWorkDay, loadSchedules, scheduleOf, todayKeyFor } from '../services/attendance';
 import { DAY_MS, DEFAULT_WEEKLY_CAPACITY_HOURS, UTILIZATION_THRESHOLDS, dayStartMs, hoursOf, indicatorFor, round2, weekStartMs } from '../services/time';
 
 export const workloadRouter = Router();
@@ -28,7 +29,7 @@ const TASK_CAP = 20_000;
 
 /** People the caller may see. ADMIN: every active staff member. TEAM: themselves + team members who share at least one of their assigned clients. */
 async function visibleMembers(scope: Scope) {
-  const select = { id: true, name: true, role: true, jobTitle: true, avatar: true, weeklyCapacityHours: true, weeklyUnitsTarget: true, targetKind: true, targetPeriod: true, monthlyTarget: true, jobRole: true, jobRoles: true } satisfies Prisma.UserSelect;
+  const select = { id: true, name: true, role: true, jobTitle: true, avatar: true, weeklyCapacityHours: true, weeklyUnitsTarget: true, targetKind: true, targetPeriod: true, monthlyTarget: true, jobRole: true, jobRoles: true, workScheduleId: true } satisfies Prisma.UserSelect;
   if (scope.role === 'ADMIN') {
     return prisma.user.findMany({ where: { role: { in: ['ADMIN', 'TEAM'] }, status: 'ACTIVE' }, select, orderBy: { name: 'asc' } });
   }
@@ -182,6 +183,88 @@ workloadRouter.get(
       thresholds: UTILIZATION_THRESHOLDS,
       items,
     });
+  }),
+);
+
+/** How full a day is: OFF = not a working day for them (weekend, holiday, approved leave). */
+type DayState = 'OFF' | 'FREE' | 'ROOM' | 'FULL' | 'OVER';
+const FULL_FROM = 0.75; // 75% of the day's hours booked = full
+
+/**
+ * Today and tomorrow for every visible person: hours of open tasks due that day (today also carries overdue work),
+ * against the hours they work that day, so an account manager can see who is free and fill the gap.
+ * Hours = remaining estimate (estimate - logged), split evenly between the assignees of a shared task.
+ */
+workloadRouter.get(
+  '/days',
+  asyncHandler(async (req, res) => {
+    const { scope } = ctxOf(req);
+    const book = await loadSchedules();
+    const todayKey = todayKeyFor(book.def);
+    const today = parseDateOnly(todayKey);
+    const tomorrow = new Date(today.getTime() + DAY_MS);
+    const tomorrowKey = isoDay(tomorrow);
+    const dayAfter = new Date(tomorrow.getTime() + DAY_MS);
+    const members = await visibleMembers(scope);
+    const ids = members.map((m) => m.id);
+    const anyOf: Prisma.TaskWhereInput = { OR: [{ assignedToId: { in: ids } }, { assignees: { some: { userId: { in: ids } } } }] };
+    const [tasks, holidays, leaves] = await Promise.all([
+      prisma.task.findMany({
+        where: and<Prisma.TaskWhereInput>(taskWhere(scope), anyOf, { archivedAt: null, status: { not: 'DONE' }, dueDate: { lt: dayAfter } }),
+        select: {
+          id: true, title: true, status: true, dueDate: true, dueTime: true, estimatedHours: true, actualHours: true,
+          assignedToId: true, assignees: { select: { userId: true } }, client: { select: { id: true, companyName: true } },
+        },
+        orderBy: [{ dueDate: 'asc' }, { dueTime: 'asc' }],
+        take: TASK_CAP,
+      }),
+      prisma.holiday.findMany({ where: { date: { gte: today, lt: dayAfter } }, select: { date: true, name: true } }),
+      prisma.leaveRequest.findMany({ where: { userId: { in: ids }, status: 'APPROVED', startDate: { lt: dayAfter }, endDate: { gte: today } }, select: { userId: true, startDate: true, endDate: true, type: true } }),
+    ]);
+    const holidayOn = new Map(holidays.map((h) => [isoDay(h.date), h.name]));
+    const perWeek = await defaultWorkDaysPerWeek();
+
+    type TaskRow = { id: string; title: string; status: string; dueDate: string | null; dueTime: string | null; hours: number | null; overdue: boolean; client: { id: string; companyName: string } | null };
+    type Day = { date: string; state: DayState; off: 'WEEKEND' | 'HOLIDAY' | 'LEAVE' | null; capacityHours: number; hours: number; freeHours: number; tasks: number; noEstimate: number; overdue: number; items: TaskRow[] };
+    const blankDay = (date: string): Day => ({ date, state: 'FREE', off: null, capacityHours: 0, hours: 0, freeHours: 0, tasks: 0, noEstimate: 0, overdue: 0, items: [] });
+    const days = new Map(ids.map((id) => [id, { today: blankDay(todayKey), tomorrow: blankDay(tomorrowKey) }]));
+
+    for (const t of tasks) {
+      if (!t.dueDate) continue;
+      const people = assigneeIdsOf(t).filter((p) => days.has(p));
+      const share = 1 / Math.max(1, assigneeIdsOf(t).length);
+      const which = t.dueDate < tomorrow ? 'today' : 'tomorrow'; // overdue work is still on today's plate
+      const overdue = t.dueDate < today;
+      const left = t.estimatedHours === null ? null : Math.max(0, t.estimatedHours - (t.actualHours ?? 0)) * share;
+      for (const p of people) {
+        const d = days.get(p)![which];
+        d.tasks += 1;
+        if (overdue) d.overdue += 1;
+        if (left === null) d.noEstimate += 1;
+        else d.hours += left;
+        if (d.items.length < 15) d.items.push({ id: t.id, title: t.title, status: t.status, dueDate: isoDay(t.dueDate), dueTime: t.dueTime, hours: left === null ? null : round2(left), overdue, client: t.client });
+      }
+    }
+
+    const items = members.map((m) => {
+      const s = scheduleOf(book, m.workScheduleId);
+      const weekly = m.weeklyCapacityHours > 0 ? m.weeklyCapacityHours : DEFAULT_WEEKLY_CAPACITY_HOURS;
+      const perDay = weekly / Math.max(1, s.workDays.length || perWeek);
+      const d = days.get(m.id)!;
+      for (const day of [d.today, d.tomorrow]) {
+        const key = day.date;
+        const onLeave = leaves.some((l) => l.userId === m.id && isoDay(l.startDate) <= key && isoDay(l.endDate) >= key);
+        day.off = onLeave ? 'LEAVE' : holidayOn.has(key) ? 'HOLIDAY' : !isWorkDay(s, key) ? 'WEEKEND' : null;
+        day.capacityHours = day.off ? 0 : round2(perDay);
+        day.hours = round2(day.hours);
+        day.freeHours = round2(Math.max(0, day.capacityHours - day.hours));
+        day.state = day.off ? 'OFF' : day.tasks === 0 ? 'FREE' : day.hours > day.capacityHours ? 'OVER' : day.hours >= day.capacityHours * FULL_FROM ? 'FULL' : 'ROOM';
+      }
+      return { user: { id: m.id, name: m.name, role: m.role, jobTitle: m.jobTitle, avatar: m.avatar }, today: d.today, tomorrow: d.tomorrow };
+    });
+    // the people with the most room today come first: that is who can take more work
+    items.sort((a, b) => b.today.freeHours - a.today.freeHours || b.tomorrow.freeHours - a.tomorrow.freeHours || a.user.name.localeCompare(b.user.name));
+    res.json({ today: todayKey, tomorrow: tomorrowKey, holidays: Object.fromEntries(holidayOn), fullFrom: FULL_FROM, items });
   }),
 );
 
