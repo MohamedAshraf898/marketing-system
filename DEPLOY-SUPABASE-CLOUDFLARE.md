@@ -164,3 +164,11 @@ Other free limits: 100,000 requests a day (Workers) and 100,000 database queries
 - **Logs**: run `cd server && npx wrangler tail` while you use the app, or open Cloudflare dashboard → famolya → Logs.
 - **Meta shows "Missing permissions"**: generate the token again and tick every permission in step 4.
 - **Too many database connections**: keep `DB_POOL_MAX` at `1` (the default in wrangler.jsonc) and make sure `DATABASE_URL` uses port **6543**.
+
+## Keeping tables off Supabase's public API
+
+Supabase serves every table in `public` through its Data API to anyone holding the project's public (anon) key, and gives new tables `anon` / `authenticated` grants. The app does not use that API at all, so every table is locked away from it:
+
+- **Every migration that creates a table** ends with `ALTER TABLE "<Name>" ENABLE ROW LEVEL SECURITY;`. No policies are needed: the app connects as the tables' owner, and owners are not limited by RLS. `server/src/test/rls.test.ts` fails if a table is left without it.
+- **Apply migrations with `npm run db:deploy`**, which connects as the app's own role so the new tables belong to it. A table created from the Supabase SQL editor or another tool belongs to `postgres` instead: the app then cannot use it at all once RLS is on (this happened to `Lead` on 2026-12-21 and broke the website form until its owner was changed). If you ever have to create one that way, finish with `ALTER TABLE "<Name>" OWNER TO <app role>;` and `REVOKE ALL ON TABLE "<Name>" FROM anon, authenticated;`.
+- Migration `20261221200000_rls_all_tables` turns RLS on for every table and removes the `anon` / `authenticated` grants; it is safe to run again.
