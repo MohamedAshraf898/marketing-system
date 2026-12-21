@@ -20,8 +20,9 @@ export const publicRouter = Router();
 const WEBSITE_ORIGINS = new Set([
   'https://ogoperation.com',
   'https://www.ogoperation.com',
+  'https://mohamedashraf898.github.io', // the landing page (New-Era)
   ...(process.env.WEBSITE_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
-  ...(config.isProd ? [] : ['http://localhost:5500', 'http://127.0.0.1:5500', 'http://localhost:4173']),
+  ...(config.isProd ? [] : ['http://localhost:5500', 'http://127.0.0.1:5500', 'http://localhost:4173', 'http://localhost:8794']),
 ]);
 
 function cors(req: Request, res: Response, next: NextFunction) {
@@ -29,7 +30,7 @@ function cors(req: Request, res: Response, next: NextFunction) {
   if (origin && WEBSITE_ORIGINS.has(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
-    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'content-type');
     res.setHeader('Access-Control-Max-Age', '86400');
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
@@ -41,7 +42,7 @@ function cors(req: Request, res: Response, next: NextFunction) {
 }
 publicRouter.use(cors);
 
-const limiter = rateLimit({
+export const limiter = rateLimit({
   windowMs: 10 * 60 * 1000,
   limit: config.isTest ? 1000 : 8,
   standardHeaders: true,
@@ -73,9 +74,9 @@ const schema = z.object({
   elapsedMs: z.number().int().nonnegative().optional(),
 });
 
-const WEBSITE_USER_EMAIL = 'website-form@system.ogoperation.local';
+export const WEBSITE_USER_EMAIL = 'website-form@system.ogoperation.local';
 
-async function websiteUser(): Promise<string> {
+export async function websiteUser(): Promise<string> {
   const found = await prisma.user.findUnique({ where: { email: WEBSITE_USER_EMAIL }, select: { id: true } });
   if (found) return found.id;
   const created = await prisma.user.create({
@@ -160,3 +161,7 @@ publicRouter.post(
     res.status(201).json({ ok: true });
   }),
 );
+
+// The client machine's form (screen 1, screen 2, booking) lives in ./leads.ts on this same router.
+import { registerLeadRoutes } from './leads';
+registerLeadRoutes(publicRouter, { limiter, websiteUser, websiteUserEmail: WEBSITE_USER_EMAIL });

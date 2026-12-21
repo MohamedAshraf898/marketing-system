@@ -174,6 +174,7 @@ export const ar: Record<TKey, string> = {
   // ── الإشعارات ──
   'notif.title': 'الإشعارات', 'notif.markAllRead': 'تحديد الكل كمقروء', 'notif.allRead': 'لا شيء جديد', 'notif.viewAll': 'عرض كل الإشعارات', 'notif.empty': 'لقد اطّلعت على كل شيء',
   'notif.emptyHint': 'ستظهر هنا الأنشطة الجديدة.', 'notif.filterAll': 'الكل', 'notif.filterUnread': 'غير المقروءة', 'notif.unreadCount': '{n} غير مقروء',
+  'notif.LEAD_HOT': 'طلب ساخن من الموقع ({score}/5): {brand}. تواصل معه اليوم', 'notif.LEAD_BOOKED': '{brand} حجز موعد التشخيص',
   'notif.NEW_REQUEST': 'أنشأ {by} طلبًا جديدًا: {title}', 'notif.DELIVERABLE_SUBMITTED': '«{name}» (النسخة {version}) جاهز لموافقتك', 'notif.DELIVERABLE_APPROVED': 'وافق {client} على «{name}» (النسخة {version})',
   'notif.CHANGES_REQUESTED': 'طلب {client} تعديلات على «{name}» (النسخة {version})', 'notif.REQUEST_STATUS_CHANGED': 'أصبحت حالة الطلب «{title}»: {status}', 'notif.REQUEST_ASSIGNED': 'تم إسناد الطلب «{title}» إليك',
   'notif.NEW_COMMENT': 'علّق {by} على «{name}»', 'notif.DELIVERABLE_PUBLISHED': 'تم نشر «{name}»',

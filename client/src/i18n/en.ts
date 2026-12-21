@@ -174,6 +174,7 @@ export const en = {
   // ── notifications ──
   'notif.title': 'Notifications', 'notif.markAllRead': 'Mark all as read', 'notif.allRead': 'All caught up', 'notif.viewAll': 'View all notifications', 'notif.empty': "You're all caught up",
   'notif.emptyHint': 'New activity will show up here.', 'notif.filterAll': 'All', 'notif.filterUnread': 'Unread', 'notif.unreadCount': '{n} unread',
+  'notif.LEAD_HOT': 'Hot website lead ({score}/5): {brand}. Call them today', 'notif.LEAD_BOOKED': '{brand} booked a diagnosis meeting',
   'notif.NEW_REQUEST': '{by} created a new request: {title}', 'notif.DELIVERABLE_SUBMITTED': '"{name}" (v{version}) is ready for your approval', 'notif.DELIVERABLE_APPROVED': '{client} approved "{name}" (v{version})',
   'notif.CHANGES_REQUESTED': '{client} requested changes on "{name}" (v{version})', 'notif.REQUEST_STATUS_CHANGED': 'Request "{title}" is now {status}', 'notif.REQUEST_ASSIGNED': 'You were assigned the request "{title}"',
   'notif.NEW_COMMENT': '{by} commented on "{name}"', 'notif.DELIVERABLE_PUBLISHED': '"{name}" was published',

@@ -314,24 +314,24 @@ model Client {
   updatedAt   DateTime     @updatedAt
 
   // ── CRM (phase 2) ──
-  industry         String?
-  website          String?
-  address          String?
-  country          String?
-  city             String?
-  leadSource       String?
-  accountManagerId String?
-  clientType       ClientType       @default(BUSINESS)
-  businessModel    String? // catalog: ECOMMERCE | LEADS | AWARENESS - picks the numbers the client portal shows
+  industry          String?
+  website           String?
+  address           String?
+  country           String?
+  city              String?
+  leadSource        String?
+  accountManagerId  String?
+  clientType        ClientType       @default(BUSINESS)
+  businessModel     String? // catalog: ECOMMERCE | LEADS | AWARENESS - picks the numbers the client portal shows
   weeklySalesTarget Float? // client home: the sales the client aims for each week (Monday to Sunday); null = not set
-  tags             String? // JSON array of strings
-  notes            String? // CLIENT-VISIBLE note
-  onboardingStatus OnboardingStatus @default(NOT_STARTED)
-  clientSince      DateTime?
-  contractStart    DateTime?
-  contractEnd      DateTime?
-  monthlyRetainer  Float? // staff only
-  internalNotes    String? // staff only - NEVER sent to CLIENT users
+  tags              String? // JSON array of strings
+  notes             String? // CLIENT-VISIBLE note
+  onboardingStatus  OnboardingStatus @default(NOT_STARTED)
+  clientSince       DateTime?
+  contractStart     DateTime?
+  contractEnd       DateTime?
+  monthlyRetainer   Float? // staff only
+  internalNotes     String? // staff only - NEVER sent to CLIENT users
 
   accountManager User? @relation("AccountManager", fields: [accountManagerId], references: [id])
 
@@ -364,6 +364,7 @@ model Client {
   socialPosts      SocialPost[]
   expenses         Expense[]
   adBudgets        AdBudget[]
+  leads            Lead[]
 
   @@index([status])
   @@index([accountManagerId])
@@ -2037,4 +2038,72 @@ model Complaint {
 
   @@index([reporterId, createdAt])
   @@index([status, createdAt])
+}
+
+// ── client machine: a website lead from the form to payment ──
+// The system is the source of truth for every lead's stage; other tools (booking, messages) only report to it.
+enum LeadStage {
+  NEW // sent the form
+  BOOKED // booked a diagnosis meeting
+  MET // the diagnosis meeting happened
+  INVOICED // services picked, invoice + 50% link sent
+  WON // paid: now a client
+  NO_REPLY
+  NOT_FIT
+  DEFERRED // closed after the day-30 message; back in season lists
+}
+
+model Lead {
+  id               String    @id @default(cuid())
+  token            String    @unique // unguessable: the website uses it for screen 2 and the thank-you page
+  clientId         String
+  requestId        String?
+  accountManagerId String?
+  stage            LeadStage @default(NEW)
+  stageChangedAt   DateTime  @default(now())
+  score            Int       @default(0) // 0-5: 4-5 hot, 2-3 warm, 0-1 cold
+
+  // screen 1 (required)
+  name     String
+  email    String
+  phone    String
+  brand    String
+  industry String // FASHION | BEAUTY | FOOD | HOME | ELECTRONICS | SERVICES | OTHER
+  needs    String // JSON array of ServiceItem ids, or ["DIAGNOSE"]
+  locale   String @default("ar")
+
+  // screen 2 (optional)
+  step2At   DateTime?
+  link      String?
+  sales     String? // UNDER_10K | 10K_50K | 50K_150K | OVER_150K (AED a month)
+  adSpend   String? // NONE | UNDER_2K | 2K_5K | OVER_5K (AED a month)
+  problem   String? // ADS_NOT_SELLING | CONTENT_NOT_STOPPING | NO_TIME_TEAM | SITE_NOT_SELLING | JUST_STARTING
+  startWhen String? // THIS_WEEK | THIS_MONTH | EXPLORING
+  message   String?
+
+  // where it came from (the ad that brought it)
+  utmSource   String?
+  utmMedium   String?
+  utmCampaign String?
+  utmContent  String?
+  utmTerm     String?
+  fbclid      String?
+  fbc         String?
+  fbp         String?
+  landingUrl  String?
+  referrer    String?
+
+  // booking
+  bookedAt   DateTime?
+  bookingRef String? // the booking tool's event / invitee reference
+  meetingAt  DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([stage, createdAt])
+  @@index([clientId])
+  @@index([email])
 }

@@ -1,0 +1,106 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import request from 'supertest';
+import { prisma } from '../db';
+import { app, buildWorld } from './helpers';
+import { leadScore, temperature } from '../routes/leads';
+
+const LANDING = 'https://mohamedashraf898.github.io';
+let svcA = '';
+let svcB = '';
+
+const screen1 = (over: Record<string, unknown> = {}) => ({
+  name: 'Ahmed Test', email: 'ahmed@brand.example.org', phone: '+971 50 111 2222', brand: 'Sand & Co',
+  industry: 'FASHION', needs: [svcA], locale: 'ar', elapsedMs: 9000,
+  source: { utmSource: 'meta', utmCampaign: 'dec-audit', utmContent: 'video-1', fbclid: 'abc' }, ...over,
+});
+const post = (path: string, b: object, origin = LANDING) => request(app).post(`/api/public${path}`).set('Origin', origin).send(b);
+
+beforeAll(async () => {
+  await buildWorld();
+  const a = await prisma.serviceItem.create({ data: { name: 'Photo session', nameAr: 'جلسة تصوير', price: 1500, active: true, position: 1 } });
+  const b = await prisma.serviceItem.create({ data: { name: 'Ads management', nameAr: 'إدارة الإعلانات', price: 20, priceType: 'PERCENT_OF_SPEND', minSpend: 3000, active: true, position: 2 } });
+  await prisma.serviceItem.create({ data: { name: 'Hidden', price: 1, active: false } });
+  svcA = a.id; svcB = b.id;
+});
+
+describe('lead score', () => {
+  it('gives one point per signal and reads 4-5 hot, 2-3 warm, below cold', () => {
+    expect(leadScore({ needs: ['DIAGNOSE'] })).toBe(0);
+    expect(leadScore({ needs: ['x'] })).toBe(1);
+    const all = leadScore({ needs: ['x'], sales: '10K_50K', adSpend: 'UNDER_2K', startWhen: 'THIS_MONTH', step2At: new Date() });
+    expect(all).toBe(5);
+    expect(leadScore({ needs: ['DIAGNOSE'], sales: 'UNDER_10K', adSpend: 'NONE', startWhen: 'EXPLORING', step2At: new Date() })).toBe(1);
+    expect([temperature(5), temperature(4), temperature(3), temperature(2), temperature(1)]).toEqual(['HOT', 'HOT', 'WARM', 'WARM', 'COLD']);
+  });
+});
+
+describe('client machine: website lead', () => {
+  it('lists only the active services, for the landing origin', async () => {
+    const res = await request(app).get('/api/public/services').set('Origin', LANDING);
+    expect(res.status).toBe(200);
+    expect(res.headers['access-control-allow-origin']).toBe(LANDING);
+    const names = res.body.items.map((i: { name: string }) => i.name);
+    expect(names).toContain('Photo session');
+    expect(names).not.toContain('Hidden');
+  });
+
+  it('screen 1 creates the lead, a LEAD client and a NEW request with the answers and the source', async () => {
+    const res = await post('/lead', screen1());
+    expect(res.status).toBe(201);
+    expect(res.body.token).toMatch(/^[\w-]{30,}$/);
+    const lead = await prisma.lead.findUnique({ where: { token: res.body.token } });
+    expect(lead).toMatchObject({ stage: 'NEW', score: 1, brand: 'Sand & Co', industry: 'FASHION', utmSource: 'meta', utmCampaign: 'dec-audit', fbclid: 'abc' });
+    expect(JSON.parse(lead!.needs)).toEqual([svcA]);
+    const client = await prisma.client.findUnique({ where: { id: lead!.clientId } });
+    expect(client).toMatchObject({ status: 'LEAD', companyName: 'Sand & Co', leadSource: 'meta' });
+    const req = await prisma.request.findUnique({ where: { id: lead!.requestId! } });
+    expect(req?.status).toBe('NEW');
+    expect(req?.description).toContain('Photo session (1,500 AED)');
+    expect(req?.description).toContain('Screen 2 skipped');
+    const admins = await prisma.user.findMany({ where: { role: 'ADMIN', status: 'ACTIVE' }, select: { id: true } });
+    expect(await prisma.notification.count({ where: { entityId: req!.id, userId: { in: admins.map((a) => a.id) } } })).toBe(admins.length);
+  });
+
+  it('screen 2 adds the answers, scores the lead again and flags a hot one', async () => {
+    const { body } = await post('/lead', screen1({ email: 'hot@brand.example.org', needs: [svcB] }));
+    const res = await post(`/lead/${body.token}/details`, { link: 'instagram.com/sandco', sales: '10K_50K', adSpend: 'UNDER_2K', problem: 'ADS_NOT_SELLING', startWhen: 'THIS_MONTH', message: 'Help' });
+    expect(res.status).toBe(201);
+    const lead = await prisma.lead.findUnique({ where: { token: body.token } });
+    expect(lead).toMatchObject({ score: 5, sales: '10K_50K', problem: 'ADS_NOT_SELLING' });
+    expect(lead?.step2At).toBeTruthy();
+    const req = await prisma.request.findUnique({ where: { id: lead!.requestId! } });
+    expect(req?.description).toContain('Lead score: 5/5 (HOT)');
+    expect(req?.description).toContain('Ads management (20% of ad spend)');
+    expect(await prisma.notification.count({ where: { entityId: req!.id, type: 'LEAD_HOT' } })).toBeGreaterThan(0);
+  });
+
+  it('a booking moves the lead to BOOKED once, and the thank-you page can read the greeting', async () => {
+    const { body } = await post('/lead', screen1({ email: 'book@brand.example.org' }));
+    const info = await request(app).get(`/api/public/lead/${body.token}`).set('Origin', LANDING);
+    expect(info.body).toEqual({ firstName: 'Ahmed', email: 'book@brand.example.org', brand: 'Sand & Co', booked: false });
+    expect((await post(`/lead/${body.token}/booked`, { ref: 'https://api.calendly.com/scheduled_events/X' })).status).toBe(201);
+    await post(`/lead/${body.token}/booked`, { ref: 'second' });
+    const lead = await prisma.lead.findUnique({ where: { token: body.token } });
+    expect(lead).toMatchObject({ stage: 'BOOKED', bookingRef: 'https://api.calendly.com/scheduled_events/X' });
+    expect(await prisma.notification.count({ where: { entityId: lead!.requestId!, type: 'LEAD_BOOKED' } })).toBeGreaterThan(0);
+  });
+
+  it('rejects bad input, unknown services, other origins, and drops bots quietly', async () => {
+    const bad = await post('/lead', screen1({ email: 'nope', industry: 'CARS', needs: [] }));
+    expect(bad.status).toBe(400);
+    expect(bad.body.error.fields).toMatchObject({ email: 'invalid', industry: 'invalid', needs: 'invalid' });
+    expect((await post('/lead', screen1({ email: 'x@brand.example.org', needs: ['not-a-service'] }))).status).toBe(400);
+    expect((await post('/lead', screen1(), 'https://evil.example.com')).status).toBe(403);
+    const before = await prisma.lead.count();
+    const bot = await post('/lead', screen1({ website: 'http://spam', email: 'bot@spam.example.org' }));
+    expect(bot.status).toBe(201);
+    expect(bot.body.token).toBeTruthy();
+    expect((await post(`/lead/${bot.body.token}/details`, { sales: 'OVER_150K' })).status).toBe(201);
+    expect(await prisma.lead.count()).toBe(before);
+  });
+
+  it('limits one address to 3 leads an hour', async () => {
+    for (let i = 0; i < 3; i++) await post('/lead', screen1({ email: 'flood@brand.example.org' }));
+    expect((await post('/lead', screen1({ email: 'flood@brand.example.org' }))).status).toBe(429);
+  });
+});
