@@ -6,12 +6,17 @@
 //   POST /api/public/lead/:token/details    screen 2 (optional): the extra answers; the score is worked out again
 //   POST /api/public/lead/:token/booked     the thank-you page saw a booking: the lead moves to BOOKED, the follow-ups
 //                                           stop and the confirmation goes out
-//   GET  /api/public/lead/:token            what the thank-you page needs to greet and prefill (first name, email, brand)
+//   GET  /api/public/lead/:token            what the thank-you page needs to greet and prefill (name, email, phone, brand)
+//   POST /api/public/bookings/zoho          Zoho Bookings (a Custom Function on Booked / Rescheduled / Canceled), with the
+//                                           header x-og-secret = ZOHO_BOOKINGS_SECRET: finds the lead by email, else phone,
+//                                           and records the meeting (booked: same as /booked; moved: new time; canceled:
+//                                           the time is cleared and the staff are told). A booking with no lead: staff are told.
 // The token is long and random, so only the person who sent the form can add to it.
 import crypto from 'node:crypto';
 import type { Router, RequestHandler } from 'express';
 import { z } from 'zod';
 import { prisma } from '../db';
+import type { Lead, LeadStage } from '@prisma/client';
 import { audit } from '../services/audit';
 import { notify } from '../services/notifications';
 import { asyncHandler } from '../lib/http';
@@ -75,6 +80,12 @@ const screen2 = z.object({
 });
 
 const booked = z.object({ ref: opt(500), meetingAt: z.string().datetime().nullish() });
+// what the Custom Function sends (Zoho's bookingInfo keys); Deluge may send numbers as strings and empty values as ""
+const zs = z.union([z.string(), z.number()]).nullish().transform((v) => (v == null || v === '' ? undefined : String(v).slice(0, 300)));
+const zohoBooking = z.object({
+  event: z.enum(['booked', 'rescheduled', 'canceled']).default('booked'),
+  booking_id: zs, customer_email: zs, customer_name: zs, customer_contact_no: zs, iso_start_time: zs, service_name: zs,
+});
 
 function fieldErrors(err: z.ZodError) {
   const fields: Record<string, string> = {};
@@ -195,7 +206,7 @@ export function registerLeadRoutes(router: Router, deps: { limiter: RequestHandl
   router.get('/lead/:token', asyncHandler(async (req, res) => {
     const l = await byToken(req.params.token);
     if (!l) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Not found' } });
-    res.json({ firstName: l.name.split(/\s+/)[0], email: l.email, brand: l.brand, booked: !!l.bookedAt });
+    res.json({ firstName: l.name.split(/\s+/)[0], name: l.name, email: l.email, phone: l.phone, brand: l.brand, booked: !!l.bookedAt });
   }));
 
   router.post('/lead/:token/details', limiter, asyncHandler(async (req, res) => {
@@ -222,18 +233,65 @@ export function registerLeadRoutes(router: Router, deps: { limiter: RequestHandl
     if (!parsed.success) return res.status(400).json(fieldErrors(parsed.error));
     const l = await byToken(req.params.token);
     if (!l) return res.status(201).json({ ok: true });
-    if (!l.bookedAt) {
-      const now = new Date();
-      const updated = await prisma.lead.update({
-        where: { id: l.id },
-        data: { bookedAt: now, bookingRef: parsed.data.ref, meetingAt: parsed.data.meetingAt ? new Date(parsed.data.meetingAt) : null, ...(l.stage === 'NEW' ? { stage: 'BOOKED', stageChangedAt: now } : {}) },
-      });
-      await stopFollowUps(l.id, 'BOOKED', now);
-      await sendStep(updated, 'BOOKED', now);
-      if (l.requestId) {
-        await notify(await staffToTell(l.accountManagerId), { type: 'LEAD_BOOKED', entity: 'request', entityId: l.requestId, data: { brand: l.brand } }, await websiteUser());
+    await markBooked(l, parsed.data.ref ?? null, parsed.data.meetingAt ? new Date(parsed.data.meetingAt) : null);
+    res.status(201).json({ ok: true });
+  }));
+
+  /** A lead booked: BOOKED (from NEW, NO_REPLY or DEFERRED), follow-ups stop, the confirmation goes out, staff hear.
+   *  Already booked: nothing more is sent; Zoho (fromZoho) may update the time and reference, the public page may not. */
+  async function markBooked(l: Lead, ref: string | null, meetingAt: Date | null, fromZoho = false) {
+    if (l.bookedAt) {
+      if (fromZoho && (meetingAt || ref)) await prisma.lead.update({ where: { id: l.id }, data: { ...(meetingAt ? { meetingAt } : {}), ...(ref ? { bookingRef: ref } : {}) } });
+      return;
+    }
+    const now = new Date();
+    const reopen = (['NEW', 'NO_REPLY', 'DEFERRED'] as const).includes(l.stage as 'NEW');
+    const updated = await prisma.lead.update({
+      where: { id: l.id },
+      data: { bookedAt: now, bookingRef: ref, meetingAt, ...(reopen ? { stage: 'BOOKED', stageChangedAt: now } : {}) },
+    });
+    await stopFollowUps(l.id, 'BOOKED', now);
+    await sendStep(updated, 'BOOKED', now);
+    if (l.requestId) {
+      await notify(await staffToTell(l.accountManagerId), { type: 'LEAD_BOOKED', entity: 'request', entityId: l.requestId, data: { brand: l.brand } }, await websiteUser());
+    }
+  }
+
+  router.post('/bookings/zoho', limiter, asyncHandler(async (req, res) => {
+    const secret = process.env.ZOHO_BOOKINGS_SECRET?.trim();
+    const given = String(req.get('x-og-secret') ?? '');
+    const ok = !!secret && given.length === secret.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(secret));
+    if (!ok) return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Bad secret' } });
+    const parsed = zohoBooking.safeParse(req.body ?? {});
+    if (!parsed.success) return res.status(400).json(fieldErrors(parsed.error));
+    const b = parsed.data;
+    const when = b.iso_start_time && !Number.isNaN(Date.parse(b.iso_start_time)) ? new Date(b.iso_start_time) : null;
+    const ref = b.booking_id ? `zoho:${b.booking_id}` : null;
+
+    // the lead: the newest open one with this email, else with this phone
+    const open = { stage: { notIn: ['WON', 'NOT_FIT'] as LeadStage[] } };
+    const email = b.customer_email?.trim().toLowerCase();
+    const wa = b.customer_contact_no ? waIdOf(b.customer_contact_no) : '';
+    const l = (email ? await prisma.lead.findFirst({ where: { ...open, email: { equals: email, mode: 'insensitive' } }, orderBy: { createdAt: 'desc' } }) : null)
+      ?? (wa.length >= 8 ? await prisma.lead.findFirst({ where: { ...open, waId: wa }, orderBy: { createdAt: 'desc' } }) : null);
+
+    if (!l) {
+      // booked straight from Zoho, without the website form: the staff still hear about it
+      if (b.event === 'booked') {
+        await notify(await staffToTell(null), { type: 'LEAD_BOOKED_UNKNOWN', entity: 'lead', entityId: ref ?? 'zoho', data: { name: b.customer_name ?? '', email: email ?? '', phone: b.customer_contact_no ?? '' } }, await websiteUser());
+      }
+      return res.json({ matched: false });
+    }
+    if (b.event === 'canceled') {
+      await prisma.lead.update({ where: { id: l.id }, data: { meetingAt: null } });
+      if (l.requestId) await notify(await staffToTell(l.accountManagerId), { type: 'LEAD_BOOKING_CANCELED', entity: 'request', entityId: l.requestId, data: { brand: l.brand } }, await websiteUser());
+    } else {
+      await markBooked(l, ref, when, true);
+      if (b.event === 'rescheduled' && l.bookedAt && l.requestId) {
+        await notify(await staffToTell(l.accountManagerId), { type: 'LEAD_BOOKING_MOVED', entity: 'request', entityId: l.requestId, data: { brand: l.brand } }, await websiteUser());
       }
     }
-    res.status(201).json({ ok: true });
+    await audit({ ip: req.ip ?? null, user: null }, `LEAD_ZOHO_${b.event.toUpperCase()}`, 'lead', l.id, { ref, meetingAt: when?.toISOString() ?? null });
+    res.json({ matched: true, leadId: l.id });
   }));
 }

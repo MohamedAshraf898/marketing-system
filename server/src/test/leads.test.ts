@@ -77,7 +77,7 @@ describe('client machine: website lead', () => {
   it('a booking moves the lead to BOOKED once, and the thank-you page can read the greeting', async () => {
     const { body } = await post('/lead', screen1({ email: 'book@brand.example.org' }));
     const info = await request(app).get(`/api/public/lead/${body.token}`).set('Origin', LANDING);
-    expect(info.body).toEqual({ firstName: 'Ahmed', email: 'book@brand.example.org', brand: 'Sand & Co', booked: false });
+    expect(info.body).toMatchObject({ firstName: 'Ahmed', email: 'book@brand.example.org', brand: 'Sand & Co', booked: false });
     expect((await post(`/lead/${body.token}/booked`, { ref: 'https://api.calendly.com/scheduled_events/X' })).status).toBe(201);
     await post(`/lead/${body.token}/booked`, { ref: 'second' });
     const lead = await prisma.lead.findUnique({ where: { token: body.token } });

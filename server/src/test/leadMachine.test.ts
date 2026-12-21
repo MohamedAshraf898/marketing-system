@@ -230,3 +230,59 @@ describe('client machine: the leads page', () => {
     expect(await prisma.lead.findUnique({ where: { id: other.id } })).toMatchObject({ stopReason: 'REPLIED', lastReply: 'Replied by email' });
   });
 });
+
+describe('client machine: Zoho Bookings', () => {
+  const SECRET = 'zoho-secret-for-tests-0123456789';
+  const zoho = (body: Record<string, unknown>, secret = SECRET) =>
+    request(app).post('/api/public/bookings/zoho').set('x-og-secret', secret).send(body);
+  const notes = (type: string) => prisma.notification.count({ where: { type } });
+  beforeEach(() => { process.env.ZOHO_BOOKINGS_SECRET = SECRET; });
+  afterEach(() => { delete process.env.ZOHO_BOOKINGS_SECRET; });
+
+  it('refuses calls without the right secret, or when no secret is set', async () => {
+    expect((await zoho({ customer_email: 'x@y.org' }, 'wrong-secret-wrong-secret-wrong-1')).status).toBe(401);
+    delete process.env.ZOHO_BOOKINGS_SECRET;
+    expect((await zoho({ customer_email: 'x@y.org' }, '')).status).toBe(401);
+  });
+
+  it('a booking finds the lead by email, records the meeting, stops the follow-ups and confirms once', async () => {
+    const lead = await newLead();
+    await prisma.lead.update({ where: { id: lead.id }, data: { stage: 'NO_REPLY' } }); // booked late, after the follow-ups
+    calls = [];
+    const res = await zoho({ event: 'booked', booking_id: 'OG-00012', customer_email: lead.email.toUpperCase(), customer_name: 'Sara Test', iso_start_time: '2026-12-24T14:00:00+04:00' });
+    expect(res.body).toMatchObject({ matched: true, leadId: lead.id });
+    const after = await prisma.lead.findUniqueOrThrow({ where: { id: lead.id } });
+    expect(after).toMatchObject({ stage: 'BOOKED', stopReason: 'BOOKED', bookingRef: 'zoho:OG-00012' });
+    expect(after.meetingAt?.toISOString()).toBe('2026-12-24T10:00:00.000Z');
+    expect(was().map((c) => (c.body as { template?: { name?: string } }).template?.name)).toEqual(['og_booked']);
+
+    // moved: new time, no second confirmation, the staff hear
+    calls = [];
+    await zoho({ event: 'rescheduled', booking_id: 'OG-00012', customer_email: lead.email, iso_start_time: '2026-12-25T11:00:00+04:00' });
+    expect((await prisma.lead.findUniqueOrThrow({ where: { id: lead.id } })).meetingAt?.toISOString()).toBe('2026-12-25T07:00:00.000Z');
+    expect(calls).toHaveLength(0);
+    expect(await notes('LEAD_BOOKING_MOVED')).toBeGreaterThan(0);
+
+    // canceled: the time is cleared and the staff are told to get in touch
+    await zoho({ event: 'canceled', booking_id: 'OG-00012', customer_email: lead.email });
+    expect((await prisma.lead.findUniqueOrThrow({ where: { id: lead.id } })).meetingAt).toBeNull();
+    expect(await notes('LEAD_BOOKING_CANCELED')).toBeGreaterThan(0);
+  });
+
+  it('falls back to the phone, and tells the staff about a booking with no lead', async () => {
+    const lead = await newLead();
+    const res = await zoho({ booking_id: 77, customer_email: 'other@mail.example.org', customer_contact_no: lead.phone.replace(/\s/g, '') });
+    expect(res.body).toMatchObject({ matched: true, leadId: lead.id });
+    expect((await prisma.lead.findUniqueOrThrow({ where: { id: lead.id } })).stage).toBe('BOOKED');
+
+    const none = await zoho({ booking_id: 78, customer_email: 'nobody@mail.example.org', customer_name: 'Walk In', customer_contact_no: '' });
+    expect(none.body).toEqual({ matched: false });
+    expect(await notes('LEAD_BOOKED_UNKNOWN')).toBeGreaterThan(0);
+  });
+
+  it('gives the thank-you page the name, email and phone to fill in the booking form', async () => {
+    const lead = await newLead();
+    const res = await request(app).get(`/api/public/lead/${lead.token}`).set('Origin', LANDING);
+    expect(res.body).toMatchObject({ name: 'Sara Test', email: lead.email, phone: lead.phone, booked: false });
+  });
+});

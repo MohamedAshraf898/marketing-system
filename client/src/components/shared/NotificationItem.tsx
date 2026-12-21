@@ -70,6 +70,7 @@ export const notificationLink = (n: Pick<NotificationRow, 'entity' | 'entityId'>
     case 'complaint': return id ? `/complaints?open=${id}` : '/complaints';
     case 'service_order': return `/orders?open=${id}`;
     case 'team_chat': return `/team-chat?c=${id}`;
+    case 'lead': return '/leads';
     default: return null;
   }
 };
