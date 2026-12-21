@@ -4,7 +4,7 @@ import {
 } from 'lucide-react';
 import { MessagesSquare, MessageCircleMore } from 'lucide-react';
 import { BookOpen, MessageSquareWarning } from 'lucide-react';
-import { ShoppingCart, UtensilsCrossed } from 'lucide-react';
+import { House, ShoppingCart, UtensilsCrossed } from 'lucide-react';
 import type { JobRole, Role } from '@shared/enums';
 import { defaultPermissionsFor } from '@shared/permissions';
 import type { TKey } from '@/i18n';
@@ -42,6 +42,7 @@ const attendance = I('/attendance', CalendarCheck2, 'nav.attendance', { anyPerm:
 const teamOverview = I('/team-overview', Radar, 'nav.teamOverview', { anyPerm: ['attendance.view_all', 'workload.view', 'tasks.view_team'] });
 const teamReports = I('/team-reports', FileBarChart, 'nav.teamReports', { anyPerm: ['attendance.view_all', 'tasks.view_team'] });
 const clientTasks = I('/tasks', ClipboardList, 'nav.tasks');
+const clientHome = I('/', House, 'nav.home', { end: true });
 const users = I('/users', UserCog, 'nav.users', { roles: ['ADMIN'] });
 const meta = I('/meta', Activity, 'nav.meta', { perm: 'meta.view' });
 const clientMeta = I('/meta', Activity, 'nav.meta');
@@ -150,7 +151,13 @@ export function navSections(role: Role, can: (perm: string) => boolean, jobRoles
     sections = [...EXECUTOR_MENU, ...(extra.length ? [{ title: 'nav.section.more' as TKey, items: extra }] : [])];
   } else sections =
     role === 'CLIENT'
-      ? [{ items: [dashboard, chat, clientMeta, clientShopify, clientProfit, projects, clientTasks, campaigns, content, approvals, requests, calendar, reports, files, contracts, invoices, serviceMenu, serviceOrders] }]
+      ? [
+          // clients: the four things they do most on top, then three short groups (the general calendar is left out: the content calendar covers it)
+          { items: [clientHome, approvals, chat, requests] },
+          { title: 'nav.section.work', items: [content, projects, clientTasks, files] },
+          { title: 'nav.section.results', items: [clientMeta, clientShopify, clientProfit, campaigns, reports] },
+          { title: 'nav.section.billing', items: [serviceMenu, serviceOrders, invoices, contracts] },
+        ]
       : role === 'TEAM' && jobRoles.length
         ? mergedJobMenu(jobRoles)
         : [
@@ -205,7 +212,7 @@ export const JOB_BOTTOM: Record<JobRole, string[]> = {
 
 /** Items shown in the phone bottom bar (the rest live behind "More"). */
 export const BOTTOM: Record<Role, string[]> = {
-  CLIENT: ['/', '/tasks', '/approvals', '/requests'],
+  CLIENT: ['/', '/approvals', '/chat', '/requests'],
   TEAM: ['/', '/my-tasks', '/attendance', '/approvals'],
   ADMIN: ['/', '/tasks', '/team-overview', '/approvals'],
 };

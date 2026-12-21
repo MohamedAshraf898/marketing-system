@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight, ClipboardCheck, Coins, Megaphone, PackageCheck, Plus, ShoppingBag, Target } from 'lucide-react';
+import { ChevronRight, ClipboardCheck, Coins, Megaphone, MessagesSquare, PackageCheck, Plus, ShoppingBag, Target } from 'lucide-react';
 import { useApi } from '@/api/hooks';
 import { useI18n } from '@/i18n';
 import { Button } from '@/components/ui/Button';
@@ -53,6 +53,9 @@ export function ClientHome({ onRequest }: { onRequest: () => void }) {
           </Link>
         )}
         <Button variant="brand" icon={<Plus className="size-4" />} onClick={onRequest} className="h-11">{t('home.requestService')}</Button>
+        <Link to="/chat" className="hidden h-11 items-center gap-2 rounded-xl border border-line bg-white px-4 sm:inline-flex text-sm font-semibold text-zinc-800 shadow-sm transition hover:bg-zinc-50" data-testid="message-us">
+          <MessagesSquare className="size-4 text-brand-600" aria-hidden />{t('home.messageUs')}
+        </Link>
         <div className="ms-auto"><RangePicker range={range} presets={DAILY_PRESETS} /></div>
       </div>
       {!d ? <SkeletonCards count={4} className="lg:grid-cols-4" /> : (

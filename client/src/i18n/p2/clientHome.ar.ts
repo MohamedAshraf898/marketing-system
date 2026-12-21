@@ -2,6 +2,9 @@ import type { clientHomeEn } from './clientHome.en';
 
 // Arabic strings of the client's first page.
 export const clientHomeAr: Record<keyof typeof clientHomeEn, string> = {
+  // client menu: Home, then three groups (work, results, services & billing)
+  'nav.home': 'الرئيسية', 'nav.section.results': 'النتائج', 'nav.section.billing': 'الخدمات والفواتير',
+  'home.messageUs': 'كلّمنا',
   'home.sales': 'بعت بكام', 'home.salesFromStore': 'من متجرك', 'home.salesFromAds': 'مبيعات سجّلتها ميتا من إعلاناتك',
   'home.spend': 'صرفت على الإعلانات', 'home.spendHint': 'إعلانات ميتا، نفس رقم صفحة ميتا',
   'home.perDirham': 'كل 1 درهم إعلان جاب', 'home.perDirhamHint': 'المبيعات ÷ الصرف على الإعلانات', 'home.perDirhamNone': 'مفيش صرف إعلانات في الفترة دي',
