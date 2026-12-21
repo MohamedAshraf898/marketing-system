@@ -119,6 +119,49 @@ function FunnelCard({ funnel, days, onDays }: { funnel: Funnel; days: number; on
   );
 }
 
+type Audience = {
+  configured: boolean; adAccountId: string | null; audienceId: string | null; canSync: boolean; inAudienceNow: number;
+  lastRunAt: string | null; lastStatus: string | null; lastCount: number | null; lastInvalid: number | null; lastError: string | null; nextAt: string | null;
+};
+
+/** Step 4: the leads who never replied, uploaded to Meta every week as a custom audience for the success-story ads. */
+function AudienceCard() {
+  const { t, fmt } = useI18n();
+  const a = useApi<Audience>('/leads/audience');
+  const sync = useAction(() => api.post('/leads/audience/sync', {}), { success: t('leads.audience.synced') });
+  const d = a.data;
+  if (!d) return null;
+  return (
+    <Card className="p-5 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-zinc-900">{t('leads.audience.title')}</p>
+          <p className="mt-0.5 text-xs text-zinc-500">{t('leads.audience.desc')}</p>
+        </div>
+        {d.configured && d.canSync && (
+          <Button size="sm" variant="secondary" loading={sync.isPending} onClick={() => sync.mutate(undefined)}>{t('leads.audience.syncNow')}</Button>
+        )}
+      </div>
+      {!d.configured ? (
+        <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">{t('leads.audience.notConfigured')}</p>
+      ) : (
+        <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="rounded-xl border border-line px-3 py-2.5"><dt className="text-xs text-zinc-500">{t('leads.audience.now')}</dt><dd className="mt-1 text-xl font-semibold tabular-nums text-zinc-900">{fmt.number(d.inAudienceNow)}</dd></div>
+          <div className="rounded-xl border border-line px-3 py-2.5"><dt className="text-xs text-zinc-500">{t('leads.audience.lastCount')}</dt><dd className="mt-1 text-xl font-semibold tabular-nums text-zinc-900">{d.lastCount == null ? '—' : fmt.number(d.lastCount)}</dd></div>
+          <div className="rounded-xl border border-line px-3 py-2.5"><dt className="text-xs text-zinc-500">{t('leads.audience.lastRun')}</dt><dd className="mt-1 text-sm font-medium text-zinc-900">{d.lastRunAt ? fmt.dateTime(d.lastRunAt) : t('leads.audience.never')}</dd></div>
+          <div className="rounded-xl border border-line px-3 py-2.5"><dt className="text-xs text-zinc-500">{t('leads.audience.next')}</dt><dd className="mt-1 text-sm font-medium text-zinc-900">{d.nextAt ? fmt.dateTime(d.nextAt) : '—'}</dd></div>
+        </dl>
+      )}
+      {d.lastStatus === 'error' && d.lastError && (
+        <p className="mt-3 flex items-start gap-1.5 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700"><AlertTriangle className="mt-0.5 size-3.5 shrink-0" />{t('leads.audience.error', { error: d.lastError })}</p>
+      )}
+      {d.lastStatus === 'ok' && (d.lastInvalid ?? 0) > 0 && (
+        <p className="mt-3 text-xs text-zinc-500">{t('leads.audience.invalid', { n: fmt.number(d.lastInvalid!) })}</p>
+      )}
+    </Card>
+  );
+}
+
 /** The offer after the diagnosis meeting: pick the services, see the total and the 50% first payment, send it. */
 function OfferSection({ row, nomod, onSent }: { row: LeadRow; nomod: boolean; onSent: () => void }) {
   const { t, fmt, locale } = useI18n();
@@ -292,6 +335,7 @@ export function LeadsPage() {
       <PageHeader title={t('leads.title')} subtitle={t('leads.subtitle')} />
       {list.data && <SetupNotice setup={list.data.setup} />}
       {list.data && <FunnelCard funnel={list.data.funnel} days={days} onDays={setDays} />}
+      <AudienceCard />
       <Tabs<'ALL' | Stage> value={stage} onChange={(s) => { setStage(s); setPage(1); }}
         tabs={[{ id: 'ALL', label: t('leads.all') }, ...STAGES.map((s) => ({ id: s, label: label('leadStage', s), count: count(s) }))]} />
       <Card className="overflow-hidden">

@@ -39,6 +39,24 @@ export async function graphGet<T = any>(path: string, token: string, params: Par
   return body as T;
 }
 
+/** POST with a JSON body (custom audiences). Same errors as graphGet. */
+export async function graphPost<T = any>(path: string, token: string, body: Record<string, unknown>): Promise<T> {
+  const url = new URL(`${base()}/${path.replace(/^\//, '')}`);
+  url.searchParams.set('access_token', token);
+  let res: Response;
+  try {
+    res = await fetchImpl(url.toString(), { method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  } catch {
+    throw new MetaApiError('Could not reach Meta. Try again later.', 0);
+  }
+  const json = (await res.json().catch(() => ({}))) as any;
+  if (!res.ok || json?.error) {
+    const e = json?.error ?? {};
+    throw new MetaApiError(String(e.error_user_msg ?? e.message ?? `Meta returned HTTP ${res.status}`).replace(/access_token=[^&\s]+/g, 'access_token=***'), res.status, e.code, e.error_subcode);
+  }
+  return json as T;
+}
+
 /** Follows `paging.next` until the end (or `max` items). */
 export async function graphAll<T = any>(path: string, token: string, params: Params = {}, max = 2000): Promise<T[]> {
   const out: T[] = [];

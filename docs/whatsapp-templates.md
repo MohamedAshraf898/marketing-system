@@ -196,6 +196,7 @@ We sent your portal link and the registration form to {{3}}. Your account manage
 | `LEAD_PRICING_URL` | the prices page (else the email button books) | day 7 email |
 | `LEAD_MONTHLY_SLOTS` | new clients a month (the system subtracts this month's paid leads) | day 14 |
 | `NOMOD_API_KEY` (secret) + `NOMOD_WEBHOOK_SECRET` (secret) | Nomod; webhook URL `https://system.ogoperation.com/api/nomod/webhook` | the offer's 50% link, payment confirmed by itself |
+| `LEAD_AUDIENCE_AD_ACCOUNT` + `LEAD_AUDIENCE_TOKEN` (secret, optional) | the agency ad account (act_… or digits) and a Meta token with `ads_management` on it (else the agency Meta connection is used, which then needs `ads_management`); the ad account must accept Meta's Custom Audience terms | the weekly audience of leads who never replied (step 4) |
 
 Webhook (Meta app → WhatsApp → Configuration): callback URL `https://system.ogoperation.com/api/m/whatsapp`,
 verify token = `WHATSAPP_VERIFY_TOKEN`, subscribe to **messages**.

@@ -2181,3 +2181,17 @@ model UserToken {
 
   @@index([userId])
 }
+
+// Client machine step 4: the website leads who never replied, uploaded to Meta every week as a Customer File custom
+// audience (for the success-story ads). One row: which audience, and how the last upload went.
+model LeadAudience {
+  id          String    @id @default("singleton")
+  adAccountId String? // the ad account the audience lives in (act_...)
+  audienceId  String? // Meta's custom audience id (created on the first run)
+  lastRunAt   DateTime?
+  lastStatus  String? // ok | error
+  lastCount   Int? // people sent in the last upload
+  lastInvalid Int? // entries Meta could not read
+  lastError   String?
+  updatedAt   DateTime  @updatedAt
+}

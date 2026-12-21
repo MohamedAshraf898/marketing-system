@@ -6,6 +6,8 @@
 //   POST  /:id/stop       stop the follow-ups without a reply
 //   POST  /:id/offer      { items:[{serviceId,qty}] }: after the meeting: order + 50% invoice + Nomod link, sent by email/WhatsApp
 //   POST  /:id/portal-link  paid lead: a fresh "choose your password" link (the first one lasts 7 days)
+//   GET   /audience         the weekly Meta audience of leads who never replied: settings, last upload, people now
+//   POST  /audience/sync    administrators / operations managers: upload it now
 // The list also carries the funnel: of every lead in the period, how many booked, got an offer and paid.
 // Who: administrators and operations managers see every lead; an account manager sees the leads given to them.
 import { Router, type Request } from 'express';
@@ -21,6 +23,7 @@ import { whatsappConfigured } from '../integrations/whatsapp';
 import { nomodEnabled } from '../integrations/nomod';
 import { DEFER_AFTER, FOLLOW_UPS, emailConfigured, markReplied, stopFollowUps } from '../services/leadMachine';
 import { createOffer, OFFER_STAGES, resendPortalLink } from '../services/leadOffer';
+import { audienceStatus, runLeadAudience } from '../services/leadAudience';
 import { splitTotal } from '../services/orderPricing';
 import { temperature } from './leads';
 
@@ -139,6 +142,24 @@ leadsRouter.get('/', asyncHandler(async (req, res) => {
     setup: setup(),
     funnel: fun,
   });
+}));
+
+const isManager = (req: Request) => req.user!.role === 'ADMIN' || req.user!.jobRoles.includes('OPERATIONS_MANAGER');
+const managerOnly = (req: Request) => {
+  if (!isManager(req)) throw Errors.forbidden();
+};
+
+leadsRouter.get('/audience', asyncHandler(async (req, res) => {
+  scopeOf(req);
+  res.json({ ...(await audienceStatus()), canSync: isManager(req) });
+}));
+
+leadsRouter.post('/audience/sync', asyncHandler(async (req, res) => {
+  managerOnly(req);
+  const r = await runLeadAudience(new Date(), true);
+  if (r.status === 'not_configured') throw Errors.conflict('AUDIENCE_NOT_CONFIGURED', 'Set LEAD_AUDIENCE_AD_ACCOUNT first.');
+  await audit(ctxOf(req), 'LEAD_AUDIENCE_UPLOADED', 'lead_audience', 'singleton', r.status === 'ok' ? { count: r.count, invalid: r.invalid } : { error: r.status === 'error' ? r.error : r.status });
+  res.json({ result: r, status: { ...(await audienceStatus()), canSync: true } });
 }));
 
 const stageSchema = z.object({ stage: z.enum(LEAD_STAGES) }).strict();

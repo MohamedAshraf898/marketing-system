@@ -7,6 +7,7 @@
 //   - every notification is de-duplicated (same user + type + entity within 24 hours).
 import { runLeadFollowUps } from './leadMachine';
 import { runOfferReminders } from './leadOffer';
+import { runLeadAudience } from './leadAudience';
 import { taskDeadline } from './taskDue';
 import { prisma } from '../db';
 import { closePastDays } from './attendance';
@@ -25,6 +26,7 @@ export interface MaintenanceResult {
   leadFollowUpsSent: number;
   leadsDeferred: number;
   leadOfferReminders: number;
+  leadAudienceUploaded: number;
   contractsExpiring: number;
   contractsExpired: number;
   invoicesOverdue: number;
@@ -181,12 +183,14 @@ async function metaStep(r: MaintenanceResult): Promise<void> {
 }
 
 /** Capacity below half of the weekly pieces target (from Wednesday, once a week per member). Not counted in the result. */
-/** Website leads: the day 1/3/7/14/30 follow-ups (services/leadMachine.ts) and the unpaid-offer reminder (services/leadOffer.ts). */
+/** Website leads: the day 1/3/7/14/30 follow-ups (services/leadMachine.ts) the unpaid-offer reminder (services/leadOffer.ts) and the weekly Meta audience (services/leadAudience.ts). */
 async function leadsStep(r: MaintenanceResult): Promise<void> {
   const out = await runLeadFollowUps();
   r.leadFollowUpsSent += out.sent;
   r.leadsDeferred += out.deferred;
   r.leadOfferReminders += await runOfferReminders();
+  const aud = await runLeadAudience();
+  if (aud.status === 'ok') r.leadAudienceUploaded += aud.count;
 }
 
 async function capacityStep(): Promise<void> {
@@ -196,7 +200,7 @@ async function capacityStep(): Promise<void> {
 let running = false;
 
 export async function runMaintenance(): Promise<MaintenanceResult> {
-  const r: MaintenanceResult = { contractsExpiring: 0, contractsExpired: 0, invoicesOverdue: 0, taskReminders: 0, tasksNotReceived: 0, attendanceDaysClosed: 0, recurringTasksCreated: 0, automationsRun: 0, metaClientsSynced: 0, shopifyStoresSynced: 0, leadFollowUpsSent: 0, leadsDeferred: 0, leadOfferReminders: 0 };
+  const r: MaintenanceResult = { contractsExpiring: 0, contractsExpired: 0, invoicesOverdue: 0, taskReminders: 0, tasksNotReceived: 0, attendanceDaysClosed: 0, recurringTasksCreated: 0, automationsRun: 0, metaClientsSynced: 0, shopifyStoresSynced: 0, leadFollowUpsSent: 0, leadsDeferred: 0, leadOfferReminders: 0, leadAudienceUploaded: 0 };
   if (running) return r;
   running = true;
   try {
