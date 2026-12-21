@@ -1,9 +1,11 @@
 // The client machine, step 1: the website lead.
 //   GET  /api/public/services               the service menu the form shows (same items and prices as the system's menu)
 //   POST /api/public/lead                   screen 1 (required): creates the lead, its client (LEAD) and a NEW request,
-//                                           gives it an account manager and tells the staff. Answers { token }.
+//                                           gives it an account manager, tells the staff and sends the welcome
+//                                           email + WhatsApp (services/leadMachine.ts). Answers { token }.
 //   POST /api/public/lead/:token/details    screen 2 (optional): the extra answers; the score is worked out again
-//   POST /api/public/lead/:token/booked     the thank-you page saw a booking: the lead moves to BOOKED
+//   POST /api/public/lead/:token/booked     the thank-you page saw a booking: the lead moves to BOOKED, the follow-ups
+//                                           stop and the confirmation goes out
 //   GET  /api/public/lead/:token            what the thank-you page needs to greet and prefill (first name, email, brand)
 // The token is long and random, so only the person who sent the form can add to it.
 import crypto from 'node:crypto';
@@ -13,6 +15,8 @@ import { prisma } from '../db';
 import { audit } from '../services/audit';
 import { notify } from '../services/notifications';
 import { asyncHandler } from '../lib/http';
+import { waIdOf } from '../integrations/whatsapp';
+import { sendStep, stopFollowUps } from '../services/leadMachine';
 
 export const INDUSTRIES = ['FASHION', 'BEAUTY', 'FOOD', 'HOME', 'ELECTRONICS', 'SERVICES', 'OTHER'] as const;
 export const SALES = ['UNDER_10K', '10K_50K', '50K_150K', 'OVER_150K'] as const;
@@ -174,14 +178,14 @@ export function registerLeadRoutes(router: Router, deps: { limiter: RequestHandl
     });
     const token = crypto.randomBytes(24).toString('base64url');
     const lead = await prisma.lead.create({
-      data: { ...fields, needs: JSON.stringify(needs), token, clientId: client.id, requestId: request.id, accountManagerId: am },
-      select: { id: true },
+      data: { ...fields, needs: JSON.stringify(needs), token, waId: waIdOf(b.phone), clientId: client.id, requestId: request.id, accountManagerId: am },
     });
 
     const sys = { ip: req.ip ?? null, user: { id: userId } };
     if (newClient) await audit(sys, 'CLIENT_CREATED', 'client', client.id, { companyName: client.companyName, source: 'website' });
     await audit(sys, 'REQUEST_CREATED', 'request', request.id, { title: request.title, source: 'website', leadId: lead.id }, { clientId: client.id });
     await notify(await staffToTell(am), { type: 'NEW_REQUEST', entity: 'request', entityId: request.id, data: { title: request.title, by: `${b.name} (website)` } }, userId);
+    await sendStep(lead, 'WELCOME'); // waits (a second or two) so it is sent before the Worker ends; never throws
 
     res.status(201).json({ token });
   }));
@@ -220,10 +224,12 @@ export function registerLeadRoutes(router: Router, deps: { limiter: RequestHandl
     if (!l) return res.status(201).json({ ok: true });
     if (!l.bookedAt) {
       const now = new Date();
-      await prisma.lead.update({
+      const updated = await prisma.lead.update({
         where: { id: l.id },
         data: { bookedAt: now, bookingRef: parsed.data.ref, meetingAt: parsed.data.meetingAt ? new Date(parsed.data.meetingAt) : null, ...(l.stage === 'NEW' ? { stage: 'BOOKED', stageChangedAt: now } : {}) },
       });
+      await stopFollowUps(l.id, 'BOOKED', now);
+      await sendStep(updated, 'BOOKED', now);
       if (l.requestId) {
         await notify(await staffToTell(l.accountManagerId), { type: 'LEAD_BOOKED', entity: 'request', entityId: l.requestId, data: { brand: l.brand } }, await websiteUser());
       }

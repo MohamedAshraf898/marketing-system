@@ -26,6 +26,9 @@ export function Badge({ tone = 'neutral', dot = true, children, className }: { t
 }
 
 const TONE_MAP: Record<string, Record<string, Tone>> = {
+  leadStage: { NEW: 'blue', BOOKED: 'violet', MET: 'amber', INVOICED: 'orange', WON: 'green', NO_REPLY: 'neutral', NOT_FIT: 'red', DEFERRED: 'neutral' },
+  leadMsg: { SENT: 'green', FAILED: 'red', SKIPPED: 'neutral' },
+  leadTemp: { HOT: 'red', WARM: 'amber', COLD: 'blue' },
   clientStatus: { LEAD: 'blue', PROSPECT: 'violet', ONBOARDING: 'amber', ACTIVE: 'green', PAUSED: 'orange', CHURNED: 'red', ARCHIVED: 'neutral' },
   onboardingStatus: { NOT_STARTED: 'neutral', IN_PROGRESS: 'amber', COMPLETED: 'green' },
   projectStatus: { PLANNING: 'neutral', IN_PROGRESS: 'blue', REVIEW: 'violet', CLIENT_APPROVAL: 'amber', COMPLETED: 'green', ON_HOLD: 'orange', CANCELLED: 'red' },

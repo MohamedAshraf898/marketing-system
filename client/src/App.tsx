@@ -34,6 +34,7 @@ import { RequestDetailPage } from './pages/requests/RequestDetailPage';
 import { RequestsPage } from './pages/requests/RequestsPage';
 import { MyRequestsPage } from './pages/staffRequests/MyRequestsPage';
 import { ComplaintsPage } from './pages/complaints/ComplaintsPage';
+import { LeadsPage } from './pages/leads/LeadsPage';
 import { MenuPage } from './pages/catalog/MenuPage';
 import { OrdersPage } from './pages/catalog/OrdersPage';
 import { SearchPage } from './pages/search/SearchPage';
@@ -148,6 +149,7 @@ export function App() {
         <Route path="requests/:id" element={<RequestDetailPage />} />
         <Route path="my-requests" element={<Only roles={['ADMIN', 'TEAM']}><MyRequestsPage /></Only>} />
         <Route path="complaints" element={<Only roles={['ADMIN', 'TEAM']}><ComplaintsPage /></Only>} />
+        <Route path="leads" element={<Only roles={['ADMIN', 'TEAM']}><LeadsPage /></Only>} />
         <Route path="reports" element={<ReportsPage />} />
         <Route path="files" element={<FilesPage />} />
         <Route path="notifications" element={<NotificationsPage />} />

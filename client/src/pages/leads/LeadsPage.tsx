@@ -1,0 +1,201 @@
+// /leads - website leads (client machine). Each lead: its stage, score, answers and source, every message the system
+// sent it (welcome, day 1/3/7/14/30, booking) and what goes out next. The account manager moves the stage, marks an
+// email or phone reply (WhatsApp replies come in by themselves) or stops the follow-ups. Administrators also see which
+// message settings are still missing.
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { AlertTriangle, ExternalLink, Magnet, Mail, MessageCircle } from 'lucide-react';
+import { api } from '@/api/client';
+import type { Meta } from '@/api/types';
+import { useAction, useApi } from '@/api/hooks';
+import { useI18n, type TKey } from '@/i18n';
+import { Badge, StatusBadge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { EmptyState, ErrorState, SkeletonRows } from '@/components/ui/Feedback';
+import { Field, Input, Select } from '@/components/ui/Form';
+import { Modal } from '@/components/ui/Modal';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Pagination } from '@/components/ui/Pagination';
+import { Tabs } from '@/components/ui/Tabs';
+
+const STAGES = ['NEW', 'BOOKED', 'MET', 'INVOICED', 'WON', 'NO_REPLY', 'NOT_FIT', 'DEFERRED'] as const;
+type Stage = (typeof STAGES)[number];
+type Msg = { step: string; channel: 'EMAIL' | 'WHATSAPP'; status: 'SENT' | 'FAILED' | 'SKIPPED'; reason: string | null; createdAt: string };
+export interface LeadRow {
+  id: string; name: string; brand: string; email: string; phone: string; industry: string; locale: string;
+  score: number; temperature: 'HOT' | 'WARM' | 'COLD'; stage: Stage; stageChangedAt: string; createdAt: string;
+  link: string | null; sales: string | null; adSpend: string | null; problem: string | null; startWhen: string | null; message: string | null;
+  source: string | null; accountManager: { id: string; name: string } | null; requestId: string | null; clientId: string;
+  bookedAt: string | null; meetingAt: string | null; repliedAt: string | null; lastReply: string | null; optedOutAt: string | null;
+  followUpStoppedAt: string | null; stopReason: string | null; followUpActive: boolean;
+  next: { step: string; at: string } | null; deferAt: string | null; messages: Msg[];
+}
+type Setup = { email: boolean; whatsapp: boolean; video: boolean; stories: number; objectionVideo: boolean; pricing: boolean; slots: boolean };
+interface ListResponse { items: LeadRow[]; meta: Meta; byStage: Partial<Record<Stage, number>>; setup: Setup }
+
+function SetupNotice({ setup }: { setup: Setup }) {
+  const { t } = useI18n();
+  const missing = ([
+    ['email', setup.email], ['whatsapp', setup.whatsapp], ['video', setup.video], ['stories', setup.stories > 0],
+    ['objectionVideo', setup.objectionVideo], ['pricing', setup.pricing], ['slots', setup.slots],
+  ] as const).filter(([, ok]) => !ok);
+  if (!missing.length) return null;
+  return (
+    <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
+      <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" />
+      <div className="min-w-0 text-[13px] leading-relaxed text-amber-900">
+        <p className="font-semibold">{t('leads.setupTitle')}</p>
+        <p>{missing.map(([k]) => t(`leads.setup.${k}` as TKey)).join(' · ')}</p>
+        <p className="text-amber-700">{t('leads.setupHint')}</p>
+      </div>
+    </div>
+  );
+}
+
+function MessageList({ messages }: { messages: Msg[] }) {
+  const { t, label, fmt } = useI18n();
+  if (!messages.length) return <p className="text-sm text-zinc-500">{t('leads.noMessages')}</p>;
+  return (
+    <ul className="divide-y divide-line rounded-xl border border-line">
+      {messages.map((m) => (
+        <li key={`${m.step}-${m.channel}`} className="flex items-center gap-3 px-3 py-2 text-sm">
+          {m.channel === 'EMAIL' ? <Mail className="size-4 shrink-0 text-zinc-400" /> : <MessageCircle className="size-4 shrink-0 text-emerald-600" />}
+          <span className="min-w-0 flex-1 truncate text-zinc-800">{label('leadStep', m.step)}</span>
+          {m.reason && m.status !== 'SENT' && <span className="hidden max-w-[12rem] truncate text-xs text-zinc-400 sm:inline" dir="ltr" title={m.reason}>{m.reason}</span>}
+          <span className="text-xs text-zinc-400">{fmt.dateTime(m.createdAt)}</span>
+          <StatusBadge group="leadMsg" value={m.status} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function LeadModal({ row, onClose }: { row: LeadRow; onClose: () => void }) {
+  const { t, label, fmt } = useI18n();
+  const [stage, setStage] = useState<Stage>(row.stage);
+  const [replyOpen, setReplyOpen] = useState(false);
+  const [reply, setReply] = useState('');
+  const save = useAction(() => api.patch(`/leads/${row.id}`, { stage }), { success: t('leads.saved'), onSuccess: onClose });
+  const replied = useAction(() => api.post(`/leads/${row.id}/replied`, { text: reply.trim() || undefined }), { success: t('leads.saved'), onSuccess: onClose });
+  const stop = useAction(() => api.post(`/leads/${row.id}/stop`, {}), { success: t('leads.stoppedOk'), onSuccess: onClose });
+  const answers = [
+    row.sales && label('leadSales', row.sales), row.adSpend && label('leadAds', row.adSpend),
+    row.problem && label('leadProblem', row.problem), row.startWhen && label('leadStart', row.startWhen),
+  ].filter(Boolean) as string[];
+  const line = (k: string, v: React.ReactNode) => (
+    <div className="grid grid-cols-[7.5rem_1fr] gap-3 py-1.5 text-sm"><dt className="text-zinc-500">{k}</dt><dd className="min-w-0 break-words text-zinc-900">{v}</dd></div>
+  );
+  return (
+    <Modal open onClose={onClose} size="md" title={`${row.brand} · ${row.name}`}
+      footer={<>
+        <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
+        <Button loading={save.isPending} disabled={stage === row.stage} onClick={() => save.mutate(undefined)}>{t('common.save')}</Button>
+      </>}>
+      <div className="space-y-5">
+        <dl className="divide-y divide-line rounded-xl border border-line px-4">
+          {line('WhatsApp', <a href={`https://wa.me/${row.phone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" className="font-medium text-brand-700 hover:underline" dir="ltr">{row.phone}</a>)}
+          {line('Email', <a href={`mailto:${row.email}`} className="text-brand-700 hover:underline" dir="ltr">{row.email}</a>)}
+          {line(t('leads.answers'), <>
+            <span>{label('leadInd', row.industry)}</span>
+            {answers.length > 0 && <span className="block text-zinc-600">{answers.join(' · ')}</span>}
+            {row.link && <span className="block truncate" dir="ltr">{row.link}</span>}
+            {row.message && <span className="mt-1 block whitespace-pre-line text-zinc-700">{row.message}</span>}
+          </>)}
+          {row.source && line(t('leads.from', { source: '' }).replace(/[:：]\s*$/, ''), <span dir="ltr">{row.source}</span>)}
+          {row.lastReply && line(t('leads.lastReply'), <span className="whitespace-pre-line">{row.lastReply}</span>)}
+          {row.meetingAt && line(t('leads.meeting', { when: '' }).replace(/[:：]\s*$/, ''), fmt.dateTime(row.meetingAt))}
+        </dl>
+
+        <Field label={t('leads.stage')}>{(id) => (
+          <Select id={id} value={stage} onChange={(e) => setStage(e.target.value as Stage)}>
+            {STAGES.map((s) => <option key={s} value={s}>{label('leadStage', s)}</option>)}
+          </Select>
+        )}</Field>
+
+        <div>
+          <p className="mb-2 text-xs font-semibold text-zinc-500">{t('leads.messages')}</p>
+          <MessageList messages={row.messages} />
+          {row.followUpActive && row.next && <p className="mt-2 text-xs text-zinc-500">{t('leads.next', { step: label('leadStep', row.next.step), when: fmt.dateTime(row.next.at) })}</p>}
+          {row.stopReason && <p className="mt-2 text-xs text-zinc-500">{t('leads.stopped', { reason: label('leadStop', row.stopReason) })}</p>}
+        </div>
+
+        {replyOpen ? (
+          <div className="flex items-end gap-2">
+            <div className="min-w-0 flex-1"><Field label={t('leads.replyText')}>{(id) => <Input id={id} value={reply} maxLength={1000} onChange={(e) => setReply(e.target.value)} />}</Field></div>
+            <Button loading={replied.isPending} onClick={() => replied.mutate(undefined)}>{t('common.save')}</Button>
+          </div>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setReplyOpen(true)}>{t('leads.markReplied')}</Button>
+            {row.followUpActive && <Button variant="secondary" size="sm" loading={stop.isPending} onClick={() => stop.mutate(undefined)}>{t('leads.stop')}</Button>}
+            {row.requestId && <Link to={`/requests/${row.requestId}`} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-brand-700 hover:bg-brand-50"><ExternalLink className="size-3.5" />{t('leads.openRequest')}</Link>}
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+export function LeadsPage() {
+  const { t, label, fmt } = useI18n();
+  const [stage, setStage] = useState<'ALL' | Stage>('ALL');
+  const [page, setPage] = useState(1);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const list = useApi<ListResponse>('/leads', { stage: stage === 'ALL' ? undefined : stage, page });
+  const opened = list.data?.items.find((r) => r.id === openId) ?? null;
+  const count = (s: Stage) => list.data?.byStage[s] || undefined;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader title={t('leads.title')} subtitle={t('leads.subtitle')} />
+      {list.data && <SetupNotice setup={list.data.setup} />}
+      <Tabs<'ALL' | Stage> value={stage} onChange={(s) => { setStage(s); setPage(1); }}
+        tabs={[{ id: 'ALL', label: t('leads.all') }, ...STAGES.map((s) => ({ id: s, label: label('leadStage', s), count: count(s) }))]} />
+      <Card className="overflow-hidden">
+        {list.isError ? <ErrorState onRetry={() => void list.refetch()} /> : list.isLoading ? <SkeletonRows rows={4} /> : !list.data?.items.length ? (
+          <EmptyState compact icon={Magnet} title={t('leads.empty')} description={t('leads.emptyHint')} />
+        ) : (
+          <>
+            <ul className="divide-y divide-line">
+              {list.data.items.map((r) => {
+                const sent = r.messages.filter((m) => m.status === 'SENT').length;
+                return (
+                  <li key={r.id}>
+                    <button type="button" onClick={() => setOpenId(r.id)} className="flex w-full items-start gap-3 px-5 py-4 text-start transition hover:bg-zinc-50 sm:px-6">
+                      <div className="min-w-0 flex-1">
+                        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-zinc-900">
+                          <span className="font-semibold">{r.brand}</span>
+                          <span className="text-zinc-500">{r.name}</span>
+                          <span className="text-xs text-zinc-400">· {fmt.dateTime(r.createdAt)}</span>
+                        </p>
+                        <p className="mt-1 text-xs text-zinc-500">
+                          {label('leadInd', r.industry)}
+                          {r.source ? ` · ${t('leads.from', { source: r.source })}` : ''}
+                          {' · '}{r.accountManager ? t('leads.am', { name: r.accountManager.name }) : t('leads.noAm')}
+                        </p>
+                        <p className="mt-1 text-xs text-zinc-500">
+                          {r.repliedAt ? t('leads.replied', { when: fmt.relative(r.repliedAt) })
+                            : r.optedOutAt ? t('leads.optedOut')
+                            : r.followUpActive && r.next ? t('leads.next', { step: label('leadStep', r.next.step), when: fmt.dateTime(r.next.at) })
+                            : r.stopReason ? t('leads.stopped', { reason: label('leadStop', r.stopReason) }) : ''}
+                          {sent ? ` · ${label('leadMsg', 'SENT')}: ${sent}` : ''}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 flex-col items-end gap-1.5">
+                        <StatusBadge group="leadStage" value={r.stage} />
+                        <Badge tone={r.temperature === 'HOT' ? 'red' : r.temperature === 'WARM' ? 'amber' : 'blue'} dot={false}>{label('leadTemp', r.temperature)} · {t('leads.score', { score: r.score })}</Badge>
+                      </div>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="px-5 pb-4"><Pagination meta={list.data.meta} onPage={setPage} /></div>
+          </>
+        )}
+      </Card>
+      {opened && <LeadModal key={opened.id + opened.stage + (opened.repliedAt ?? '')} row={opened} onClose={() => { setOpenId(null); void list.refetch(); }} />}
+    </div>
+  );
+}

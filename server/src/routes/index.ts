@@ -37,6 +37,7 @@ import { reportsRouter } from './reports';
 import { requestsRouter } from './requests';
 import { staffRequestsRouter } from './staffRequests';
 import { complaintsRouter } from './complaints';
+import { leadsRouter } from './leadsAdmin';
 import { searchRouter } from './search';
 import { tasksRouter } from './tasks';
 import { teamReportsRouter } from './teamReports';
@@ -93,6 +94,7 @@ api.use('/approvals', approvalsRouter);
 api.use('/requests', requestsRouter);
 api.use('/staff-requests', staffRequestsRouter);
 api.use('/complaints', complaintsRouter);
+api.use('/leads', leadsRouter); // website leads (client machine): stages, messages, follow-ups
 api.use('/files', filesRouter);
 api.use('/meta', metaRouter);
 api.use('/shopify', shopifyRouter);

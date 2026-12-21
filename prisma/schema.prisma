@@ -2098,12 +2098,55 @@ model Lead {
   bookingRef String? // the booking tool's event / invitee reference
   meetingAt  DateTime?
 
+  // messages (client machine step 2): welcome on submit, then five follow-ups until they book, reply or are stopped
+  waId              String? // the WhatsApp number as digits only (how replies are matched)
+  repliedAt         DateTime? // answered a message (WhatsApp seen automatically; email marked by the staff)
+  lastReply         String? // the last WhatsApp reply's text
+  optedOutAt        DateTime? // asked us to stop (email link)
+  followUpStoppedAt DateTime?
+  stopReason        String? // BOOKED | REPLIED | OPTED_OUT | STAGE | STAFF | FINISHED
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  client   Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  messages LeadMessage[]
 
   @@index([stage, createdAt])
   @@index([clientId])
   @@index([email])
+  @@index([waId])
+}
+
+enum LeadMessageStep {
+  WELCOME // the moment the form is sent
+  F1 // day 1: your spot is still held
+  F2 // day 3: someone like you (a success story)
+  F3 // day 7: the objection (price / not now)
+  F4 // day 14: spots left this month
+  F5 // day 30: closing the file
+  BOOKED // the meeting is booked
+}
+
+enum LeadMessageStatus {
+  SENT
+  FAILED
+  SKIPPED // channel not set up, nothing to say yet (e.g. no success story), or the address cannot receive
+}
+
+// One row per message the machine sent (or decided not to): it is also what keeps a message from going twice.
+model LeadMessage {
+  id         String            @id @default(cuid())
+  leadId     String
+  step       LeadMessageStep
+  channel    String // EMAIL | WHATSAPP
+  status     LeadMessageStatus
+  reason     String? // why it failed or was skipped
+  providerId String? // Resend / WhatsApp message id
+  createdAt  DateTime          @default(now())
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@unique([leadId, step, channel])
+  @@index([createdAt])
 }

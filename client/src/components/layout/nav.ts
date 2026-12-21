@@ -4,7 +4,7 @@ import {
 } from 'lucide-react';
 import { MessagesSquare, MessageCircleMore } from 'lucide-react';
 import { BookOpen, MessageSquareWarning } from 'lucide-react';
-import { ShoppingCart, UtensilsCrossed } from 'lucide-react';
+import { ShoppingCart, UtensilsCrossed, Magnet } from 'lucide-react';
 import type { JobRole, Role } from '@shared/enums';
 import { defaultPermissionsFor } from '@shared/permissions';
 import type { TKey } from '@/i18n';
@@ -55,6 +55,7 @@ const clientProfit = I('/profit', Calculator, 'nav.profit', { ecommerceClient: t
 const accounting = I('/accounting', Calculator, 'nav.accounting', { anyPerm: ['profit.view', 'expenses.view', 'budgets.manage'] });
 const myRequests = I('/my-requests', Inbox, 'nav.myRequests', { roles: ['TEAM'] });
 const serviceMenu = I('/menu', UtensilsCrossed, 'nav.menu', { perm: 'clients.view' }); // catalogMenu: order services (clients: always)
+const leads = I('/leads', Magnet, 'nav.leads', { roles: ['ADMIN', 'TEAM'] }); // website leads: ADMIN, OPERATIONS_MANAGER, ACCOUNT_MANAGER (API scopes)
 const serviceOrders = I('/orders', ShoppingCart, 'nav.orders', { perm: 'clients.view' });
 const notificationsNav = I('/notifications', Bell, 'nav.notifications');
 const settingsNav = I('/settings', Settings, 'nav.settings');
@@ -67,13 +68,13 @@ void Building2;
  */
 const JOB_MENUS: Record<JobRole, NavSection[]> = {
   OPERATIONS_MANAGER: [
-    { items: [dashboard, accountManager, chat, performance, teamOverview, teamTasks, workload, projects, clients] },
+    { items: [dashboard, accountManager, leads, chat, performance, teamOverview, teamTasks, workload, projects, clients] },
     { title: 'nav.section.tasks', items: [myTasks, tasks] },
     { title: 'nav.section.team', items: [attendance, time, teamReports, onboarding] },
     { items: [meta, shopify, approvals, requests, calendar] },
   ],
   ACCOUNT_MANAGER: [
-    { items: [dashboard, accountManager, chat, clients, projects, campaigns, meta, shopify, content, approvals, requests, reports] },
+    { items: [dashboard, accountManager, leads, chat, clients, projects, campaigns, meta, shopify, content, approvals, requests, reports] },
     { title: 'nav.section.tasks', items: [myTasks, tasks, teamTasks] },
     { title: 'nav.section.team', items: [workload, attendance, time] },
     { title: 'nav.section.finance', items: [accounting, profit, contracts, invoices, serviceOrders, serviceMenu] },
@@ -154,7 +155,7 @@ export function navSections(role: Role, can: (perm: string) => boolean, jobRoles
       : role === 'TEAM' && jobRoles.length
         ? mergedJobMenu(jobRoles)
         : [
-            { items: [dashboard, chat, clients, projects, campaigns, meta, shopify, content, deliverables, approvals, requests, calendar, reports, files] },
+            { items: [dashboard, leads, chat, clients, projects, campaigns, meta, shopify, content, deliverables, approvals, requests, calendar, reports, files] },
             { title: 'nav.section.tasks', items: [myTasks, tasks, teamTasks] },
             { title: 'nav.section.team', items: [adminAccountManager, performance, teamOverview, attendance, time, workload, teamReports, onboarding] },
             { title: 'nav.section.finance', items: [accounting, profit, contracts, invoices, serviceOrders, serviceMenu] },

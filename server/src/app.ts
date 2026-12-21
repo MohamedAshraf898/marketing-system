@@ -10,6 +10,7 @@ import { config } from './config';
 import { ApiError, zodToFields } from './lib/errors';
 import { api } from './routes';
 import { publicRouter } from './routes/website';
+import { leadMessagesRouter } from './routes/leadMessages';
 
 export function createApp() {
   const app = express();
@@ -38,11 +39,12 @@ export function createApp() {
   );
   app.use(express.json({
     limit: '200kb',
-    // payment webhooks are signed over the exact bytes received (see routes/catalog.ts)
-    verify: (req, _res, buf) => { if (req.url?.startsWith('/api/nomod/')) (req as { rawBody?: string }).rawBody = buf.toString('utf8'); },
+    // payment and WhatsApp webhooks are signed over the exact bytes received (routes/catalog.ts, routes/leadMessages.ts)
+    verify: (req, _res, buf) => { if (req.url?.startsWith('/api/nomod/') || req.url?.startsWith('/api/m/whatsapp')) (req as { rawBody?: string }).rawBody = buf.toString('utf8'); },
   }));
   app.use(cookieParser());
 
+  app.use('/api/m', leadMessagesRouter); // a lead's stop link (opened from an email) and the WhatsApp webhook: no session
   app.use('/api/public', publicRouter); // the agency website (another origin): own CORS allow-list, no session
   app.use('/api', originCheck, api);
 
