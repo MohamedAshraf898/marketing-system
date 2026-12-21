@@ -15,9 +15,20 @@ import { NotificationBell } from './NotificationBell';
 import { UserMenu } from './UserMenu';
 import { ChatUnreadBadge } from '@/components/chat/Chat';
 import { TeamChatUnreadBadge } from '@/components/teamChat/TeamChat';
+import { useApi } from '@/api/hooks';
+import type { Deliverable, Paged } from '@/api/types';
+
+/** Clients: how many designs wait for their approval, next to "Approvals" in the menu. */
+function ApprovalsBadge({ className }: { className?: string }) {
+  const { data } = useApi<Paged<Deliverable>>('/deliverables', { status: 'PENDING_APPROVAL', pageSize: 1 });
+  const n = data?.meta.total ?? 0;
+  if (!n) return null;
+  return <span className={cx('ms-auto inline-flex min-w-5 items-center justify-center rounded-full bg-amber-500 px-1.5 text-[11px] font-semibold leading-5 text-white tabular', className)}>{n > 99 ? '99+' : n}</span>;
+}
 
 function SideLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
   const { t } = useI18n();
+  const { user } = useAuth();
   const Icon = item.icon;
   return (
     <NavLink
@@ -37,6 +48,7 @@ function SideLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void
           <Icon className="size-[18px] shrink-0" strokeWidth={isActive ? 2.2 : 1.8} />
           {t(item.label)}
           {item.to === '/chat' && <ChatUnreadBadge />}
+          {item.to === '/approvals' && user?.role === 'CLIENT' && <ApprovalsBadge />}
           {item.to === '/team-chat' && <TeamChatUnreadBadge />}
         </>
       )}
@@ -158,8 +170,11 @@ export function AppShell() {
                 <NavLink to={i.to} end={i.end} className={({ isActive }) => cx('flex flex-col items-center gap-1 px-1 pb-1 pt-2.5 text-[11px] font-medium', isActive ? 'text-brand-600' : 'text-zinc-500')}>
                   {({ isActive }) => (
                     <>
-                      <span className={cx('flex h-7 w-12 items-center justify-center rounded-full transition-colors', isActive && 'bg-brand-50')}>
+                      <span className={cx('relative flex h-7 w-12 items-center justify-center rounded-full transition-colors', isActive && 'bg-brand-50')}>
                         <Icon className="size-5" strokeWidth={isActive ? 2.2 : 1.8} />
+                        {/* clients see at a glance what is waiting for them */}
+                        {user.role === 'CLIENT' && i.to === '/approvals' && <ApprovalsBadge className="absolute -top-1 end-0" />}
+                        {user.role === 'CLIENT' && i.to === '/chat' && <ChatUnreadBadge className="absolute -top-1 end-0" />}
                       </span>
                       <span className="max-w-full truncate">{t(i.label)}</span>
                     </>

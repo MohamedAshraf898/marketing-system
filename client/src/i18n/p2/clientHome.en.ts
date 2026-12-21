@@ -1,5 +1,8 @@
 // The client's first page: four big numbers, this week's work and two buttons.
 export const clientHomeEn = {
+  // client menu: Home, then three groups (work, results, services & billing)
+  'nav.home': 'Home', 'nav.section.results': 'Results', 'nav.section.billing': 'Services & billing',
+  'home.messageUs': 'Message us',
   'home.sales': 'You sold', 'home.salesFromStore': 'From your store', 'home.salesFromAds': 'Sales Meta tracked from your ads',
   'home.spend': 'You spent on ads', 'home.spendHint': 'Meta ads, same number as the Meta page',
   'home.perDirham': 'Every 1 dirham of ads brought', 'home.perDirhamHint': 'Sales ÷ ad spend', 'home.perDirhamNone': 'No ad spend in this period',

@@ -3,7 +3,7 @@ import type { catalogMenuEn } from './catalogMenu.en';
 
 export const catalogMenuAr: Record<keyof typeof catalogMenuEn, string> = {
   'nav.menu': 'قائمة الخدمات',
-  'nav.orders': 'الطلبات',
+  'nav.orders': 'طلبات الخدمات',
 
   'svc.menuTitle': 'قائمة الخدمات',
   'svc.menuSubtitle': 'اختر الخدمات والكميات ثم أرسل طلبك',
