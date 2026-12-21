@@ -22,6 +22,8 @@ import { ApiError, Errors } from '../lib/errors';
 import { asyncHandler, idParam, pageMeta, paging, parse, qs, qsEnum } from '../lib/http';
 import { audit } from '../services/audit';
 import { notify, permissionRecipients } from '../services/notifications';
+import { onDepositPaid } from '../services/leadOffer';
+import { splitTotal, unitPrice } from '../services/orderPricing';
 import { round2, todayUtc } from '../services/projects';
 import { findClient } from './helpers';
 import { createTaskFor } from './tasks';
@@ -32,11 +34,7 @@ type Part = 'deposit' | 'balance';
 const canManage = (ctx: Ctx) => ctx.scope.permissions.has('invoices.manage');
 const appUrl = () => (process.env.APP_URL?.trim() || (process.env.CLIENT_ORIGIN ?? '').split(',')[0]?.trim() || 'http://localhost:5173').replace(/\/+$/, '');
 
-/** First payment = half the total (rounded to fils), second = whatever is left, so the two always add up to the total. */
-export const splitTotal = (total: number) => {
-  const deposit = round2(total / 2);
-  return { deposit, balance: round2(total - deposit) };
-};
+export { splitTotal, unitPrice } from '../services/orderPricing';
 
 // ───────────────────────── menu ─────────────────────────
 
@@ -45,9 +43,6 @@ serviceItemsRouter.use(authenticate);
 
 const text = (max: number) => z.string().trim().max(max).transform((v) => (v === '' ? null : v));
 export const PRICE_TYPES = ['FIXED', 'MONTHLY', 'PERCENT_OF_SPEND'] as const;
-/** What one unit of a menu service costs when ordered: the price, or for ad management the share of the minimum ad spend. */
-export const unitPrice = (i: { price: number; priceType: string; minSpend: number | null }) =>
-  i.priceType === 'PERCENT_OF_SPEND' ? round2((i.price / 100) * (i.minSpend ?? 0)) : i.price;
 
 const itemFields = {
   name: z.string().trim().min(1).max(120),
@@ -315,7 +310,7 @@ const notifyPaid = async (order: Row, part: Part, actorId: string) => {
  * Records one half as paid (idempotent: a second confirmation of the same half changes nothing).
  * The deposit moves AWAITING_DEPOSIT -> DEPOSIT_PAID; the balance moves CONFIRMED -> BALANCE_PAID.
  */
-async function recordPaid(orderId: string, part: Part, ref: string, actor: { id: string } | null, ip: string | null): Promise<boolean> {
+export async function recordPaid(orderId: string, part: Part, ref: string, actor: { id: string } | null, ip: string | null): Promise<boolean> {
   const now = new Date();
   const r =
     part === 'deposit'
@@ -325,6 +320,8 @@ async function recordPaid(orderId: string, part: Part, ref: string, actor: { id:
   const order = await reload(orderId);
   await audit({ user: actor, ip }, part === 'deposit' ? 'SERVICE_ORDER_DEPOSIT_PAID' : 'SERVICE_ORDER_BALANCE_PAID', 'service_order', orderId, { number: order.number, reference: ref }, { clientId: order.clientId });
   await notifyPaid(order, part, actor?.id ?? '');
+  // a website lead's offer: the lead becomes a client (portal account, onboarding, welcome message)
+  if (part === 'deposit') await onDepositPaid(orderId, now);
   return true;
 }
 

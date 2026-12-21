@@ -13,6 +13,7 @@ import { effectivePermissions } from '../authz/permissions';
 import { authenticate } from './middleware';
 import { DUMMY_HASH, hashPassword, needsRehash, passwordProblem, verifyPassword } from './password';
 import { clearSessionCookie, createSession, deleteSessionByToken, deleteUserSessions } from './sessions';
+import { tokenHash } from '../services/leadOffer';
 
 export const authRouter = Router();
 export const meRouter = Router();
@@ -70,6 +71,52 @@ authRouter.post(
     await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date(), ...(passwordHash ? { passwordHash } : {}) } });
     await audit({ user, ip: req.ip ?? null }, 'USER_LOGIN', 'user', user.id, { role: user.role });
     res.json({ user: await publicUser(user.id), config: appConfig() });
+  }),
+);
+
+// ── the one-time "choose your password" link a new portal client gets after paying (services/leadOffer.ts) ──
+const tokenSchema = z.object({ token: z.string().min(20).max(100) }).strict();
+const setPasswordSchema = z.object({
+  token: z.string().min(20).max(100),
+  password: z.string().superRefine((v, c) => {
+    const p = passwordProblem(v);
+    if (p) c.addIssue({ code: 'custom', message: p });
+  }),
+}).strict();
+
+async function validToken(token: string) {
+  const t = await prisma.userToken.findUnique({ where: { tokenHash: tokenHash(token) }, include: { user: { include: { client: { select: { status: true } } } } } });
+  if (!t || t.purpose !== 'SET_PASSWORD' || t.usedAt || t.expiresAt < new Date() || t.user.status !== 'ACTIVE') return null;
+  if (t.user.role === 'CLIENT' && (!t.user.clientId || t.user.client?.status === 'ARCHIVED')) return null;
+  return t;
+}
+const linkExpired = () => Errors.conflict('LINK_EXPIRED', 'This link has expired or was already used. Ask your account manager for a new one.');
+
+/** Who the link is for (the page shows their email before they choose a password). */
+authRouter.post(
+  '/password-link',
+  loginLimiter,
+  asyncHandler(async (req, res) => {
+    const t = await validToken(parse(tokenSchema, req.body).token);
+    if (!t) throw linkExpired();
+    res.json({ name: t.user.name, email: t.user.email, locale: t.user.locale });
+  }),
+);
+
+authRouter.post(
+  '/set-password',
+  loginLimiter,
+  asyncHandler(async (req, res) => {
+    const b = parse(setPasswordSchema, req.body);
+    const t = await validToken(b.token);
+    if (!t) throw linkExpired();
+    const used = await prisma.userToken.updateMany({ where: { id: t.id, usedAt: null }, data: { usedAt: new Date() } });
+    if (used.count === 0) throw linkExpired();
+    await prisma.user.update({ where: { id: t.userId }, data: { passwordHash: await hashPassword(b.password), lastLoginAt: new Date() } });
+    await deleteUserSessions(t.userId);
+    await createSession(req, res, t.userId);
+    await audit({ user: t.user, ip: req.ip ?? null }, 'USER_PASSWORD_SET', 'user', t.userId, { via: 'link' });
+    res.json({ user: await publicUser(t.userId), config: appConfig() });
   }),
 );
 

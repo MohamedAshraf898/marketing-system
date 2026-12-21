@@ -2,9 +2,11 @@
 // sent it (welcome, day 1/3/7/14/30, booking) and what goes out next. The account manager moves the stage, marks an
 // email or phone reply (WhatsApp replies come in by themselves) or stops the follow-ups. Administrators also see which
 // message settings are still missing.
+// After the diagnosis meeting the account manager picks the services here and sends the offer (order + 50% invoice +
+// Nomod link). The funnel on top answers "of every 100 leads, how many book, get an offer and pay".
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ExternalLink, Magnet, Mail, MessageCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ExternalLink, Magnet, Mail, MessageCircle, Minus, Plus, Send } from 'lucide-react';
 import { api } from '@/api/client';
 import type { Meta } from '@/api/types';
 import { useAction, useApi } from '@/api/hooks';
@@ -18,6 +20,7 @@ import { Modal } from '@/components/ui/Modal';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { Tabs } from '@/components/ui/Tabs';
+import { unitPrice, type ServiceItem } from '@/pages/catalog/MenuPage';
 
 const STAGES = ['NEW', 'BOOKED', 'MET', 'INVOICED', 'WON', 'NO_REPLY', 'NOT_FIT', 'DEFERRED'] as const;
 type Stage = (typeof STAGES)[number];
@@ -30,15 +33,22 @@ export interface LeadRow {
   bookedAt: string | null; meetingAt: string | null; repliedAt: string | null; lastReply: string | null; optedOutAt: string | null;
   followUpStoppedAt: string | null; stopReason: string | null; followUpActive: boolean;
   next: { step: string; at: string } | null; deferAt: string | null; messages: Msg[];
+  offerSentAt: string | null; paidAt: string | null; hasPortalAccount: boolean; canOffer: boolean; offer: Offer | null;
 }
-type Setup = { email: boolean; whatsapp: boolean; video: boolean; stories: number; objectionVideo: boolean; pricing: boolean; slots: boolean };
-interface ListResponse { items: LeadRow[]; meta: Meta; byStage: Partial<Record<Stage, number>>; setup: Setup }
+interface Offer {
+  orderId: string; number: number; status: string; total: number; deposit: number; hasPayLink: boolean; depositPaidAt: string | null;
+  items: { serviceId: string; name: string; nameAr: string | null; qty: number; price: number }[];
+  invoice: { id: string; number: string; status: string } | null;
+}
+interface Funnel { days: number; leads: number; booked: number; met: number; offered: number; paid: number; paidTotal: number; per100: { booked: number; met: number; offered: number; paid: number } }
+type Setup = { email: boolean; whatsapp: boolean; video: boolean; stories: number; objectionVideo: boolean; pricing: boolean; slots: boolean; nomod: boolean };
+interface ListResponse { items: LeadRow[]; meta: Meta; byStage: Partial<Record<Stage, number>>; setup: Setup; funnel: Funnel }
 
 function SetupNotice({ setup }: { setup: Setup }) {
   const { t } = useI18n();
   const missing = ([
     ['email', setup.email], ['whatsapp', setup.whatsapp], ['video', setup.video], ['stories', setup.stories > 0],
-    ['objectionVideo', setup.objectionVideo], ['pricing', setup.pricing], ['slots', setup.slots],
+    ['objectionVideo', setup.objectionVideo], ['pricing', setup.pricing], ['slots', setup.slots], ['nomod', setup.nomod],
   ] as const).filter(([, ok]) => !ok);
   if (!missing.length) return null;
   return (
@@ -71,7 +81,135 @@ function MessageList({ messages }: { messages: Msg[] }) {
   );
 }
 
-function LeadModal({ row, onClose }: { row: LeadRow; onClose: () => void }) {
+/** Of the leads in the period: how many booked, met, got an offer and paid, and the same per 100 leads. */
+function FunnelCard({ funnel, days, onDays }: { funnel: Funnel; days: number; onDays: (d: number) => void }) {
+  const { t, fmt } = useI18n();
+  const steps = [
+    { k: 'leads', n: funnel.leads, pct: 100 },
+    { k: 'booked', n: funnel.booked, pct: funnel.per100.booked },
+    { k: 'met', n: funnel.met, pct: funnel.per100.met },
+    { k: 'offered', n: funnel.offered, pct: funnel.per100.offered },
+    { k: 'paid', n: funnel.paid, pct: funnel.per100.paid },
+  ] as const;
+  return (
+    <Card className="p-5 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-sm font-semibold text-zinc-900">{t('leads.funnel.title')}</p>
+          <p className="mt-0.5 text-xs text-zinc-500">{funnel.leads ? t('leads.funnel.per100', { paid: fmt.number(funnel.per100.paid) }) : t('leads.funnel.none')}</p>
+        </div>
+        <div className="flex gap-1 rounded-xl bg-zinc-100 p-1">
+          {[30, 90, 365].map((d) => (
+            <button key={d} type="button" onClick={() => onDays(d)} className={`rounded-lg px-2.5 py-1 text-xs font-medium ${d === days ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-500 hover:text-zinc-800'}`}>{t('leads.funnel.days', { n: d })}</button>
+          ))}
+        </div>
+      </div>
+      <ol className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+        {steps.map((s) => (
+          <li key={s.k} className="rounded-xl border border-line px-3 py-2.5">
+            <p className="text-xs text-zinc-500">{t(`leads.funnel.${s.k}` as TKey)}</p>
+            <p className="mt-1 text-xl font-semibold tabular-nums text-zinc-900">{fmt.number(s.n)}</p>
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-100"><div className="h-full rounded-full bg-brand-600" style={{ width: `${Math.min(100, s.pct)}%` }} /></div>
+            <p className="mt-1 text-[11px] tabular-nums text-zinc-400">{s.k === 'leads' ? '100' : fmt.number(s.pct)} / 100</p>
+          </li>
+        ))}
+      </ol>
+      {funnel.paid > 0 && <p className="mt-3 text-xs text-zinc-500">{t('leads.funnel.paidTotal', { amount: fmt.money(funnel.paidTotal) })}</p>}
+    </Card>
+  );
+}
+
+/** The offer after the diagnosis meeting: pick the services, see the total and the 50% first payment, send it. */
+function OfferSection({ row, nomod, onSent }: { row: LeadRow; nomod: boolean; onSent: () => void }) {
+  const { t, fmt, locale } = useI18n();
+  const [editing, setEditing] = useState(!row.offer && row.canOffer);
+  const [qty, setQty] = useState<Record<string, number>>(() => Object.fromEntries((row.offer?.items ?? []).map((i) => [i.serviceId, i.qty])));
+  const menu = useApi<{ items: ServiceItem[] }>(editing ? '/service-items' : null);
+  const name = (i: { name: string; nameAr: string | null }) => (locale === 'ar' && i.nameAr) || i.name;
+  const picked = (menu.data?.items ?? []).filter((m) => (qty[m.id] ?? 0) > 0);
+  const total = Math.round(picked.reduce((s, m) => s + unitPrice(m) * qty[m.id]!, 0) * 100) / 100;
+  const deposit = Math.round((total / 2) * 100) / 100;
+  const send = useAction(() => api.post(`/leads/${row.id}/offer`, { items: picked.map((m) => ({ serviceId: m.id, qty: qty[m.id]! })) }), { success: t('leads.offer.sent'), onSuccess: onSent });
+  const portal = useAction(() => api.post(`/leads/${row.id}/portal-link`, {}), { success: t('leads.offer.portalSent') });
+  const set = (id: string, n: number) => setQty((q) => ({ ...q, [id]: Math.max(0, Math.min(100, n)) }));
+  const o = row.offer;
+
+  return (
+    <div>
+      <p className="mb-2 text-xs font-semibold text-zinc-500">{t('leads.offer.title')}</p>
+      {o && !editing && (
+        <div className="rounded-xl border border-line">
+          <ul className="divide-y divide-line">
+            {o.items.map((i) => (
+              <li key={i.serviceId} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                <span className="min-w-0 truncate text-zinc-800">{name(i)}{i.qty > 1 ? ` × ${i.qty}` : ''}</span>
+                <span className="tabular-nums text-zinc-600">{fmt.money(i.price * i.qty)}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="space-y-1 border-t border-line px-3 py-2.5 text-sm">
+            <p className="flex justify-between"><span className="text-zinc-500">{t('leads.offer.total')}</span><span className="font-semibold tabular-nums">{fmt.money(o.total)}</span></p>
+            <p className="flex justify-between"><span className="text-zinc-500">{t('leads.offer.deposit')}</span><span className="font-semibold tabular-nums text-brand-700">{fmt.money(o.deposit)}</span></p>
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-xs text-zinc-500">
+              <Link to={`/orders?open=${o.orderId}`} className="text-brand-700 hover:underline">{t('leads.offer.order', { n: o.number })}</Link>
+              {o.invoice && <Link to="/invoices" className="text-brand-700 hover:underline" dir="ltr">{o.invoice.number}</Link>}
+              {row.paidAt ? <span className="inline-flex items-center gap-1 font-medium text-emerald-700"><CheckCircle2 className="size-3.5" />{t('leads.offer.paid', { when: fmt.dateTime(row.paidAt) })}</span>
+                : o.status === 'CANCELLED' ? <span>{t('leads.offer.cancelled')}</span>
+                : !o.hasPayLink ? <span className="text-amber-700">{t('leads.offer.noLink')}</span>
+                : <span>{t('leads.offer.waiting', { when: fmt.dateTime(row.offerSentAt!) })}</span>}
+            </p>
+          </div>
+        </div>
+      )}
+      {!o && !editing && <p className="text-sm text-zinc-500">{row.paidAt ? '' : t('leads.offer.none')}</p>}
+
+      {editing && (
+        <div className="rounded-xl border border-line">
+          {menu.isLoading ? <SkeletonRows rows={3} /> : menu.isError ? <ErrorState onRetry={() => void menu.refetch()} /> : (
+            <ul className="max-h-64 divide-y divide-line overflow-y-auto">
+              {(menu.data?.items ?? []).filter((m) => m.active).map((m) => {
+                const n = qty[m.id] ?? 0;
+                return (
+                  <li key={m.id} className="flex items-center gap-3 px-3 py-2 text-sm">
+                    <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
+                      <input type="checkbox" className="size-4 accent-brand-600" checked={n > 0} onChange={(e) => set(m.id, e.target.checked ? 1 : 0)} />
+                      <span className="min-w-0 truncate text-zinc-800">{name(m)}</span>
+                    </label>
+                    {n > 0 && (
+                      <span className="flex items-center gap-1">
+                        <button type="button" aria-label="-" onClick={() => set(m.id, n - 1)} className="rounded-md p-1 text-zinc-500 hover:bg-zinc-100"><Minus className="size-3.5" /></button>
+                        <span className="w-5 text-center tabular-nums">{n}</span>
+                        <button type="button" aria-label="+" onClick={() => set(m.id, n + 1)} className="rounded-md p-1 text-zinc-500 hover:bg-zinc-100"><Plus className="size-3.5" /></button>
+                      </span>
+                    )}
+                    <span className="w-24 text-end tabular-nums text-zinc-600">{fmt.money(unitPrice(m) * Math.max(1, n))}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-3 py-2.5">
+            <p className="text-sm text-zinc-600">{t('leads.offer.total')}: <b className="tabular-nums text-zinc-900">{fmt.money(total)}</b> · {t('leads.offer.deposit')}: <b className="tabular-nums text-brand-700">{fmt.money(deposit)}</b></p>
+            <div className="flex gap-2">
+              {o && <Button variant="secondary" size="sm" onClick={() => setEditing(false)}>{t('common.cancel')}</Button>}
+              <Button size="sm" loading={send.isPending} disabled={!picked.length || total <= 0} onClick={() => send.mutate(undefined)}><Send className="size-3.5 rtl:-scale-x-100" />{o ? t('leads.offer.resend') : t('leads.offer.send')}</Button>
+            </div>
+          </div>
+          {!nomod && <p className="border-t border-line px-3 py-2 text-xs text-amber-700">{t('leads.offer.nomodMissing')}</p>}
+          {o && <p className="border-t border-line px-3 py-2 text-xs text-zinc-500">{t('leads.offer.replaceHint')}</p>}
+        </div>
+      )}
+
+      <div className="mt-2 flex flex-wrap gap-2">
+        {o && !editing && row.canOffer && <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>{t('leads.offer.change')}</Button>}
+        {row.paidAt && row.hasPortalAccount && <Button variant="secondary" size="sm" loading={portal.isPending} onClick={() => portal.mutate(undefined)}>{t('leads.offer.portalLink')}</Button>}
+        {row.paidAt && !row.hasPortalAccount && <p className="text-xs text-amber-700">{t('leads.offer.noPortal')}</p>}
+      </div>
+    </div>
+  );
+}
+
+function LeadModal({ row, nomod, onClose }: { row: LeadRow; nomod: boolean; onClose: () => void }) {
   const { t, label, fmt } = useI18n();
   const [stage, setStage] = useState<Stage>(row.stage);
   const [replyOpen, setReplyOpen] = useState(false);
@@ -113,6 +251,8 @@ function LeadModal({ row, onClose }: { row: LeadRow; onClose: () => void }) {
           </Select>
         )}</Field>
 
+        {(row.canOffer || row.offer || row.paidAt) && <OfferSection row={row} nomod={nomod} onSent={onClose} />}
+
         <div>
           <p className="mb-2 text-xs font-semibold text-zinc-500">{t('leads.messages')}</p>
           <MessageList messages={row.messages} />
@@ -142,7 +282,8 @@ export function LeadsPage() {
   const [stage, setStage] = useState<'ALL' | Stage>('ALL');
   const [page, setPage] = useState(1);
   const [openId, setOpenId] = useState<string | null>(null);
-  const list = useApi<ListResponse>('/leads', { stage: stage === 'ALL' ? undefined : stage, page });
+  const [days, setDays] = useState(90);
+  const list = useApi<ListResponse>('/leads', { stage: stage === 'ALL' ? undefined : stage, page, days }, { keepPrevious: true });
   const opened = list.data?.items.find((r) => r.id === openId) ?? null;
   const count = (s: Stage) => list.data?.byStage[s] || undefined;
 
@@ -150,6 +291,7 @@ export function LeadsPage() {
     <div className="space-y-6">
       <PageHeader title={t('leads.title')} subtitle={t('leads.subtitle')} />
       {list.data && <SetupNotice setup={list.data.setup} />}
+      {list.data && <FunnelCard funnel={list.data.funnel} days={days} onDays={setDays} />}
       <Tabs<'ALL' | Stage> value={stage} onChange={(s) => { setStage(s); setPage(1); }}
         tabs={[{ id: 'ALL', label: t('leads.all') }, ...STAGES.map((s) => ({ id: s, label: label('leadStage', s), count: count(s) }))]} />
       <Card className="overflow-hidden">
@@ -195,7 +337,7 @@ export function LeadsPage() {
           </>
         )}
       </Card>
-      {opened && <LeadModal key={opened.id + opened.stage + (opened.repliedAt ?? '')} row={opened} onClose={() => { setOpenId(null); void list.refetch(); }} />}
+      {opened && <LeadModal key={opened.id + opened.stage + (opened.repliedAt ?? '') + (opened.offer?.orderId ?? '')} row={opened} nomod={list.data?.setup.nomod ?? false} onClose={() => { setOpenId(null); void list.refetch(); }} />}
     </div>
   );
 }

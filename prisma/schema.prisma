@@ -313,6 +313,10 @@ model Client {
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 
+  // the registration form a new client fills in the portal after paying (client machine step 3)
+  intake   String? // JSON: business, services, goal, budget, access
+  intakeAt DateTime?
+
   // ── CRM (phase 2) ──
   industry          String?
   website           String?
@@ -487,6 +491,7 @@ model User {
   tasksReviewing2   Task[]         @relation("TaskReviewer2")
   expensesCreated   Expense[]      @relation("ExpenseCreator")
   expensesFor       Expense[]      @relation("ExpenseMember")
+  tokens            UserToken[]
 
   @@index([role])
   @@index([clientId])
@@ -2106,6 +2111,13 @@ model Lead {
   followUpStoppedAt DateTime?
   stopReason        String? // BOOKED | REPLIED | OPTED_OUT | STAGE | STAFF | FINISHED
 
+  // offer and payment (client machine step 3)
+  orderId      String?   @unique // the ServiceOrder whose first 50% the lead pays
+  invoiceId    String? // the deposit invoice in the invoices section
+  offerSentAt  DateTime?
+  paidAt       DateTime? // first 50% paid: the lead became a client (WON)
+  portalUserId String? // the CLIENT account made for them on payment
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -2126,6 +2138,9 @@ enum LeadMessageStep {
   F4 // day 14: spots left this month
   F5 // day 30: closing the file
   BOOKED // the meeting is booked
+  INVOICE // the offer: services, total and the 50% payment link
+  INVOICE_REMINDER // 24 hours later, still unpaid
+  PORTAL // paid: welcome, portal login and the registration form
 }
 
 enum LeadMessageStatus {
@@ -2149,4 +2164,20 @@ model LeadMessage {
 
   @@unique([leadId, step, channel])
   @@index([createdAt])
+}
+
+// A one-time link sent by email: SET_PASSWORD lets a new portal client choose their password (client machine step 3).
+// Only a hash of the token is stored.
+model UserToken {
+  id        String    @id @default(cuid())
+  userId    String
+  purpose   String // SET_PASSWORD
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }

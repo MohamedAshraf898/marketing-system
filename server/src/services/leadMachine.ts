@@ -9,7 +9,7 @@
 import type { Lead, LeadMessageStep } from '@prisma/client';
 import { prisma } from '../db';
 import { sendTemplate, waIdOf, whatsappConfigured } from '../integrations/whatsapp';
-import { bookSuffix, copyFor, emailHtml, type Copy, type Step, type Story } from './leadCopy';
+import { bookSuffix, copyFor, emailHtml, type Copy, type CopyInput, type Step, type Story } from './leadCopy';
 import { notify } from './notifications';
 
 const env = process.env;
@@ -27,7 +27,7 @@ export const FOLLOW_UPS: { step: Step; after: number }[] = [
 export const DEFER_AFTER = 33 * DAY;
 
 const landingUrl = () => (env.LANDING_URL?.trim() || 'https://mohamedashraf898.github.io/New-Era').replace(/\/+$/, '');
-const apiUrl = () => (env.APP_URL?.trim() || 'https://system.ogoperation.com').replace(/\/+$/, '');
+export const apiUrl = () => (env.APP_URL?.trim() || 'https://system.ogoperation.com').replace(/\/+$/, '');
 export const bookUrl = (l: Pick<Lead, 'token' | 'locale'>) => `${landingUrl()}/thanks.html${bookSuffix(l.token, l.locale)}`;
 export const stopUrl = (l: Pick<Lead, 'token'>) => `${apiUrl()}/api/m/stop/${encodeURIComponent(l.token)}`;
 
@@ -104,7 +104,7 @@ const record = (id: string, r: { ok: true; id: string | null } | { ok: false; re
   });
 
 /** Sends one step on both channels (each at most once ever). Never throws. */
-export async function sendStep(lead: Lead, step: Step, now = new Date()): Promise<void> {
+export async function sendStep(lead: Lead, step: Step, now = new Date(), extra: Partial<CopyInput> = {}): Promise<void> {
   try {
     const am = lead.accountManagerId ? await prisma.user.findUnique({ where: { id: lead.accountManagerId }, select: { email: true } }) : null;
     const copy = copyFor(step, {
@@ -118,6 +118,8 @@ export async function sendStep(lead: Lead, step: Step, now = new Date()): Promis
       pricingUrl: env.LEAD_PRICING_URL?.trim() || null,
       slotsLeft: step === 'F4' ? await slotsLeft(now) : null,
       meetingAt: lead.meetingAt,
+      email: lead.email,
+      ...extra,
     }, lead.token);
 
     const email = await claim(lead.id, step, 'EMAIL');

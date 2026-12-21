@@ -1,0 +1,22 @@
+// The new client's "choose your password" page and registration form (client machine step 3).
+export const intakeEn = {
+  'nav.intake': 'Registration form',
+  'setPassword.title': 'Welcome, {name}', 'setPassword.subtitle': 'Choose a password for your Operation Gen portal. You will use it with this email.',
+  'setPassword.password': 'New password', 'setPassword.hint': 'At least 8 characters, with letters and numbers.', 'setPassword.confirm': 'Type it again',
+  'setPassword.mismatch': 'The two passwords are not the same.', 'setPassword.submit': 'Save and open my portal', 'setPassword.badTitle': 'This link does not work',
+  'error.LINK_EXPIRED': 'This link has expired or was already used. Ask your account manager for a new one.',
+  'intake.title': 'Registration form', 'intake.subtitle': 'A few details so we can start right. Your account manager will reach out to set the kickoff meeting within 48 hours.',
+  'intake.sentAt': 'Sent {when}. You can still update it.', 'intake.saved': 'Saved. Thank you!',
+  'intake.details': 'Your details', 'intake.companyName': 'Company / brand name', 'intake.contactName': 'Contact person', 'intake.contactPhone': 'Contact phone (WhatsApp)',
+  'intake.city': 'City', 'intake.website': 'Website or store link', 'intake.instagram': 'Instagram account',
+  'intake.servicesTitle': 'Services and goal', 'intake.services': 'What do you expect from these services?', 'intake.goal': 'Your main goal for the next 3 months',
+  'intake.goalHint': 'For example: double online sales, or 300 leads a month', 'intake.budget': 'Monthly ad budget (AED)', 'intake.target': 'Monthly sales target (AED)',
+  'intake.accessTitle': 'Access we need', 'intake.accessHint': 'Tick what you have already given us. Your account manager will send the steps for the rest.',
+  'intake.access.metaBusiness': 'Meta Business Manager', 'intake.access.adAccount': 'Ad account', 'intake.access.instagram': 'Instagram / Facebook pages',
+  'intake.access.store': 'Store or website admin', 'intake.access.analytics': 'Google Analytics / Tag Manager',
+  'intake.accessNotes': 'Notes on access (optional)', 'intake.notes': 'Anything else we should know (optional)',
+  'intake.submit': 'Send the form', 'intake.update': 'Update the form',
+  'notif.LEAD_PAID': '{brand} paid the first 50%: they are now a client. Set the kickoff meeting within 48 hours',
+  'notif.CLIENT_INTAKE_SENT': '{brand} sent the registration form', 'notif.CLIENT_INTAKE_UPDATED': '{brand} updated the registration form',
+  'crm.onb.title.kickoff48': 'Kickoff meeting within 48 hours of payment',
+} as const;

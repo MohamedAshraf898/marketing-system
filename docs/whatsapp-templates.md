@@ -1,7 +1,7 @@
 # WhatsApp templates for the website leads (client machine)
 
 WhatsApp Business only lets a business start a conversation with a **template Meta approved beforehand**. These are the
-seven templates the system sends (`server/src/services/leadCopy.ts`). Create each one in
+ten templates the system sends (`server/src/services/leadCopy.ts`). Create each one in
 **WhatsApp Manager → Message templates → Create template**, in **both languages** (Arabic `ar` and English `en`),
 with **exactly the name, variables and buttons below**. The system sends only the variables; the text lives in Meta.
 
@@ -23,6 +23,17 @@ Example value for the review: `?t=example&lang=ar`. When the landing page moves 
 | 5 | `og_f4_spots` | Marketing | day 14 |
 | 6 | `og_f5_close` | Marketing | day 30 |
 | 7 | `og_booked` | Utility | the meeting is booked |
+| 8 | `og_invoice` | Utility | the offer after the diagnosis meeting (50% payment link) |
+| 9 | `og_invoice_reminder` | Utility | 24 hours later, still unpaid |
+| 10 | `og_portal` | Utility | the first payment arrived (portal + registration form) |
+
+Payment button (`og_invoice`, `og_invoice_reminder`): type **Visit website**, URL type **Dynamic**:
+
+```
+https://system.ogoperation.com/api/m/pay/{{1}}
+```
+
+Example value for the review: `example`. The system sends the lead's token; the page forwards to the current Nomod checkout.
 
 ---
 
@@ -125,6 +136,47 @@ Hi {{1}}, your diagnosis meeting is booked: {{2}} (UAE time).
 Have your account or site link ready. See you in the meeting.
 ```
 
+### 8. `og_invoice`
+Variables: `{{1}}` first name · `{{2}}` brand · `{{3}}` the first payment (e.g. «1,375 درهم»). Button: payment (dynamic), «ادفع الدفعة الأولى» / "Pay the first 50%".
+
+**ar**
+```
+أهلًا {{1}}، عرض {{2}} جاهز حسب ما اتفقنا عليه في الاجتماع.
+الدفعة الأولى 50%: {{3}}، والباقي بعد ما نبدأ. التفاصيل في إيميلك.
+```
+**en**
+```
+Hi {{1}}, {{2}}'s offer is ready, as we agreed in the meeting.
+First payment, 50%: {{3}}; the rest once we start. The details are in your email.
+```
+
+### 9. `og_invoice_reminder`
+Variables: `{{1}}` first name · `{{2}}` brand · `{{3}}` the first payment. Button: payment (dynamic), «ادفع» / "Pay".
+
+**ar**
+```
+أهلًا {{1}}، الدفعة الأولى لعرض {{2}} ({{3}}) ما زالت بانتظارك. أول ما تصل نبدأ التجهيز.
+```
+**en**
+```
+Hi {{1}}, the first payment for {{2}} ({{3}}) is still waiting. As soon as it arrives we start getting ready.
+```
+
+### 10. `og_portal`
+Variables: `{{1}}` first name · `{{2}}` brand · `{{3}}` the email the portal link went to. No button (the one-time
+password link goes by email only).
+
+**ar**
+```
+أهلًا {{1}}، وصلت الدفعة الأولى و{{2}} صار رسميًا معنا 🎉
+أرسلنا رابط بوابتك وفورم التسجيل إلى {{3}}. مدير حسابك يتواصل معك لتحديد اجتماع البداية خلال 48 ساعة.
+```
+**en**
+```
+Hi {{1}}, your first payment arrived and {{2}} is officially with us 🎉
+We sent your portal link and the registration form to {{3}}. Your account manager will reach out to set the kickoff meeting within 48 hours.
+```
+
 ---
 
 ## Settings (Cloudflare secrets / vars on the `famolya` Worker)
@@ -143,6 +195,7 @@ Have your account or site link ready. See you in the meeting.
 | `LEAD_OBJECTION_VIDEO_URL` | Omar's one-minute video | day 7 |
 | `LEAD_PRICING_URL` | the prices page (else the email button books) | day 7 email |
 | `LEAD_MONTHLY_SLOTS` | new clients a month (the system subtracts this month's paid leads) | day 14 |
+| `NOMOD_API_KEY` (secret) + `NOMOD_WEBHOOK_SECRET` (secret) | Nomod; webhook URL `https://system.ogoperation.com/api/nomod/webhook` | the offer's 50% link, payment confirmed by itself |
 
 Webhook (Meta app → WhatsApp → Configuration): callback URL `https://system.ogoperation.com/api/m/whatsapp`,
 verify token = `WHATSAPP_VERIFY_TOKEN`, subscribe to **messages**.

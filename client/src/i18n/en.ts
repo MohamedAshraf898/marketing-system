@@ -20,6 +20,7 @@ import { clientHomeEn } from './p2/clientHome.en';
 import { teamDaysEn } from './p2/teamDays.en';
 import { complaintsEn } from './p2/complaints.en';
 import { leadsEn } from './p2/leads.en';
+import { intakeEn } from './p2/intake.en';
 import { catalogTasksEn } from './p2/catalogTasks.en';
 import { catalogCapacityEn } from './p2/catalogCapacity.en';
 import { catalogPortalEn } from './p2/catalogPortal.en';
@@ -46,6 +47,7 @@ export const en = {
   ...teamDaysEn,
   ...complaintsEn,
   ...leadsEn,
+  ...intakeEn,
   ...catalogTasksEn,
   ...catalogCapacityEn,
   ...catalogPortalEn,

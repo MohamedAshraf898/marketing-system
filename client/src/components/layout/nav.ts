@@ -10,7 +10,7 @@ import { defaultPermissionsFor } from '@shared/permissions';
 import type { TKey } from '@/i18n';
 
 /** `perm`: staff need this permission to see the item (UI only - the API enforces it). CLIENT users ignore `perm`. */
-export interface NavItem { to: string; icon: LucideIcon; label: TKey; end?: boolean; perm?: string; anyPerm?: string[]; roles?: Role[]; ecommerceClient?: boolean }
+export interface NavItem { to: string; icon: LucideIcon; label: TKey; end?: boolean; perm?: string; anyPerm?: string[]; roles?: Role[]; ecommerceClient?: boolean; onboardingClient?: boolean }
 export interface NavSection { title?: TKey; items: NavItem[] }
 
 const I = (to: string, icon: LucideIcon, label: TKey, extra: Partial<NavItem> = {}): NavItem => ({ to, icon, label, ...extra });
@@ -51,6 +51,7 @@ const performance = I('/performance', TrendingUp, 'nav.performance', { perm: 'pe
 const chat = I('/chat', MessagesSquare, 'nav.chat'); // catalogChat: client <-> agency chat (unread badge in AppShell)
 const teamChat = I('/team-chat', MessageCircleMore, 'nav.teamChat', { roles: ['ADMIN', 'TEAM'] }); // teamChat: internal staff chat (unread badge in AppShell)
 const profit = I('/profit', Calculator, 'nav.profit', { anyPerm: ['profit.view', 'shopify.view'] });
+const clientIntake = I('/welcome', ClipboardCheck, 'nav.intake', { onboardingClient: true }); // the registration form: new clients (ONBOARDING) only
 const clientProfit = I('/profit', Calculator, 'nav.profit', { ecommerceClient: true }); // CLIENT users with an e-commerce store only
 const accounting = I('/accounting', Calculator, 'nav.accounting', { anyPerm: ['profit.view', 'expenses.view', 'budgets.manage'] });
 const myRequests = I('/my-requests', Inbox, 'nav.myRequests', { roles: ['TEAM'] });
@@ -141,7 +142,7 @@ function mergedJobMenu(roles: JobRole[]): NavSection[] {
 }
 
 /** Sidebar sections for a role; `can` filters staff items by permission. */
-export function navSections(role: Role, can: (perm: string) => boolean, jobRoles: JobRole[] = [], permissions?: string[], client?: { businessModel?: string | null; hasShopify?: boolean } | null): NavSection[] {
+export function navSections(role: Role, can: (perm: string) => boolean, jobRoles: JobRole[] = [], permissions?: string[], client?: { businessModel?: string | null; hasShopify?: boolean; status?: string } | null): NavSection[] {
   let sections: NavSection[];
   if (isExecutor(role, jobRoles)) {
     // executors: only their daily tools, plus any page an administrator granted on purpose (beyond the job role's defaults)
@@ -151,7 +152,7 @@ export function navSections(role: Role, can: (perm: string) => boolean, jobRoles
     sections = [...EXECUTOR_MENU, ...(extra.length ? [{ title: 'nav.section.more' as TKey, items: extra }] : [])];
   } else sections =
     role === 'CLIENT'
-      ? [{ items: [dashboard, chat, clientMeta, clientShopify, clientProfit, projects, clientTasks, campaigns, content, approvals, requests, calendar, reports, files, contracts, invoices, serviceMenu, serviceOrders] }]
+      ? [{ items: [dashboard, clientIntake, chat, clientMeta, clientShopify, clientProfit, projects, clientTasks, campaigns, content, approvals, requests, calendar, reports, files, contracts, invoices, serviceMenu, serviceOrders] }]
       : role === 'TEAM' && jobRoles.length
         ? mergedJobMenu(jobRoles)
         : [
@@ -185,7 +186,8 @@ export function navSections(role: Role, can: (perm: string) => boolean, jobRoles
     if (withBook && !withBook.items.some((i) => i.to === complaints.to)) sections = sections.map((s) => (s === withBook ? { ...s, items: [...s.items, complaints] } : s));
   }
   const ecommerce = !!client?.hasShopify && (!client.businessModel || client.businessModel === 'ECOMMERCE');
-  const allowed = (i: NavItem) => (role === 'CLIENT' && (!i.ecommerceClient || ecommerce)) || (role !== 'CLIENT' && (!i.perm || can(i.perm)) && (!i.anyPerm || i.anyPerm.some((p) => can(p))));
+  const onboardingNow = client?.status === 'ONBOARDING';
+  const allowed = (i: NavItem) => (role === 'CLIENT' && (!i.ecommerceClient || ecommerce) && (!i.onboardingClient || onboardingNow)) || (role !== 'CLIENT' && (!i.perm || can(i.perm)) && (!i.anyPerm || i.anyPerm.some((p) => can(p))));
   return sections
     .map((s) => ({ ...s, items: s.items.filter((i) => (!i.roles || i.roles.includes(role)) && allowed(i)) }))
     .filter((s) => s.items.length > 0);

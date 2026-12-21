@@ -8,6 +8,7 @@ const KEYS: Record<string, TKey> = {
   'Brand assets received': 'crm.onb.title.brandAssets',
   'Social media access': 'crm.onb.title.socialAccess',
   'Kickoff meeting completed': 'crm.onb.title.kickoff',
+  'Kickoff meeting within 48 hours of payment': 'crm.onb.title.kickoff48',
   'First campaign planned': 'crm.onb.title.firstCampaign',
   'First deliverable approved': 'crm.onb.title.firstDeliverable',
 };

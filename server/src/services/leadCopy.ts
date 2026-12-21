@@ -10,7 +10,8 @@
 //   LEAD_MONTHLY_SLOTS        new clients a month (day 14 counts what is left: skipped without it or when none are left)
 //   LEAD_STORIES              success stories as JSON (day 3 picks one by field and problem: skipped without a match)
 
-export type Step = 'WELCOME' | 'F1' | 'F2' | 'F3' | 'F4' | 'F5' | 'BOOKED';
+export type Step = 'WELCOME' | 'F1' | 'F2' | 'F3' | 'F4' | 'F5' | 'BOOKED' | 'INVOICE' | 'INVOICE_REMINDER' | 'PORTAL';
+export type OfferLine = { name: string; amount: number };
 export type Story = { industries?: string[]; problems?: string[]; ar: string; en: string };
 
 export interface CopyInput {
@@ -24,6 +25,9 @@ export interface CopyInput {
   pricingUrl?: string | null;
   slotsLeft?: number | null;
   meetingAt?: Date | null;
+  offer?: { lines: OfferLine[]; total: number; deposit: number; payUrl: string | null } | null; // payUrl: our /api/m/pay/:token redirect (null: no Nomod link)
+  portalUrl?: string | null; // the one-time "choose your password" link (email only)
+  email?: string;
 }
 
 export interface Copy {
@@ -36,6 +40,7 @@ export interface Copy {
 }
 
 const ar = (l: string) => l === 'ar';
+export const money = (n: number, l: string) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${ar(l) ? 'درهم' : 'AED'}`;
 const sign = (l: string) => (ar(l) ? 'عمر، أوبريشن جين' : 'Omar, Operation Gen');
 const whenText = (d: Date, l: string) =>
   new Intl.DateTimeFormat(ar(l) ? 'ar-AE' : 'en-GB', { timeZone: 'Asia/Dubai', weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }).format(d);
@@ -118,6 +123,40 @@ export function copyFor(step: Step, i: CopyInput, token: string): Copy | { skip:
         foot,
         wa: { template: 'og_f5_close', params: [i.firstName] },
       };
+    case 'INVOICE':
+    case 'INVOICE_REMINDER': {
+      const o = i.offer;
+      if (!o) return { skip: 'NO_OFFER' };
+      if (!o.payUrl) return { skip: 'NO_PAYMENT_LINK' };
+      const dep = money(o.deposit, i.locale);
+      const first = step === 'INVOICE';
+      const lines = o.lines.map((l) => `• ${l.name}: ${money(l.amount, i.locale)}`);
+      return {
+        subject: first ? (A ? `عرض ${i.brand} جاهز` : `${i.brand}'s offer is ready`) : (A ? `تذكير: الدفعة الأولى لعرض ${i.brand}` : `Reminder: the first payment for ${i.brand}`),
+        lines: first
+          ? (A
+            ? [`أهلًا ${i.firstName}،`, `عرض ${i.brand} جاهز، حسب ما اتفقنا عليه في الاجتماع:`, ...lines, `الإجمالي: ${money(o.total, i.locale)}. الدفعة الأولى 50%: ${dep}، والباقي بعد ما نبدأ.`]
+            : [`Hi ${i.firstName},`, `${i.brand}'s offer is ready, as we agreed in the meeting:`, ...lines, `Total: ${money(o.total, i.locale)}. First payment, 50%: ${dep}; the rest once we start.`])
+          : (A
+            ? [`أهلًا ${i.firstName}،`, `الدفعة الأولى لعرض ${i.brand} (${dep}) ما زالت بانتظارك. أول ما تصل نبدأ التجهيز.`]
+            : [`Hi ${i.firstName},`, `The first payment for ${i.brand} (${dep}) is still waiting. As soon as it arrives we start getting ready.`]),
+        button: { url: o.payUrl, label: A ? `ادفع الدفعة الأولى (${dep})` : `Pay the first 50% (${dep})` },
+        foot,
+        wa: { template: first ? 'og_invoice' : 'og_invoice_reminder', params: [i.firstName, i.brand, dep], button: encodeURIComponent(token) },
+      };
+    }
+    case 'PORTAL': {
+      if (!i.portalUrl) return { skip: 'NO_PORTAL_ACCOUNT' };
+      return {
+        subject: A ? `أهلًا بك في أوبريشن جين يا ${i.firstName}` : `Welcome to Operation Gen, ${i.firstName}`,
+        lines: A
+          ? [`أهلًا ${i.firstName}،`, `وصلت الدفعة الأولى، و${i.brand} صار رسميًا معنا.`, '1. ادخل على بوابتك واختر كلمة السر (الرابط صالح 7 أيام).', '2. كمّل فورم التسجيل: البيانات، الخدمات، الهدف، الميزانية والصلاحيات.', '3. مدير حسابك يتواصل معك لتحديد اجتماع البداية خلال 48 ساعة.']
+          : [`Hi ${i.firstName},`, `Your first payment arrived and ${i.brand} is officially with us.`, '1. Open your portal and choose your password (the link works for 7 days).', '2. Fill in the registration form: details, services, goal, budget and access.', '3. Your account manager will reach out to set the kickoff meeting within 48 hours.'],
+        button: { url: i.portalUrl, label: A ? 'ادخل على البوابة' : 'Open your portal' },
+        foot,
+        wa: { template: 'og_portal', params: [i.firstName, i.brand, i.email ?? ''] },
+      };
+    }
     case 'BOOKED': {
       const when = i.meetingAt ? whenText(i.meetingAt, i.locale) : null;
       return {

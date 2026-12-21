@@ -1,6 +1,8 @@
 // leadMessagesRouter -> /api/m   (no session, no origin check: opened from emails and called by Meta)
 //   GET  /stop/:token   the "stop these messages" link in every lead email: a page with one button
 //   POST /stop/:token   that button, and mail apps' one-click unsubscribe (List-Unsubscribe-Post): stops the follow-ups
+//   GET  /pay/:token    the offer's pay button: sends the lead to the Nomod checkout for the first 50%; Nomod sends
+//                       them back here (?done=1 checks the payment, ?failed=1 offers to try again); paid: a thank-you page
 //   GET  /whatsapp      Meta's webhook check (hub.challenge), answered only with our WHATSAPP_VERIFY_TOKEN
 //   POST /whatsapp      Meta's webhook: a lead's reply stops their follow-ups and tells the account manager to call;
 //                       a failed delivery is written on its message. Signed with WHATSAPP_APP_SECRET (checked).
@@ -8,7 +10,11 @@ import { Router, type Response } from 'express';
 import { prisma } from '../db';
 import { asyncHandler } from '../lib/http';
 import { validWebhookSignature } from '../integrations/whatsapp';
+import { nomodEnabled, paidChargeForLink } from '../integrations/nomod';
 import { markReplied, stopFollowUps } from '../services/leadMachine';
+import { money } from '../services/leadCopy';
+import { splitTotal } from '../services/orderPricing';
+import { recordPaid } from './catalog';
 
 export const leadMessagesRouter = Router();
 
@@ -47,6 +53,37 @@ leadMessagesRouter.post('/stop/:token', asyncHandler(async (req, res) => {
   if (!l.optedOutAt) await prisma.lead.update({ where: { id: l.id }, data: { optedOutAt: now } });
   await stopFollowUps(l.id, 'OPTED_OUT', now);
   page(res, 200, loc, ar ? 'أوقفنا الرسائل' : 'Messages stopped', `<p style="color:#52525b">${ar ? 'لن تصلك رسائل أخرى منا عن هذا الطلب.' : 'You will not get more messages from us about this request.'}</p>`);
+}));
+
+const btn = (href: string, label: string) =>
+  `<a href="${esc(href)}" style="display:inline-block;background:#e11d2e;color:#fff;text-decoration:none;border-radius:12px;padding:12px 24px;font-size:15px;font-weight:700">${esc(label)}</a>`;
+
+leadMessagesRouter.get('/pay/:token', asyncHandler(async (req, res) => {
+  const l = await lead(req.params.token);
+  const loc = l?.locale ?? 'ar';
+  const ar = loc === 'ar';
+  const order = l?.orderId ? await prisma.serviceOrder.findUnique({ where: { id: l.orderId } }) : null;
+  if (!l || !order) return page(res, 404, loc, ar ? 'الرابط غير صحيح' : 'This link is not valid', '');
+  const paidPage = () => page(res, 200, loc, ar ? 'وصلت الدفعة، شكرًا لك' : 'Payment received, thank you',
+    `<p style="color:#52525b;line-height:1.7">${ar ? 'أرسلنا لك رسالة فيها رابط بوابتك وفورم التسجيل. مدير حسابك يتواصل معك لتحديد اجتماع البداية خلال 48 ساعة.' : 'We sent you a message with your portal link and the registration form. Your account manager will reach out to set the kickoff meeting within 48 hours.'}</p>`);
+  if (l.paidAt || order.depositPaidAt) return paidPage();
+  if (order.status !== 'AWAITING_DEPOSIT' || !order.depositLink) {
+    return page(res, 410, loc, ar ? 'هذا العرض لم يعد متاحًا' : 'This offer is no longer open', `<p style="color:#52525b">${ar ? 'تواصل مع مدير حسابك وسيرسل لك العرض الحالي.' : 'Contact your account manager for the current offer.'}</p>`);
+  }
+  const linkId = order.depositRef?.startsWith('nomod:') ? order.depositRef.slice(6).split(':')[0] : null;
+  if (req.query.done === '1' && linkId && nomodEnabled()) {
+    // back from the checkout: ask Nomod now instead of waiting for the webhook
+    const charge = await paidChargeForLink(linkId).catch(() => null);
+    if (charge && (await recordPaid(order.id, 'deposit', `nomod:${linkId}:${charge}`, null, req.ip ?? null))) return paidPage();
+    return page(res, 200, loc, ar ? 'نتأكد من الدفعة' : 'Checking your payment',
+      `<p style="color:#52525b;line-height:1.7">${ar ? 'لو أتممت الدفع، ستصلك رسالة التأكيد خلال دقائق.' : 'If you completed the payment, the confirmation will reach you within minutes.'}</p>`);
+  }
+  const dep = money(splitTotal(order.total).deposit, loc);
+  if (req.query.failed === '1') {
+    return page(res, 200, loc, ar ? 'لم تكتمل عملية الدفع' : 'The payment did not go through',
+      `<p style="color:#52525b;line-height:1.7">${ar ? 'لم يُخصم أي مبلغ. يمكنك المحاولة مرة أخرى.' : 'Nothing was charged. You can try again.'}</p>${btn(`./${encodeURIComponent(l.token)}`, ar ? `ادفع ${dep}` : `Pay ${dep}`)}`);
+  }
+  res.setHeader('Cache-Control', 'no-store').redirect(302, order.depositLink);
 }));
 
 leadMessagesRouter.get('/whatsapp', (req, res) => {

@@ -23,6 +23,8 @@ import { DeliverablesPage } from './pages/deliverables/DeliverablesPage';
 import { FilesPage } from './pages/files/FilesPage';
 import { InvoicesPage } from './pages/invoices/InvoicesPage';
 import { LoginPage } from './pages/LoginPage';
+import { SetPasswordPage } from '@/pages/SetPasswordPage';
+import { IntakePage } from '@/pages/portal/IntakePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { NotificationsPage } from './pages/NotificationsPage';
 import { OnboardingPage } from './pages/onboarding/OnboardingPage';
@@ -110,6 +112,7 @@ export function App() {
     <BrandingProvider>
     <Routes>
       <Route path="/login" element={loading ? <FullScreenSpinner /> : user ? <Navigate to="/" replace /> : <LoginPage />} />
+      <Route path="/set-password" element={<SetPasswordPage />} />
       <Route element={<RequireAuth />}>
         <Route index element={<Home />} />
         <Route path="clients" element={<Needs perm="clients.view"><ClientsPage /></Needs>} />
@@ -157,6 +160,7 @@ export function App() {
         <Route path="team-chat" element={<Only roles={['ADMIN', 'TEAM']}><TeamChatPage /></Only>} />
         <Route path="menu" element={<MenuPage />} />
         <Route path="orders" element={<OrdersPage />} />
+        <Route path="welcome" element={<Only roles={['CLIENT']}><IntakePage /></Only>} />
         <Route path="audit-log" element={<Only roles={['ADMIN']}><AuditLogPage /></Only>} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<NotFoundPage />} />

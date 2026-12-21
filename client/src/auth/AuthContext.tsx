@@ -9,6 +9,8 @@ interface AuthValue {
   config: AppConfig | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<Me>;
+  /** Uses a sign-in the API already made (the "choose your password" link answers like /auth/login). */
+  adopt: (res: MeResponse) => void;
   logout: () => Promise<void>;
   updateLocale: (l: 'en' | 'ar') => void;
   refresh: () => Promise<void>;
@@ -63,6 +65,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return res.user;
   }, [qc]);
 
+  const adopt = useCallback((res: MeResponse) => {
+    qc.removeQueries({ queryKey: ['api'] });
+    qc.setQueryData(ME_KEY, res);
+  }, [qc]);
+
   const logout = useCallback(async () => {
     try { await api.post('/auth/logout'); } catch { /* already signed out */ }
     qc.setQueryData(ME_KEY, null);
@@ -79,8 +86,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const can = useCallback((permission: string) => !!data && data.user.role !== 'CLIENT' && (data.user.role === 'ADMIN' || data.user.permissions.includes(permission)), [data]);
 
   const value = useMemo<AuthValue>(
-    () => ({ user: data?.user ?? null, config: data?.config ?? null, loading: me.isLoading, login, logout, updateLocale, refresh, can }),
-    [data, me.isLoading, login, logout, updateLocale, refresh, can],
+    () => ({ user: data?.user ?? null, config: data?.config ?? null, loading: me.isLoading, login, adopt, logout, updateLocale, refresh, can }),
+    [data, me.isLoading, login, adopt, logout, updateLocale, refresh, can],
   );
   void locale;
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

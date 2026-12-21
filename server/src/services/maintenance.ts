@@ -6,6 +6,7 @@
 //   - status transitions only fire for rows that still have the old status, and
 //   - every notification is de-duplicated (same user + type + entity within 24 hours).
 import { runLeadFollowUps } from './leadMachine';
+import { runOfferReminders } from './leadOffer';
 import { taskDeadline } from './taskDue';
 import { prisma } from '../db';
 import { closePastDays } from './attendance';
@@ -23,6 +24,7 @@ const SYSTEM = { ip: null, user: null } as const;
 export interface MaintenanceResult {
   leadFollowUpsSent: number;
   leadsDeferred: number;
+  leadOfferReminders: number;
   contractsExpiring: number;
   contractsExpired: number;
   invoicesOverdue: number;
@@ -179,11 +181,12 @@ async function metaStep(r: MaintenanceResult): Promise<void> {
 }
 
 /** Capacity below half of the weekly pieces target (from Wednesday, once a week per member). Not counted in the result. */
-/** Website leads: the day 1/3/7/14/30 follow-ups (services/leadMachine.ts). */
+/** Website leads: the day 1/3/7/14/30 follow-ups (services/leadMachine.ts) and the unpaid-offer reminder (services/leadOffer.ts). */
 async function leadsStep(r: MaintenanceResult): Promise<void> {
   const out = await runLeadFollowUps();
   r.leadFollowUpsSent += out.sent;
   r.leadsDeferred += out.deferred;
+  r.leadOfferReminders += await runOfferReminders();
 }
 
 async function capacityStep(): Promise<void> {
@@ -193,7 +196,7 @@ async function capacityStep(): Promise<void> {
 let running = false;
 
 export async function runMaintenance(): Promise<MaintenanceResult> {
-  const r: MaintenanceResult = { contractsExpiring: 0, contractsExpired: 0, invoicesOverdue: 0, taskReminders: 0, tasksNotReceived: 0, attendanceDaysClosed: 0, recurringTasksCreated: 0, automationsRun: 0, metaClientsSynced: 0, shopifyStoresSynced: 0, leadFollowUpsSent: 0, leadsDeferred: 0 };
+  const r: MaintenanceResult = { contractsExpiring: 0, contractsExpired: 0, invoicesOverdue: 0, taskReminders: 0, tasksNotReceived: 0, attendanceDaysClosed: 0, recurringTasksCreated: 0, automationsRun: 0, metaClientsSynced: 0, shopifyStoresSynced: 0, leadFollowUpsSent: 0, leadsDeferred: 0, leadOfferReminders: 0 };
   if (running) return r;
   running = true;
   try {

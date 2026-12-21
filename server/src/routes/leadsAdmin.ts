@@ -4,6 +4,9 @@
 //   PATCH /:id            { stage }: moving a lead off NEW stops its follow-ups
 //   POST  /:id/replied    { text? }: they answered by email or phone; stops the follow-ups (WhatsApp replies come by themselves)
 //   POST  /:id/stop       stop the follow-ups without a reply
+//   POST  /:id/offer      { items:[{serviceId,qty}] }: after the meeting: order + 50% invoice + Nomod link, sent by email/WhatsApp
+//   POST  /:id/portal-link  paid lead: a fresh "choose your password" link (the first one lasts 7 days)
+// The list also carries the funnel: of every lead in the period, how many booked, got an offer and paid.
 // Who: administrators and operations managers see every lead; an account manager sees the leads given to them.
 import { Router, type Request } from 'express';
 import { z } from 'zod';
@@ -15,7 +18,10 @@ import { asyncHandler, idParam, pageMeta, paging, parse } from '../lib/http';
 import { audit } from '../services/audit';
 import { ctxOf } from '../lib/context';
 import { whatsappConfigured } from '../integrations/whatsapp';
+import { nomodEnabled } from '../integrations/nomod';
 import { DEFER_AFTER, FOLLOW_UPS, emailConfigured, markReplied, stopFollowUps } from '../services/leadMachine';
+import { createOffer, OFFER_STAGES, resendPortalLink } from '../services/leadOffer';
+import { splitTotal } from '../services/orderPricing';
 import { temperature } from './leads';
 
 export const leadsRouter = Router();
@@ -46,21 +52,59 @@ const setup = () => ({
   objectionVideo: !!env.LEAD_OBJECTION_VIDEO_URL?.trim(),
   pricing: !!env.LEAD_PRICING_URL?.trim(),
   slots: !!Number.parseInt(env.LEAD_MONTHLY_SLOTS ?? '', 10),
+  nomod: nomodEnabled(),
 });
+
+const FUNNEL_DAYS = [30, 90, 365] as const;
+/** Of the leads that came in the period: how many booked, met, got an offer and paid (and the same per 100 leads). */
+async function funnel(scope: Prisma.LeadWhereInput, days: number) {
+  const where: Prisma.LeadWhereInput = { ...scope, createdAt: { gte: new Date(Date.now() - days * 86400_000) } };
+  const [leads, booked, met, offered, paid, paidSum] = await Promise.all([
+    prisma.lead.count({ where }),
+    prisma.lead.count({ where: { ...where, OR: [{ bookedAt: { not: null } }, { stage: { in: ['BOOKED', 'MET', 'INVOICED', 'WON'] } }] } }),
+    prisma.lead.count({ where: { ...where, stage: { in: ['MET', 'INVOICED', 'WON'] } } }),
+    prisma.lead.count({ where: { ...where, offerSentAt: { not: null } } }),
+    prisma.lead.count({ where: { ...where, paidAt: { not: null } } }),
+    prisma.serviceOrder.aggregate({ where: { id: { in: (await prisma.lead.findMany({ where: { ...where, paidAt: { not: null }, orderId: { not: null } }, select: { orderId: true } })).map((l) => l.orderId!) } }, _sum: { total: true } }),
+  ]);
+  const per100 = (n: number) => (leads ? Math.round((n / leads) * 1000) / 10 : 0);
+  return { days, leads, booked, met, offered, paid, paidTotal: paidSum._sum.total ?? 0, per100: { booked: per100(booked), met: per100(met), offered: per100(offered), paid: per100(paid) } };
+}
+
 
 leadsRouter.get('/', asyncHandler(async (req, res) => {
   const scope = scopeOf(req);
   const stage = typeof req.query.stage === 'string' && (LEAD_STAGES as readonly string[]).includes(req.query.stage) ? (req.query.stage as LeadStage) : undefined;
   const where: Prisma.LeadWhereInput = { ...scope, ...(stage ? { stage } : {}) };
   const p = paging(req.query, 20, 50);
-  const [rows, total, byStage] = await Promise.all([
+  const days = FUNNEL_DAYS.find((d) => String(d) === req.query.days) ?? 90;
+  const [rows, total, byStage, fun] = await Promise.all([
     prisma.lead.findMany({
       where, orderBy: { createdAt: 'desc' }, skip: p.skip, take: p.take,
       include: { messages: { orderBy: { createdAt: 'asc' }, select: { step: true, channel: true, status: true, reason: true, createdAt: true } } },
     }),
     prisma.lead.count({ where }),
     prisma.lead.groupBy({ by: ['stage'], where: scope, _count: { _all: true } }),
+    funnel(scope, days),
   ]);
+  const orderIds = rows.map((r) => r.orderId).filter((x): x is string => !!x);
+  const invoiceIds = rows.map((r) => r.invoiceId).filter((x): x is string => !!x);
+  const [orders, invoices] = await Promise.all([
+    prisma.serviceOrder.findMany({ where: { id: { in: orderIds } }, select: { id: true, number: true, items: true, total: true, status: true, depositLink: true, depositPaidAt: true } }),
+    prisma.invoice.findMany({ where: { id: { in: invoiceIds } }, select: { id: true, invoiceNumber: true, status: true } }),
+  ]);
+  const orderById = new Map(orders.map((o) => [o.id, o]));
+  const invoiceById = new Map(invoices.map((i) => [i.id, i]));
+  const offerOfRow = (orderId: string | null, invoiceId: string | null) => {
+    const o = orderId ? orderById.get(orderId) : undefined;
+    if (!o) return null;
+    let items: { serviceId: string; name: string; nameAr: string | null; qty: number; price: number }[] = [];
+    try { items = JSON.parse(o.items); } catch { /* keep empty */ }
+    const inv = invoiceId ? invoiceById.get(invoiceId) : undefined;
+    return { orderId: o.id, number: o.number, status: o.status, total: o.total, deposit: splitTotal(o.total).deposit, hasPayLink: !!o.depositLink, depositPaidAt: o.depositPaidAt,
+      items: items.map((i) => ({ serviceId: i.serviceId, name: i.name, nameAr: i.nameAr, qty: i.qty, price: i.price })),
+      invoice: inv ? { id: inv.id, number: inv.invoiceNumber, status: inv.status } : null };
+  };
   const ams = await prisma.user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.accountManagerId).filter((x): x is string => !!x))] } }, select: { id: true, name: true } });
   const amName = new Map(ams.map((a) => [a.id, a.name]));
   const now = Date.now();
@@ -84,12 +128,16 @@ leadsRouter.get('/', asyncHandler(async (req, res) => {
         followUpActive: active,
         next: next ? { step: next.step, at: new Date(l.createdAt.getTime() + next.after) } : null,
         deferAt: active ? new Date(l.createdAt.getTime() + DEFER_AFTER) : null,
+        offerSentAt: l.offerSentAt, paidAt: l.paidAt, hasPortalAccount: !!l.portalUserId,
+        canOffer: !l.paidAt && (OFFER_STAGES as readonly string[]).includes(l.stage),
+        offer: offerOfRow(l.orderId, l.invoiceId),
         messages: l.messages,
       };
     }),
     meta: pageMeta(p, total),
     byStage: Object.fromEntries(byStage.map((s) => [s.stage, s._count._all])),
     setup: setup(),
+    funnel: fun,
   });
 }));
 
@@ -119,5 +167,25 @@ leadsRouter.post('/:id/replied', asyncHandler(async (req, res) => {
 leadsRouter.post('/:id/stop', asyncHandler(async (req, res) => {
   const lead = await findLead(req);
   await stopFollowUps(lead.id, 'STAFF');
+  res.json({ ok: true });
+}));
+
+const offerSchema = z.object({
+  items: z.array(z.object({ serviceId: z.string().min(1).max(64), qty: z.number().int().min(1).max(100) }).strict()).min(1).max(30),
+}).strict();
+
+leadsRouter.post('/:id/offer', asyncHandler(async (req, res) => {
+  const lead = await findLead(req);
+  const { items } = parse(offerSchema, req.body);
+  const ctx = ctxOf(req);
+  const r = await createOffer(ctx.user, lead, items);
+  await audit(ctx, 'LEAD_OFFER_SENT', 'service_order', r.order.id, { leadId: lead.id, number: r.order.number, total: r.order.total, invoice: r.invoice.invoiceNumber }, { clientId: lead.clientId });
+  res.status(201).json({ ok: true, order: { id: r.order.id, number: r.order.number, total: r.order.total, hasPayLink: !!r.order.depositLink }, invoice: { id: r.invoice.id, number: r.invoice.invoiceNumber } });
+}));
+
+leadsRouter.post('/:id/portal-link', asyncHandler(async (req, res) => {
+  const lead = await findLead(req);
+  await resendPortalLink(lead);
+  await audit(ctxOf(req), 'LEAD_PORTAL_LINK_SENT', 'client', lead.clientId, { leadId: lead.id }, { clientId: lead.clientId });
   res.json({ ok: true });
 }));

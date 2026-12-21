@@ -38,6 +38,7 @@ import { requestsRouter } from './requests';
 import { staffRequestsRouter } from './staffRequests';
 import { complaintsRouter } from './complaints';
 import { leadsRouter } from './leadsAdmin';
+import { intakeRouter } from './intake';
 import { searchRouter } from './search';
 import { tasksRouter } from './tasks';
 import { teamReportsRouter } from './teamReports';
@@ -99,6 +100,7 @@ api.use('/files', filesRouter);
 api.use('/meta', metaRouter);
 api.use('/shopify', shopifyRouter);
 api.use('/portal', portalRouter);
+api.use('/intake', intakeRouter); // the registration form a new client fills after paying
 api.use('/profit', profitRouter);
 api.use('/accounting', accountingRouter);
 api.use('/team-performance', performanceRouter);
