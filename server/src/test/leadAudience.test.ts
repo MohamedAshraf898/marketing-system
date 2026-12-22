@@ -119,5 +119,11 @@ describe('client machine: weekly Meta audience', () => {
     const st = await admin.get('/api/leads/audience');
     expect(st.body).toMatchObject({ lastStatus: 'error' });
     expect(st.body.lastError).toContain('Custom Audience terms');
+
+    // once the terms are accepted, the next hourly run uploads; it does not wait a week
+    calls = [];
+    expect((await runLeadAudience(new Date(Date.now() + 30 * DAY + 20 * 60_000))).status).toBe('not_due');
+    fail = '';
+    expect((await runLeadAudience(new Date(Date.now() + 30 * DAY + 60 * 60_000))).status).toBe('ok');
   });
 });

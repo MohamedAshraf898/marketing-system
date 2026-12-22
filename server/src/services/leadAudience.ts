@@ -16,7 +16,11 @@ import { waIdOf } from '../integrations/whatsapp';
 
 const HOUR = 3600_000;
 const DAY = 24 * HOUR;
+const MINUTE = 60_000;
 export const AUDIENCE_EVERY = 7 * DAY;
+/** After an error (say the Custom Audience terms were not accepted yet) the next hourly run tries again, not a week later. */
+export const AUDIENCE_RETRY = HOUR;
+const waitAfter = (s: { lastStatus: string | null } | null) => (s?.lastStatus === 'error' ? AUDIENCE_RETRY : AUDIENCE_EVERY);
 export const MIN_AGE = 7 * DAY; // the follow-ups get a week first
 export const MAX_AGE = 180 * DAY;
 const BATCH = 10_000;
@@ -80,8 +84,8 @@ export async function runLeadAudience(now = new Date(), force = false): Promise<
   const account = audienceAdAccount();
   if (!account) return { status: 'not_configured' };
   const s = await state();
-  if (!force && s?.lastRunAt && now.getTime() - s.lastRunAt.getTime() < AUDIENCE_EVERY - HOUR) {
-    return { status: 'not_due', nextAt: new Date(s.lastRunAt.getTime() + AUDIENCE_EVERY) };
+  if (!force && s?.lastRunAt && now.getTime() - s.lastRunAt.getTime() < waitAfter(s) - (s.lastStatus === 'error' ? 10 * MINUTE : HOUR)) {
+    return { status: 'not_due', nextAt: new Date(s.lastRunAt.getTime() + waitAfter(s)) };
   }
   const token = await audienceToken();
   if (!token) {
@@ -140,7 +144,7 @@ export async function audienceStatus(now = new Date()) {
     lastCount: s?.lastCount ?? null,
     lastInvalid: s?.lastInvalid ?? null,
     lastError: s?.lastError ?? null,
-    nextAt: account ? (s?.lastRunAt ? new Date(s.lastRunAt.getTime() + AUDIENCE_EVERY) : now) : null,
+    nextAt: account ? (s?.lastRunAt ? new Date(s.lastRunAt.getTime() + waitAfter(s)) : now) : null,
     inAudienceNow: await prisma.lead.count({ where: audienceWhere(now) }),
   };
 }
