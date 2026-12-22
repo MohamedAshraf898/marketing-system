@@ -199,7 +199,7 @@ describe('client machine: messages', () => {
 });
 
 describe('client machine: the leads page', () => {
-  it('admins see every lead with its messages; account managers only theirs; others not at all', async () => {
+  it('admins and every account manager see every lead with its messages; others not at all', async () => {
     const lead = await newLead();
     await prisma.lead.update({ where: { id: lead.id }, data: { accountManagerId: w.teamB.id } });
     const admin = await loginAs('admin@t.test');
@@ -209,12 +209,12 @@ describe('client machine: the leads page', () => {
     expect(row.messages.map((m: { step: string }) => m.step)).toContain('WELCOME');
     expect(all.body.setup).toMatchObject({ email: true, whatsapp: true });
 
+    // every account manager sees every lead, also one assigned to another account manager
     const am = await loginAs('teama@t.test');
-    const mine = await am.get('/api/leads');
-    expect(mine.status).toBe(200);
-    expect(mine.body.items.some((r: { id: string }) => r.id === lead.id)).toBe(false);
-    expect(mine.body.items.every((r: { accountManager: { id: string } | null }) => r.accountManager?.id === w.teamA.id)).toBe(true);
-    expect((await am.patch(`/api/leads/${lead.id}`).send({ stage: 'MET' })).status).toBe(404);
+    const seen = await am.get('/api/leads');
+    expect(seen.status).toBe(200);
+    expect(seen.body.items.some((r: { id: string }) => r.id === lead.id)).toBe(true);
+    expect((await am.patch(`/api/leads/${lead.id}`).send({ stage: 'MET' })).status).toBe(200);
 
     expect((await (await loginAs('teamc@t.test')).get('/api/leads')).status).toBe(403);
   });

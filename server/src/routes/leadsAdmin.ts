@@ -32,11 +32,10 @@ leadsRouter.use(authenticate, staffOnly);
 
 export const LEAD_STAGES = ['NEW', 'BOOKED', 'MET', 'INVOICED', 'WON', 'NO_REPLY', 'NOT_FIT', 'DEFERRED'] as const satisfies readonly LeadStage[];
 
-/** All leads, only their own, or none. */
+/** All leads, or none: every account manager sees every lead, not only the ones assigned to them. */
 function scopeOf(req: Request): Prisma.LeadWhereInput {
   const u = req.user!;
-  if (u.role === 'ADMIN' || u.jobRoles.includes('OPERATIONS_MANAGER')) return {};
-  if (u.jobRoles.includes('ACCOUNT_MANAGER')) return { accountManagerId: u.id };
+  if (u.role === 'ADMIN' || u.jobRoles.includes('OPERATIONS_MANAGER') || u.jobRoles.includes('ACCOUNT_MANAGER')) return {};
   throw Errors.forbidden();
 }
 

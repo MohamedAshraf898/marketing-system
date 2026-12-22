@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { prisma } from '../db';
-import { app, buildWorld } from './helpers';
+import { app, buildWorld, loginAs, PASSWORD } from './helpers';
+import { hashPassword } from '../auth/password';
 import { leadScore, temperature } from '../routes/leads';
 
 const LANDING = 'https://mohamedashraf898.github.io';
@@ -86,8 +87,9 @@ describe('client machine: website lead', () => {
   });
 
   it('tells every active account manager about a new lead and its booking, not only the lead\'s own', async () => {
+    const passwordHash = await hashPassword(PASSWORD);
     const am = (name: string, status: 'ACTIVE' | 'INACTIVE' = 'ACTIVE') => prisma.user.create({
-      data: { name, email: `${name}@og.example.org`, role: 'TEAM', jobRoles: ['ACCOUNT_MANAGER'], status, passwordHash: 'x' },
+      data: { name, email: `${name}@og.example.org`, role: 'TEAM', jobRoles: ['ACCOUNT_MANAGER'], status, passwordHash },
     });
     const [a1, a2, gone] = [await am('am1'), await am('am2'), await am('am3', 'INACTIVE')];
     const { body } = await post('/lead', screen1({ email: 'allams@brand.example.org' }));
@@ -97,6 +99,12 @@ describe('client machine: website lead', () => {
     // the new request reaches the other account manager too, but not the inactive one
     expect(await prisma.notification.count({ where: { entityId: lead!.requestId!, type: 'NEW_REQUEST', userId: other } })).toBe(1);
     expect(await prisma.notification.count({ where: { entityId: lead!.requestId!, userId: gone.id } })).toBe(0);
+    // ... and can open it: the lead on the leads page, and the request of the LEAD client, but not another active client
+    const otherAgent = await loginAs(own === a1.id ? 'am2@og.example.org' : 'am1@og.example.org');
+    expect((await otherAgent.get('/api/leads')).body.items.map((i: { id: string }) => i.id)).toContain(lead!.id);
+    expect((await otherAgent.get(`/api/requests/${lead!.requestId}`)).status).toBe(200);
+    const active = await prisma.request.findFirst({ where: { client: { status: { not: 'LEAD' } } }, select: { id: true } });
+    expect((await otherAgent.get(`/api/requests/${active!.id}`)).status).toBe(404);
     await post(`/lead/${body.token}/booked`, { ref: 'all-ams' });
     const told = await prisma.notification.findMany({ where: { entityId: lead!.requestId!, type: 'LEAD_BOOKED' }, select: { userId: true } });
     const ids = told.map((n) => n.userId);

@@ -9,7 +9,7 @@ import { effectivePermissions } from './permissions';
  *
  *  ADMIN  -> everything
  *  CLIENT -> only rows whose clientId === user.clientId (and only client-visible ones)
- *  TEAM   -> whole clients they are assigned to (fullClientIds)
+ *  TEAM   -> whole clients they are assigned to (fullClientIds); account managers also every LEAD client
  *            + individual campaigns they are assigned to (campaignIds)
  *
  * Every list query is built from the *Where helpers below and every single-record lookup is
@@ -59,7 +59,9 @@ export async function loadScope(user: { id: string; role: Role; clientId: string
       select: { campaignId: true, campaign: { select: { clientId: true } } },
     }),
   ]);
-  base.fullClientIds = clientRows.map((r) => r.clientId);
+  // Account managers also cover every client that is still a LEAD (from the website form), so any of them can open a new lead
+  const leadClients = roles.includes('ACCOUNT_MANAGER') ? await prisma.client.findMany({ where: { status: 'LEAD' }, select: { id: true } }) : [];
+  base.fullClientIds = [...new Set([...clientRows.map((r) => r.clientId), ...leadClients.map((c) => c.id)])];
   base.campaignIds = campaignRows.map((r) => r.campaignId);
   base.visibleClientIds = [...new Set([...base.fullClientIds, ...campaignRows.map((r) => r.campaign.clientId)])];
   return base;
