@@ -140,8 +140,8 @@ async function staffToTell(accountManagerId: string | null): Promise<string[]> {
   return [...staff.map((u) => u.id), ...(accountManagerId ? [accountManagerId] : [])];
 }
 
-/** Bookings (new, moved, canceled, or from Zoho with no form) go to every active account manager too, not only the lead's. */
-async function staffToTellBooking(accountManagerId: string | null): Promise<string[]> {
+/** Lead news (a new lead, a hot one, a booking moved or canceled) goes to every active account manager too, not only the lead's. */
+async function staffToTellAll(accountManagerId: string | null): Promise<string[]> {
   const ams = await prisma.user.findMany({ where: { status: 'ACTIVE', role: 'TEAM', jobRoles: { has: 'ACCOUNT_MANAGER' } }, select: { id: true } });
   return [...(await staffToTell(accountManagerId)), ...ams.map((u) => u.id)];
 }
@@ -201,7 +201,7 @@ export function registerLeadRoutes(router: Router, deps: { limiter: RequestHandl
     const sys = { ip: req.ip ?? null, user: { id: userId } };
     if (newClient) await audit(sys, 'CLIENT_CREATED', 'client', client.id, { companyName: client.companyName, source: 'website' });
     await audit(sys, 'REQUEST_CREATED', 'request', request.id, { title: request.title, source: 'website', leadId: lead.id }, { clientId: client.id });
-    await notify(await staffToTell(am), { type: 'NEW_REQUEST', entity: 'request', entityId: request.id, data: { title: request.title, by: `${b.name} (website)` } }, userId);
+    await notify(await staffToTellAll(am), { type: 'NEW_REQUEST', entity: 'request', entityId: request.id, data: { title: request.title, by: `${b.name} (website)` } }, userId);
     await sendStep(lead, 'WELCOME'); // waits (a second or two) so it is sent before the Worker ends; never throws
 
     res.status(201).json({ token });
@@ -229,7 +229,7 @@ export function registerLeadRoutes(router: Router, deps: { limiter: RequestHandl
     if (l.requestId) await prisma.request.update({ where: { id: l.requestId }, data: { description: describe({ ...merged, needs, score }, await menu()) } }).catch(() => {});
     // a hot lead: the account manager and the admins hear about it now
     if (temperature(score) === 'HOT' && temperature(l.score) !== 'HOT' && l.requestId) {
-      await notify(await staffToTell(l.accountManagerId), { type: 'LEAD_HOT', entity: 'request', entityId: l.requestId, data: { brand: l.brand, score } }, await websiteUser());
+      await notify(await staffToTellAll(l.accountManagerId), { type: 'LEAD_HOT', entity: 'request', entityId: l.requestId, data: { brand: l.brand, score } }, await websiteUser());
     }
     res.status(201).json({ ok: true });
   }));
@@ -259,7 +259,7 @@ export function registerLeadRoutes(router: Router, deps: { limiter: RequestHandl
     await stopFollowUps(l.id, 'BOOKED', now);
     await sendStep(updated, 'BOOKED', now);
     if (l.requestId) {
-      await notify(await staffToTellBooking(l.accountManagerId), { type: 'LEAD_BOOKED', entity: 'request', entityId: l.requestId, data: { brand: l.brand } }, await websiteUser());
+      await notify(await staffToTellAll(l.accountManagerId), { type: 'LEAD_BOOKED', entity: 'request', entityId: l.requestId, data: { brand: l.brand } }, await websiteUser());
     }
   }
 
@@ -284,17 +284,17 @@ export function registerLeadRoutes(router: Router, deps: { limiter: RequestHandl
     if (!l) {
       // booked straight from Zoho, without the website form: the staff still hear about it
       if (b.event === 'booked') {
-        await notify(await staffToTellBooking(null), { type: 'LEAD_BOOKED_UNKNOWN', entity: 'lead', entityId: ref ?? 'zoho', data: { name: b.customer_name ?? '', email: email ?? '', phone: b.customer_contact_no ?? '' } }, await websiteUser());
+        await notify(await staffToTellAll(null), { type: 'LEAD_BOOKED_UNKNOWN', entity: 'lead', entityId: ref ?? 'zoho', data: { name: b.customer_name ?? '', email: email ?? '', phone: b.customer_contact_no ?? '' } }, await websiteUser());
       }
       return res.json({ matched: false });
     }
     if (b.event === 'canceled') {
       await prisma.lead.update({ where: { id: l.id }, data: { meetingAt: null } });
-      if (l.requestId) await notify(await staffToTellBooking(l.accountManagerId), { type: 'LEAD_BOOKING_CANCELED', entity: 'request', entityId: l.requestId, data: { brand: l.brand } }, await websiteUser());
+      if (l.requestId) await notify(await staffToTellAll(l.accountManagerId), { type: 'LEAD_BOOKING_CANCELED', entity: 'request', entityId: l.requestId, data: { brand: l.brand } }, await websiteUser());
     } else {
       await markBooked(l, ref, when, true);
       if (b.event === 'rescheduled' && l.bookedAt && l.requestId) {
-        await notify(await staffToTellBooking(l.accountManagerId), { type: 'LEAD_BOOKING_MOVED', entity: 'request', entityId: l.requestId, data: { brand: l.brand } }, await websiteUser());
+        await notify(await staffToTellAll(l.accountManagerId), { type: 'LEAD_BOOKING_MOVED', entity: 'request', entityId: l.requestId, data: { brand: l.brand } }, await websiteUser());
       }
     }
     await audit({ ip: req.ip ?? null, user: null }, `LEAD_ZOHO_${b.event.toUpperCase()}`, 'lead', l.id, { ref, meetingAt: when?.toISOString() ?? null });

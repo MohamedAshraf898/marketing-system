@@ -85,7 +85,7 @@ describe('client machine: website lead', () => {
     expect(await prisma.notification.count({ where: { entityId: lead!.requestId!, type: 'LEAD_BOOKED' } })).toBeGreaterThan(0);
   });
 
-  it('tells every active account manager about a booking, not only the lead\'s own', async () => {
+  it('tells every active account manager about a new lead and its booking, not only the lead\'s own', async () => {
     const am = (name: string, status: 'ACTIVE' | 'INACTIVE' = 'ACTIVE') => prisma.user.create({
       data: { name, email: `${name}@og.example.org`, role: 'TEAM', jobRoles: ['ACCOUNT_MANAGER'], status, passwordHash: 'x' },
     });
@@ -94,8 +94,9 @@ describe('client machine: website lead', () => {
     const lead = await prisma.lead.findUnique({ where: { token: body.token } });
     const own = lead!.accountManagerId;
     const other = own === a1.id ? a2.id : a1.id;
-    // a new request still goes to the lead's account manager only
-    expect(await prisma.notification.count({ where: { entityId: lead!.requestId!, type: 'NEW_REQUEST', userId: other } })).toBe(0);
+    // the new request reaches the other account manager too, but not the inactive one
+    expect(await prisma.notification.count({ where: { entityId: lead!.requestId!, type: 'NEW_REQUEST', userId: other } })).toBe(1);
+    expect(await prisma.notification.count({ where: { entityId: lead!.requestId!, userId: gone.id } })).toBe(0);
     await post(`/lead/${body.token}/booked`, { ref: 'all-ams' });
     const told = await prisma.notification.findMany({ where: { entityId: lead!.requestId!, type: 'LEAD_BOOKED' }, select: { userId: true } });
     const ids = told.map((n) => n.userId);
