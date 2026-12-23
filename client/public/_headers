@@ -1,0 +1,5 @@
+# Thmanyah Sans, used by the OG landing page only: no other site may load it.
+/fonts/*
+  Access-Control-Allow-Origin: https://mohamedashraf898.github.io
+  Cache-Control: public, max-age=31536000
+  X-Robots-Tag: noindex

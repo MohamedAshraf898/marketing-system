@@ -16,3 +16,6 @@ coverage
 .pgdata
 .wrangler
 .dev.vars
+
+# Thmanyah font: its license forbids publishing the font files, and this repo is public
+client/public/fonts/
