@@ -65,7 +65,10 @@ export async function slotsLeft(now = new Date()): Promise<number | null> {
   return Math.max(0, total - won);
 }
 
-async function sendEmail(l: Lead, c: Copy, replyTo: string | null): Promise<{ ok: true; id: string | null } | { ok: false; reason: string }> {
+/** Where answers to the lead emails land: the shared inbox, whoever took the lead. */
+const LEAD_REPLY_TO = 'team@ogoperation.com';
+
+async function sendEmail(l: Lead, c: Copy): Promise<{ ok: true; id: string | null } | { ok: false; reason: string }> {
   if (!emailConfigured()) return { ok: false, reason: 'NOT_CONFIGURED' };
   const { html, text } = emailHtml(c, l.locale, stopUrl(l));
   try {
@@ -74,7 +77,7 @@ async function sendEmail(l: Lead, c: Copy, replyTo: string | null): Promise<{ ok
       headers: { authorization: `Bearer ${emailKey()}`, 'content-type': 'application/json' },
       body: JSON.stringify({
         from: emailFrom(), to: [l.email], subject: c.subject, html, text,
-        ...(replyTo ? { reply_to: [replyTo] } : {}),
+        reply_to: [LEAD_REPLY_TO],
         headers: { 'List-Unsubscribe': `<${stopUrl(l)}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
       }),
       signal: AbortSignal.timeout(8000),
@@ -106,7 +109,6 @@ const record = (id: string, r: { ok: true; id: string | null } | { ok: false; re
 /** Sends one step on both channels (each at most once ever). Never throws. */
 export async function sendStep(lead: Lead, step: Step, now = new Date(), extra: Partial<CopyInput> = {}): Promise<void> {
   try {
-    const am = lead.accountManagerId ? await prisma.user.findUnique({ where: { id: lead.accountManagerId }, select: { email: true } }) : null;
     const copy = copyFor(step, {
       locale: lead.locale,
       firstName: lead.name.split(/\s+/)[0] || lead.name,
@@ -129,7 +131,7 @@ export async function sendStep(lead: Lead, step: Step, now = new Date(), extra: 
       if (email) jobs.push(record(email, { ok: false, reason: copy.skip }));
       if (wa) jobs.push(record(wa, { ok: false, reason: copy.skip }));
     } else {
-      if (email) jobs.push(sendEmail(lead, copy, am?.email ?? null).then((r) => record(email, r)));
+      if (email) jobs.push(sendEmail(lead, copy).then((r) => record(email, r)));
       if (wa) {
         const to = lead.waId || waIdOf(lead.phone);
         jobs.push((to.length < 8 ? Promise.resolve({ ok: false as const, reason: 'NO_VALID_NUMBER' }) : sendTemplate(to, copy.wa.template, lead.locale === 'ar' ? 'ar' : 'en', copy.wa.params, copy.wa.button)).then((r) => record(wa, r)));
