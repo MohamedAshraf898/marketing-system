@@ -19,7 +19,7 @@ export const leadsEn = {
   'leads.audience.title': 'Meta audience: leads who did not reply', 'leads.audience.desc': 'Every week, leads 7 to 180 days old who never booked, replied or paid go to Meta (hashed email and phone), for the success-story ads. Each upload replaces the last one.',
   'leads.audience.notConfigured': 'Not set up yet: add LEAD_AUDIENCE_AD_ACCOUNT (the agency ad account) and a Meta token with ads_management.',
   'leads.audience.now': 'In the audience now', 'leads.audience.lastCount': 'Sent last time', 'leads.audience.lastRun': 'Last upload', 'leads.audience.next': 'Next upload',
-  'leads.audience.never': 'Not yet', 'leads.audience.syncNow': 'Upload now', 'leads.audience.synced': 'Upload done',
+  'leads.audience.never': 'Not yet', 'leads.audience.syncNow': 'Upload now', 'leads.audience.synced': 'Upload done', 'leads.audience.failed': 'The upload failed. The card shows why',
   'leads.audience.error': 'The last upload failed: {error}', 'leads.audience.invalid': 'Meta could not read {n} of the entries.',
   'leads.funnel.paidTotal': 'Orders paid for: {amount} in total',
   'leads.offer.title': 'Offer and payment', 'leads.offer.none': 'After the diagnosis meeting, pick the services and send the offer.',

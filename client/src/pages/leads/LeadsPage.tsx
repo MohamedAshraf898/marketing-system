@@ -20,6 +20,7 @@ import { Modal } from '@/components/ui/Modal';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { Tabs } from '@/components/ui/Tabs';
+import { useToast } from '@/components/ui/Toast';
 import { unitPrice, type ServiceItem } from '@/pages/catalog/MenuPage';
 
 const STAGES = ['NEW', 'BOOKED', 'MET', 'INVOICED', 'WON', 'NO_REPLY', 'NOT_FIT', 'DEFERRED'] as const;
@@ -129,7 +130,11 @@ type Audience = {
 function AudienceCard() {
   const { t, fmt } = useI18n();
   const a = useApi<Audience>('/leads/audience');
-  const sync = useAction(() => api.post('/leads/audience/sync', {}), { success: t('leads.audience.synced') });
+  const toast = useToast();
+  // Meta may refuse the upload while the request itself works: say which of the two happened
+  const sync = useAction(() => api.post<{ result: { status: string } }>('/leads/audience/sync', {}), {
+    onSuccess: (r) => (r.result.status === 'ok' ? toast.success(t('leads.audience.synced')) : toast.error(t('leads.audience.failed'))),
+  });
   const d = a.data;
   if (!d) return null;
   return (
@@ -154,7 +159,9 @@ function AudienceCard() {
         </dl>
       )}
       {d.lastStatus === 'error' && d.lastError && (
-        <p className="mt-3 flex items-start gap-1.5 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700"><AlertTriangle className="mt-0.5 size-3.5 shrink-0" />{t('leads.audience.error', { error: d.lastError })}</p>
+        <p className="mt-3 flex items-start gap-1.5 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700"><AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+          <span className="min-w-0 flex-1">{t('leads.audience.error', { error: '' })}<span dir="ltr" className="mt-1 block text-left [overflow-wrap:anywhere]">{d.lastError}</span></span>
+        </p>
       )}
       {d.lastStatus === 'ok' && (d.lastInvalid ?? 0) > 0 && (
         <p className="mt-3 text-xs text-zinc-500">{t('leads.audience.invalid', { n: fmt.number(d.lastInvalid!) })}</p>

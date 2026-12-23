@@ -17,7 +17,7 @@ export const leadsAr = {
   'leads.audience.title': 'جمهور ميتا: اللي ماردوش', 'leads.audience.desc': 'كل أسبوع، الطلبات اللي عدّى عليها من 7 لـ 180 يوم ومحجزوش ولا ردّوا ولا دفعوا بتترفع لميتا (الإيميل والرقم متشفّرين)، عشان إعلانات قصص النجاح. كل رفعة بتحل محل اللي قبلها.',
   'leads.audience.notConfigured': 'لسه مش متظبط: محتاج LEAD_AUDIENCE_AD_ACCOUNT (حساب إعلانات الوكالة) وتوكن ميتا بصلاحية ads_management.',
   'leads.audience.now': 'في الجمهور دلوقتي', 'leads.audience.lastCount': 'اتبعت آخر مرة', 'leads.audience.lastRun': 'آخر رفعة', 'leads.audience.next': 'الرفعة الجاية',
-  'leads.audience.never': 'لسه', 'leads.audience.syncNow': 'ارفع دلوقتي', 'leads.audience.synced': 'اترفع',
+  'leads.audience.never': 'لسه', 'leads.audience.syncNow': 'ارفع دلوقتي', 'leads.audience.synced': 'اترفع', 'leads.audience.failed': 'ماترفعش. السبب مكتوب في الكارت',
   'leads.audience.error': 'آخر رفعة فشلت: {error}', 'leads.audience.invalid': 'ميتا ماقدرتش تقرا {n} من البيانات.',
   'leads.funnel.paidTotal': 'إجمالي الطلبات المدفوعة: {amount}',
   'leads.offer.title': 'العرض والدفع', 'leads.offer.none': 'بعد اجتماع التشخيص، اختار الخدمات وابعت العرض.',
