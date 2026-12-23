@@ -127,15 +127,6 @@ function describe(l: { name: string; email: string; phone: string; brand: string
   ].filter((x) => x !== null).join('\n');
 }
 
-/** The active account manager with the fewest open leads (NEW or BOOKED). */
-async function pickAccountManager(): Promise<string | null> {
-  const ams = await prisma.user.findMany({ where: { status: 'ACTIVE', role: 'TEAM', jobRoles: { has: 'ACCOUNT_MANAGER' } }, select: { id: true }, orderBy: { createdAt: 'asc' } });
-  if (!ams.length) return null;
-  const open = await prisma.lead.groupBy({ by: ['accountManagerId'], where: { stage: { in: ['NEW', 'BOOKED'] }, accountManagerId: { in: ams.map((a) => a.id) } }, _count: { _all: true } });
-  const load = new Map(open.map((o) => [o.accountManagerId, o._count._all]));
-  return ams.reduce((best, a) => ((load.get(a.id) ?? 0) < (load.get(best.id) ?? 0) ? a : best)).id;
-}
-
 async function staffToTell(accountManagerId: string | null): Promise<string[]> {
   const staff = await prisma.user.findMany({
     where: { status: 'ACTIVE', OR: [{ role: 'ADMIN' }, { role: 'TEAM', jobRoles: { has: 'OPERATIONS_MANAGER' } }] },
@@ -176,17 +167,17 @@ export function registerLeadRoutes(router: Router, deps: { limiter: RequestHandl
     if (!needs.length) return res.status(400).json({ error: { code: 'VALIDATION', message: 'Please check the highlighted fields.', fields: { needs: 'invalid' } } });
 
     const userId = await websiteUser();
-    const accountManagerId = await pickAccountManager();
     let client = await prisma.client.findFirst({ where: { email: { equals: b.email, mode: 'insensitive' } }, orderBy: { createdAt: 'asc' }, select: { id: true, companyName: true, accountManagerId: true } });
     let newClient = false;
     if (!client) {
       client = await prisma.client.create({
-        data: { name: b.name, companyName: b.brand, email: b.email, phone: b.phone, status: 'LEAD', leadSource: b.source.utmSource ?? 'website', accountManagerId, notes: 'Came from the website form.' },
+        data: { name: b.name, companyName: b.brand, email: b.email, phone: b.phone, status: 'LEAD', leadSource: b.source.utmSource ?? 'website', notes: 'Came from the website form.' },
         select: { id: true, companyName: true, accountManagerId: true },
       });
       newClient = true;
     }
-    const am = client.accountManagerId ?? accountManagerId;
+    // nobody is picked for a new lead: an account manager takes it on the leads page. Someone we know keeps theirs.
+    const am = client.accountManagerId;
 
     const score = leadScore({ needs });
     const fields = { name: b.name, email: b.email, phone: b.phone, brand: b.brand, industry: b.industry, needs, locale: b.locale, score, ...b.source };

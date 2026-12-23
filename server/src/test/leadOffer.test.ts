@@ -50,7 +50,10 @@ async function newLead() {
     industry: 'FASHION', needs: [photo], locale: 'ar', elapsedMs: 9000,
   });
   expect(res.status).toBe(201);
-  return (await prisma.lead.findUnique({ where: { token: res.body.token } }))!;
+  // the account manager takes it (new leads come with nobody on them)
+  const l = (await prisma.lead.findUnique({ where: { token: res.body.token } }))!;
+  expect((await am.patch(`/api/leads/${l.id}`).send({ accountManagerId: w.teamA.id })).status).toBe(200);
+  return { ...l, accountManagerId: w.teamA.id };
 }
 const lead = (id: string) => prisma.lead.findUniqueOrThrow({ where: { id } });
 const offer = (id: string, items = [{ serviceId: photo, qty: 2 }, { serviceId: ads, qty: 1 }]) => am.post(`/api/leads/${id}/offer`).send({ items });

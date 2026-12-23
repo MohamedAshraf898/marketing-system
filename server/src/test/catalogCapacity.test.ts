@@ -21,6 +21,7 @@ beforeAll(async () => {
 afterEach(() => {
   vi.unstubAllGlobals();
   delete process.env.RESEND_API_KEY;
+  delete process.env.STAFF_EMAILS;
   delete process.env.MAIL_FROM;
 });
 
@@ -127,6 +128,10 @@ describe('job book', () => {
   });
 
   it('"email me a copy" needs email to be configured, then mails the member', async () => {
+    // emails to the team are off unless STAFF_EMAILS=on
+    expect((await teamA.post('/api/job-book/email').send({})).body.error.code).toBe('STAFF_EMAILS_OFF');
+    expect((await teamA.get('/api/job-book')).body.canEmail).toBe(false);
+    process.env.STAFF_EMAILS = 'on';
     const off = await teamA.post('/api/job-book/email').send({});
     expect(off.status).toBe(400);
     expect(off.body.error.code).toBe('EMAIL_NOT_CONFIGURED');

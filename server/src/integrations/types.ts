@@ -44,7 +44,7 @@ export interface AnalyticsConnector {
 export type ChannelName = 'EMAIL' | 'PUSH' | 'WHATSAPP' | 'SLACK';
 
 export interface OutboundMessage {
-  recipient: { id: string; name: string; email?: string; phone?: string };
+  recipient: { id: string; name: string; email?: string; phone?: string; role?: string };
   locale: string; // "en" | "ar"
   type: string; // notification type, e.g. DELIVERABLE_SUBMITTED
   data: Record<string, unknown>;

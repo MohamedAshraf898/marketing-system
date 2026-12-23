@@ -3,7 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import request from 'supertest';
 import { prisma } from '../db';
 import { app, buildWorld, loginAs, type World } from './helpers';
-import { runLeadFollowUps, storyFor } from '../services/leadMachine';
+import { sendStep, runLeadFollowUps, storyFor } from '../services/leadMachine';
 import { waIdOf } from '../integrations/whatsapp';
 
 const LANDING = 'https://mohamedashraf898.github.io';
@@ -67,7 +67,8 @@ describe('client machine: messages', () => {
     expect(mail.subject).toContain('Sara');
     expect(mail.html).toContain(`thanks.html?t=${lead.token}`);
     expect(mail.headers['List-Unsubscribe']).toContain(`/api/m/stop/${lead.token}`);
-    expect(mail.reply_to).toEqual(['teama@t.test']); // the account manager gets the replies
+    expect(lead.accountManagerId).toBeNull(); // nobody is picked: an account manager takes it on the leads page
+    expect(mail.reply_to).toBeUndefined(); // so replies go to the sender address
     expect(was()).toHaveLength(1);
     expect(was()[0].body).toMatchObject({ to: lead.waId, template: { name: 'og_welcome', language: { code: 'ar' } } });
     expect(JSON.stringify(was()[0].body)).toContain(lead.token);
@@ -246,6 +247,20 @@ describe('client machine: the leads page', () => {
     await prisma.lead.update({ where: { id: lead.id }, data: { paidAt: new Date() } });
     expect((await set(w.teamA.id)).status).toBe(409);
     await prisma.user.update({ where: { id: w.teamB.id }, data: { jobRoles: [] } });
+  });
+
+  it('a reply to a lead nobody took reaches the account managers; one who took it gets the email replies', async () => {
+    const lead = await newLead();
+    const admin = await loginAs('admin@t.test');
+    await admin.post(`/api/leads/${lead.id}/replied`).send({ text: 'Hi' });
+    expect(await prisma.notification.count({ where: { type: 'LEAD_REPLIED', userId: w.teamA.id, entityId: lead.requestId! } })).toBe(1);
+
+    const taken = await newLead();
+    await admin.patch(`/api/leads/${taken.id}`).send({ accountManagerId: w.teamA.id });
+    calls = [];
+    await sendStep((await prisma.lead.findUniqueOrThrow({ where: { id: taken.id } })), 'F1');
+    expect(emails()[0].body.reply_to).toEqual(['teama@t.test']);
+    expect(emails()).toHaveLength(1); // the client's; the team gets none
   });
 
   it('moving a lead off NEW stops its follow-ups; an email reply can be marked by hand', async () => {

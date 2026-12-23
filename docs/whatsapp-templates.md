@@ -184,7 +184,7 @@ We sent your portal link and the registration form to {{3}}. Your account manage
 | Setting | What | Needed for |
 |---------|------|-----------|
 | `RESEND_API_KEY` (secret) | Resend API key, domain ogoperation.com verified in Resend | every email |
-| `MAIL_FROM` | e.g. `OG System <notifications@ogoperation.com>` (staff notification emails too) | every email |
+| `MAIL_FROM` | e.g. `OG System <notifications@ogoperation.com>` (client notification emails too; staff get none unless `STAFF_EMAILS` is `on`) | every email |
 | `LEAD_MAIL_FROM` | optional, e.g. `عمر من أوبريشن جين <omar@ogoperation.com>`; else `MAIL_FROM` | lead emails |
 | `WHATSAPP_TOKEN` (secret) | permanent system-user token with `whatsapp_business_messaging` | WhatsApp |
 | `WHATSAPP_PHONE_ID` | the number's Phone number ID (WhatsApp → API setup) | WhatsApp |

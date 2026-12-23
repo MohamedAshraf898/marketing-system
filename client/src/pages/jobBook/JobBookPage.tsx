@@ -45,7 +45,7 @@ export function JobBookPage() {
   const [params, setParams] = useSearchParams();
   const asked = params.get('user') ?? '';
   const members = useAssignable(undefined, isAdmin).filter((m) => m.role === 'TEAM');
-  const q = useApi<{ item: JobBook }>('/job-book', asked ? { user: asked } : undefined);
+  const q = useApi<{ item: JobBook; canEmail: boolean }>('/job-book', asked ? { user: asked } : undefined);
   const email = useAction(() => api.post(`/job-book/email${asked ? `?user=${encodeURIComponent(asked)}` : ''}`, {}), { success: t('jobBook.emailed') });
   const b = q.data?.item;
   const own = !asked || asked === user?.id;
@@ -57,7 +57,7 @@ export function JobBookPage() {
       <PageHeader
         title={own ? t('jobBook.mine') : t('jobBook.title')}
         subtitle={t('jobBook.subtitle')}
-        actions={b && <Button variant="secondary" icon={<Mail className="size-4" />} loading={email.isPending} onClick={() => email.mutate(undefined)}>{own ? t('jobBook.email') : t('jobBook.emailMember')}</Button>}
+        actions={b && q.data?.canEmail && <Button variant="secondary" icon={<Mail className="size-4" />} loading={email.isPending} onClick={() => email.mutate(undefined)}>{own ? t('jobBook.email') : t('jobBook.emailMember')}</Button>}
       />
       {isAdmin && (
         <div className="mb-5 max-w-xs">

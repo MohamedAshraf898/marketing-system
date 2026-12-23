@@ -146,12 +146,12 @@ export async function stopFollowUps(leadId: string, reason: string, now = new Da
   await prisma.lead.updateMany({ where: { id: leadId, followUpStoppedAt: null }, data: { followUpStoppedAt: now, stopReason: reason } });
 }
 
-/** A reply (WhatsApp seen by the webhook, or email marked by the staff): stop and tell the account manager to call. */
+/** A reply (WhatsApp seen by the webhook, or email marked by the staff): stop and tell the account manager to call (every one of them while nobody took the lead). */
 export async function markReplied(lead: Lead, text: string | null, actorId: string | null, now = new Date()): Promise<void> {
   await prisma.lead.update({ where: { id: lead.id }, data: { repliedAt: now, ...(text ? { lastReply: text.slice(0, 1000) } : {}) } });
   await stopFollowUps(lead.id, 'REPLIED', now);
   if (!lead.requestId) return;
-  const staff = await prisma.user.findMany({ where: { status: 'ACTIVE', OR: [{ role: 'ADMIN' }, { role: 'TEAM', jobRoles: { has: 'OPERATIONS_MANAGER' } }] }, select: { id: true } });
+  const staff = await prisma.user.findMany({ where: { status: 'ACTIVE', OR: [{ role: 'ADMIN' }, { role: 'TEAM', jobRoles: { hasSome: lead.accountManagerId ? ['OPERATIONS_MANAGER'] : ['OPERATIONS_MANAGER', 'ACCOUNT_MANAGER'] } }] }, select: { id: true } });
   const to = [...new Set([...(lead.accountManagerId ? [lead.accountManagerId] : []), ...staff.map((u) => u.id)])];
   await notify(to, { type: 'LEAD_REPLIED', entity: 'request', entityId: lead.requestId, data: { brand: lead.brand, preview: (text ?? '').slice(0, 120) } }, actorId ?? '');
 }

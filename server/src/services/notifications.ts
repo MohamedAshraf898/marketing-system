@@ -59,10 +59,10 @@ export async function notify(recipientIds: string[], input: NotificationInput, a
     });
     // Email (when configured). Awaited, not fire-and-forget: Cloudflare Workers stop unfinished work after the response.
     if (hasChannels()) {
-      const users = await prisma.user.findMany({ where: { id: { in: ids }, status: 'ACTIVE' }, select: { id: true, name: true, email: true, locale: true } });
+      const users = await prisma.user.findMany({ where: { id: { in: ids }, status: 'ACTIVE' }, select: { id: true, name: true, email: true, locale: true, role: true } });
       await Promise.all(
         users.map((u) =>
-          dispatchToChannels({ recipient: { id: u.id, name: u.name, email: u.email }, locale: u.locale, type: input.type, data: input.data, entity: input.entity, entityId: input.entityId }),
+          dispatchToChannels({ recipient: { id: u.id, name: u.name, email: u.email, role: u.role }, locale: u.locale, type: input.type, data: input.data, entity: input.entity, entityId: input.entityId }),
         ),
       ).catch((err) => console.error('[notify] channels failed', err));
     }

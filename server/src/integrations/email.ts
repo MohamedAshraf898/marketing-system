@@ -1,4 +1,4 @@
-// Email copy of every in-app notification, sent through Resend's HTTP API (works on Node and on Cloudflare Workers).
+// Email copy of the clients' in-app notifications (staff have the bell and web push; STAFF_EMAILS=on mails them too), sent through Resend's HTTP API (works on Node and on Cloudflare Workers).
 // Turned on by two settings: RESEND_API_KEY (secret) and MAIL_FROM, e.g. "OG System <notifications@ogoperation.com>"
 // (the domain must be verified in Resend). APP_URL is the web address used for the "Open" button.
 // The texts are the web app's own notification sentences (client/src/i18n), so email and bell always say the same.
@@ -70,10 +70,14 @@ export function buildEmail(m: OutboundMessage) {
   return { subject: `${appName}: ${sentence}`.slice(0, 200), html, text: `${hi}\n\n${sentence}\n\n${open}: ${url}` };
 }
 
+/** Off by default: the free Resend plan is kept for the clients' and leads' emails. */
+export const staffEmailsOn = () => env.STAFF_EMAILS?.trim().toLowerCase() === 'on';
+
 export const emailChannel: OutboundChannel = {
   channel: 'EMAIL',
   isConfigured: () => !!apiKey() && !!from(),
   async send(m) {
+    if (m.recipient.role !== 'CLIENT' && !staffEmailsOn()) return;
     if (!deliverable(m.recipient.email)) return;
     const mail = buildEmail(m);
     const res = await fetch('https://api.resend.com/emails', {

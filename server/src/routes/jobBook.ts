@@ -4,6 +4,7 @@
 // everybody may read the profiles of their own job roles.
 // Job book: a staff member's own page (role(s), responsibilities, target, approved hours and this month's balance).
 // Administrators may open anybody's (?user=ID). "Email me a copy" mails it to the member.
+import { staffEmailsOn } from '../integrations/email';
 import { Router } from 'express';
 import { z } from 'zod';
 import type { JobRole, TargetKind, TargetPeriod } from '@prisma/client';
@@ -170,7 +171,7 @@ jobBookRouter.get(
   asyncHandler(async (req, res) => {
     const { scope } = ctxOf(req);
     if (scope.role === 'CLIENT') throw Errors.forbidden();
-    res.json({ item: await buildJobBook(targetId(req)) });
+    res.json({ item: await buildJobBook(targetId(req)), canEmail: staffEmailsOn() });
   }),
 );
 
@@ -216,6 +217,7 @@ jobBookRouter.post(
   asyncHandler(async (req, res) => {
     const ctx = ctxOf(req);
     if (ctx.scope.role === 'CLIENT') throw Errors.forbidden();
+    if (!staffEmailsOn()) throw Errors.badRequest('STAFF_EMAILS_OFF', 'Emails to the team are turned off (STAFF_EMAILS).');
     const apiKey = process.env.RESEND_API_KEY?.trim() ?? '';
     const from = process.env.MAIL_FROM?.trim() ?? '';
     if (!apiKey || !from) throw Errors.badRequest('EMAIL_NOT_CONFIGURED', 'Email is not configured (RESEND_API_KEY / MAIL_FROM).');
