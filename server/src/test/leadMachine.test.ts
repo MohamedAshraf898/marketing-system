@@ -220,6 +220,34 @@ describe('client machine: the leads page', () => {
     expect((await (await loginAs('teamc@t.test')).get('/api/leads')).status).toBe(403);
   });
 
+  it('sets which account manager took the lead, tells them, and moves the LEAD client with it', async () => {
+    const lead = await newLead();
+    await prisma.user.update({ where: { id: w.teamB.id }, data: { jobRoles: ['ACCOUNT_MANAGER'] } });
+    await prisma.lead.update({ where: { id: lead.id }, data: { accountManagerId: w.teamA.id } });
+    const am = await loginAs('teama@t.test');
+    expect((await am.get('/api/leads')).body.accountManagers.map((m: { id: string }) => m.id).sort()).toEqual([w.teamA.id, w.teamB.id].sort());
+
+    const set = (accountManagerId: string) => am.patch(`/api/leads/${lead.id}`).send({ accountManagerId });
+    expect((await set(w.teamC.id)).status).toBe(400); // not an account manager
+    expect((await set(w.teamB.id)).status).toBe(200);
+    expect(await prisma.lead.findUnique({ where: { id: lead.id } })).toMatchObject({ accountManagerId: w.teamB.id, stage: 'NEW', followUpStoppedAt: null });
+    expect((await prisma.client.findUnique({ where: { id: lead.clientId } }))?.accountManagerId).toBe(w.teamB.id);
+    const told = () => prisma.notification.findMany({ where: { type: 'LEAD_ASSIGNED', entityId: lead.requestId! }, select: { userId: true } });
+    expect(await told()).toEqual([{ userId: w.teamB.id }]);
+    // the same one again, or taking it yourself, tells nobody
+    await set(w.teamB.id);
+    await set(w.teamA.id);
+    expect(await told()).toHaveLength(1);
+
+    // an active client keeps its own account manager; a paid lead is changed on the client page
+    await prisma.client.update({ where: { id: lead.clientId }, data: { status: 'ACTIVE' } });
+    expect((await set(w.teamB.id)).status).toBe(200);
+    expect((await prisma.client.findUnique({ where: { id: lead.clientId } }))?.accountManagerId).toBe(w.teamA.id);
+    await prisma.lead.update({ where: { id: lead.id }, data: { paidAt: new Date() } });
+    expect((await set(w.teamA.id)).status).toBe(409);
+    await prisma.user.update({ where: { id: w.teamB.id }, data: { jobRoles: [] } });
+  });
+
   it('moving a lead off NEW stops its follow-ups; an email reply can be marked by hand', async () => {
     const lead = await newLead();
     const admin = await loginAs('admin@t.test');

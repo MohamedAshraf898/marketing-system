@@ -1,7 +1,8 @@
 // leadsRouter -> /api/leads   the website leads (client machine) for the people who follow them up
 //   GET   /               the list (newest first, by stage), each with its messages and what goes out next,
 //                         the numbers by stage, and which message settings are still missing
-//   PATCH /:id            { stage }: moving a lead off NEW stops its follow-ups
+//   PATCH /:id            { stage?, accountManagerId? }: moving a lead off NEW stops its follow-ups; the account manager who
+//                         took the lead (they are told, and get the client too while it is still a LEAD)
 //   POST  /:id/replied    { text? }: they answered by email or phone; stops the follow-ups (WhatsApp replies come by themselves)
 //   POST  /:id/stop       stop the follow-ups without a reply
 //   POST  /:id/offer      { items:[{serviceId,qty}] }: after the meeting: order + 50% invoice + Nomod link, sent by email/WhatsApp
@@ -9,7 +10,7 @@
 //   GET   /audience         the weekly Meta audience of leads who never replied: settings, last upload, people now
 //   POST  /audience/sync    administrators / operations managers: upload it now
 // The list also carries the funnel: of every lead in the period, how many booked, got an offer and paid.
-// Who: administrators and operations managers see every lead; an account manager sees the leads given to them.
+// Who: administrators, operations managers and account managers see every lead and may set who took it.
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import type { LeadStage, Prisma } from '@prisma/client';
@@ -21,6 +22,7 @@ import { audit } from '../services/audit';
 import { ctxOf } from '../lib/context';
 import { whatsappConfigured } from '../integrations/whatsapp';
 import { nomodEnabled } from '../integrations/nomod';
+import { notify } from '../services/notifications';
 import { DEFER_AFTER, FOLLOW_UPS, emailConfigured, markReplied, stopFollowUps } from '../services/leadMachine';
 import { createOffer, OFFER_STAGES, resendPortalLink } from '../services/leadOffer';
 import { audienceStatus, runLeadAudience } from '../services/leadAudience';
@@ -38,6 +40,9 @@ function scopeOf(req: Request): Prisma.LeadWhereInput {
   if (u.role === 'ADMIN' || u.jobRoles.includes('OPERATIONS_MANAGER') || u.jobRoles.includes('ACCOUNT_MANAGER')) return {};
   throw Errors.forbidden();
 }
+
+/** Who may take a lead. */
+const activeAm: Prisma.UserWhereInput = { status: 'ACTIVE', role: 'TEAM', jobRoles: { has: 'ACCOUNT_MANAGER' } };
 
 async function findLead(req: Request) {
   const lead = await prisma.lead.findFirst({ where: { id: idParam(req), ...scopeOf(req) } });
@@ -108,6 +113,7 @@ leadsRouter.get('/', asyncHandler(async (req, res) => {
       invoice: inv ? { id: inv.id, number: inv.invoiceNumber, status: inv.status } : null };
   };
   const ams = await prisma.user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.accountManagerId).filter((x): x is string => !!x))] } }, select: { id: true, name: true } });
+  const accountManagers = await prisma.user.findMany({ where: activeAm, select: { id: true, name: true }, orderBy: { name: 'asc' } });
   const amName = new Map(ams.map((a) => [a.id, a.name]));
   const now = Date.now();
   res.json({
@@ -140,6 +146,7 @@ leadsRouter.get('/', asyncHandler(async (req, res) => {
     byStage: Object.fromEntries(byStage.map((s) => [s.stage, s._count._all])),
     setup: setup(),
     funnel: fun,
+    accountManagers,
   });
 }));
 
@@ -161,12 +168,24 @@ leadsRouter.post('/audience/sync', asyncHandler(async (req, res) => {
   res.json({ result: r, status: { ...(await audienceStatus()), canSync: true } });
 }));
 
-const stageSchema = z.object({ stage: z.enum(LEAD_STAGES) }).strict();
+const patchSchema = z.object({ stage: z.enum(LEAD_STAGES).optional(), accountManagerId: z.string().min(1).max(64).optional() }).strict();
 
 leadsRouter.patch('/:id', asyncHandler(async (req, res) => {
   const lead = await findLead(req);
-  const { stage } = parse(stageSchema, req.body);
-  if (stage !== lead.stage) {
+  const { stage, accountManagerId } = parse(patchSchema, req.body);
+  if (accountManagerId && accountManagerId !== lead.accountManagerId) {
+    // once paid, the lead is a client: its account manager is changed on the client's page
+    if (lead.paidAt) throw Errors.conflict('LEAD_ALREADY_CLIENT', 'This lead is a client now. Change the account manager on the client page.');
+    const am = await prisma.user.findFirst({ where: { id: accountManagerId, ...activeAm }, select: { id: true } });
+    if (!am) throw Errors.validation({ accountManagerId: 'invalid_choice' });
+    await prisma.$transaction([
+      prisma.lead.update({ where: { id: lead.id }, data: { accountManagerId } }),
+      prisma.client.updateMany({ where: { id: lead.clientId, status: 'LEAD' }, data: { accountManagerId } }),
+    ]);
+    await audit(ctxOf(req), 'LEAD_ASSIGNED', 'client', lead.clientId, { leadId: lead.id, from: lead.accountManagerId, to: accountManagerId }, { clientId: lead.clientId });
+    if (lead.requestId) await notify([accountManagerId], { type: 'LEAD_ASSIGNED', entity: 'request', entityId: lead.requestId, data: { brand: lead.brand, by: req.user!.name } }, req.user!.id);
+  }
+  if (stage && stage !== lead.stage) {
     const now = new Date();
     await prisma.lead.update({ where: { id: lead.id }, data: { stage, stageChangedAt: now } });
     if (stage !== 'NEW') await stopFollowUps(lead.id, 'STAGE', now);

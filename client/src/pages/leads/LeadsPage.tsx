@@ -42,7 +42,8 @@ interface Offer {
 }
 interface Funnel { days: number; leads: number; booked: number; met: number; offered: number; paid: number; paidTotal: number; per100: { booked: number; met: number; offered: number; paid: number } }
 type Setup = { email: boolean; whatsapp: boolean; video: boolean; stories: number; objectionVideo: boolean; pricing: boolean; slots: boolean; nomod: boolean };
-interface ListResponse { items: LeadRow[]; meta: Meta; byStage: Partial<Record<Stage, number>>; setup: Setup; funnel: Funnel }
+type Person = { id: string; name: string };
+interface ListResponse { items: LeadRow[]; meta: Meta; byStage: Partial<Record<Stage, number>>; setup: Setup; funnel: Funnel; accountManagers: Person[] }
 
 function SetupNotice({ setup }: { setup: Setup }) {
   const { t } = useI18n();
@@ -252,12 +253,17 @@ function OfferSection({ row, nomod, onSent }: { row: LeadRow; nomod: boolean; on
   );
 }
 
-function LeadModal({ row, nomod, onClose }: { row: LeadRow; nomod: boolean; onClose: () => void }) {
+function LeadModal({ row, nomod, managers, onClose }: { row: LeadRow; nomod: boolean; managers: Person[]; onClose: () => void }) {
   const { t, label, fmt } = useI18n();
   const [stage, setStage] = useState<Stage>(row.stage);
+  const [amId, setAmId] = useState(row.accountManager?.id ?? '');
+  // the current one stays in the list even when they are no longer an active account manager
+  const people = row.accountManager && !managers.some((m) => m.id === row.accountManager!.id) ? [row.accountManager, ...managers] : managers;
+  const stageChanged = stage !== row.stage;
+  const amChanged = !!amId && amId !== row.accountManager?.id;
   const [replyOpen, setReplyOpen] = useState(false);
   const [reply, setReply] = useState('');
-  const save = useAction(() => api.patch(`/leads/${row.id}`, { stage }), { success: t('leads.saved'), onSuccess: onClose });
+  const save = useAction(() => api.patch(`/leads/${row.id}`, { ...(stageChanged ? { stage } : {}), ...(amChanged ? { accountManagerId: amId } : {}) }), { success: t('leads.saved'), onSuccess: onClose });
   const replied = useAction(() => api.post(`/leads/${row.id}/replied`, { text: reply.trim() || undefined }), { success: t('leads.saved'), onSuccess: onClose });
   const stop = useAction(() => api.post(`/leads/${row.id}/stop`, {}), { success: t('leads.stoppedOk'), onSuccess: onClose });
   const answers = [
@@ -271,7 +277,7 @@ function LeadModal({ row, nomod, onClose }: { row: LeadRow; nomod: boolean; onCl
     <Modal open onClose={onClose} size="md" title={`${row.brand} · ${row.name}`}
       footer={<>
         <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-        <Button loading={save.isPending} disabled={stage === row.stage} onClick={() => save.mutate(undefined)}>{t('common.save')}</Button>
+        <Button loading={save.isPending} disabled={!stageChanged && !amChanged} onClick={() => save.mutate(undefined)}>{t('common.save')}</Button>
       </>}>
       <div className="space-y-5">
         <dl className="divide-y divide-line rounded-xl border border-line px-4">
@@ -287,6 +293,13 @@ function LeadModal({ row, nomod, onClose }: { row: LeadRow; nomod: boolean; onCl
           {row.lastReply && line(t('leads.lastReply'), <span className="whitespace-pre-line">{row.lastReply}</span>)}
           {row.meetingAt && line(t('leads.meeting', { when: '' }).replace(/[:：]\s*$/, ''), fmt.dateTime(row.meetingAt))}
         </dl>
+
+        <Field label={t('leads.takenBy')} hint={row.paidAt ? t('leads.takenByClient') : undefined}>{(id) => (
+          <Select id={id} value={amId} disabled={!!row.paidAt} onChange={(e) => setAmId(e.target.value)}>
+            {!row.accountManager && <option value="">{t('leads.pickAm')}</option>}
+            {people.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+          </Select>
+        )}</Field>
 
         <Field label={t('leads.stage')}>{(id) => (
           <Select id={id} value={stage} onChange={(e) => setStage(e.target.value as Stage)}>
@@ -381,7 +394,7 @@ export function LeadsPage() {
           </>
         )}
       </Card>
-      {opened && <LeadModal key={opened.id + opened.stage + (opened.repliedAt ?? '') + (opened.offer?.orderId ?? '')} row={opened} nomod={list.data?.setup.nomod ?? false} onClose={() => { setOpenId(null); void list.refetch(); }} />}
+      {opened && <LeadModal key={opened.id + opened.stage + (opened.repliedAt ?? '') + (opened.offer?.orderId ?? '')} row={opened} nomod={list.data?.setup.nomod ?? false} managers={list.data?.accountManagers ?? []} onClose={() => { setOpenId(null); void list.refetch(); }} />}
     </div>
   );
 }

@@ -7,6 +7,7 @@ export const leadsEn = {
   'leads.next': 'Next: {step} · {when}', 'leads.stopped': 'Follow-ups stopped: {reason}', 'leads.deferAt': 'Closed as deferred on {when} if nobody hears back',
   'leads.booked': 'Booked', 'leads.meeting': 'Meeting: {when}', 'leads.replied': 'Replied {when}', 'leads.optedOut': 'Asked us to stop',
   'leads.lastReply': 'Last reply', 'leads.answers': 'Answers', 'leads.messages': 'Messages', 'leads.noMessages': 'Nothing sent yet',
+  'leads.takenBy': 'Who took this lead?', 'leads.pickAm': 'Pick an account manager', 'leads.takenByClient': 'This lead is a client now. Change the account manager on the client page.',
   'leads.stage': 'Stage', 'leads.markReplied': 'They replied', 'leads.replyText': 'What they said (optional)', 'leads.stop': 'Stop follow-ups',
   'leads.openRequest': 'Open the request', 'leads.saved': 'Saved', 'leads.stoppedOk': 'Follow-ups stopped',
   'leads.setupTitle': 'Messages not fully set up yet', 'leads.setupHint': 'Steps without what they need are skipped (never sent half done).',

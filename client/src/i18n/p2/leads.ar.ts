@@ -7,6 +7,7 @@ export const leadsAr = {
   'leads.next': 'الجاية: {step} · {when}', 'leads.stopped': 'المتابعة وقفت: {reason}', 'leads.deferAt': 'هيتقفل «مؤجل» يوم {when} لو مفيش رد',
   'leads.booked': 'حجز', 'leads.meeting': 'الاجتماع: {when}', 'leads.replied': 'رد {when}', 'leads.optedOut': 'طلب نوقف الرسايل',
   'leads.lastReply': 'آخر رد', 'leads.answers': 'الإجابات', 'leads.messages': 'الرسايل', 'leads.noMessages': 'لسه متبعتش حاجة',
+  'leads.takenBy': 'مين استلم الليد؟', 'leads.pickAm': 'اختار مدير الحساب', 'leads.takenByClient': 'الليد بقى عميل. غيّر مدير الحساب من صفحة العميل.',
   'leads.stage': 'المرحلة', 'leads.markReplied': 'رد علينا', 'leads.replyText': 'قال إيه (اختياري)', 'leads.stop': 'وقّف المتابعة',
   'leads.openRequest': 'افتح الطلب', 'leads.saved': 'اتحفظ', 'leads.stoppedOk': 'المتابعة وقفت',
   'leads.setupTitle': 'الرسايل لسه مش متظبطة كلها', 'leads.setupHint': 'أي خطوة ناقصها حاجة بتتخطّى (مش بتتبعت ناقصة).',
