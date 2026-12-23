@@ -2082,7 +2082,7 @@ model Lead {
   link      String?
   sales     String? // UNDER_10K | 10K_50K | 50K_150K | OVER_150K (AED a month)
   adSpend   String? // NONE | UNDER_2K | 2K_5K | OVER_5K (AED a month)
-  problem   String? // ADS_NOT_SELLING | CONTENT_NOT_STOPPING | NO_TIME_TEAM | SITE_NOT_SELLING | JUST_STARTING
+  problem   String? // one or more, comma separated: ADS_NOT_SELLING | CONTENT_NOT_STOPPING | NO_TIME_TEAM | SITE_NOT_SELLING | JUST_STARTING
   startWhen String? // THIS_WEEK | THIS_MONTH | EXPLORING
   message   String?
 

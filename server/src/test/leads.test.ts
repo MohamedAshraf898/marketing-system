@@ -75,6 +75,22 @@ describe('client machine: website lead', () => {
     expect(await prisma.notification.count({ where: { entityId: req!.id, type: 'LEAD_HOT' } })).toBeGreaterThan(0);
   });
 
+  it('screen 2 takes several problems, and still takes one', async () => {
+    const { body } = await post('/lead', screen1({ email: 'multi@brand.example.org' }));
+    const send = (problem: unknown) => post(`/lead/${body.token}/details`, { problem });
+    const saved = async () => (await prisma.lead.findUnique({ where: { token: body.token } }))!;
+    expect((await send(['ADS_NOT_SELLING', 'NO_TIME_TEAM', 'ADS_NOT_SELLING'])).status).toBe(201);
+    const lead = await saved();
+    expect(lead.problem).toBe('ADS_NOT_SELLING,NO_TIME_TEAM');
+    const req = await prisma.request.findUnique({ where: { id: lead.requestId! } });
+    expect(req?.description).toMatch(/Biggest problems: [^,\n]+, [^,\n]+/);
+    expect((await send(['ADS_NOT_SELLING', 'NOPE'])).status).toBe(400);
+    expect((await send('SITE_NOT_SELLING')).status).toBe(201);
+    expect((await saved()).problem).toBe('SITE_NOT_SELLING');
+    expect((await send([])).status).toBe(201);
+    expect((await saved()).problem).toBeNull();
+  });
+
   it('a booking moves the lead to BOOKED once, and the thank-you page can read the greeting', async () => {
     const { body } = await post('/lead', screen1({ email: 'book@brand.example.org' }));
     const info = await request(app).get(`/api/public/lead/${body.token}`).set('Origin', LANDING);

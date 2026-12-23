@@ -70,11 +70,15 @@ const screen1 = z.object({
   source,
 });
 
+/** One or more problems, kept comma separated in lead.problem. A single string still works: pages opened before the change send one. */
+const problems = z.union([z.enum(PROBLEMS), z.array(z.enum(PROBLEMS)).max(PROBLEMS.length)]).nullish()
+  .transform((v) => (Array.isArray(v) ? [...new Set(v)].join(',') || null : v));
+
 const screen2 = z.object({
   link: opt(500),
   sales: z.enum(SALES).nullish(),
   adSpend: z.enum(AD_SPEND).nullish(),
-  problem: z.enum(PROBLEMS).nullish(),
+  problem: problems,
   startWhen: z.enum(START).nullish(),
   message: opt(3000),
 });
@@ -115,7 +119,7 @@ function describe(l: { name: string; email: string; phone: string; brand: string
     l.link ? `Instagram / site: ${l.link}` : null,
     l.sales ? `Monthly sales: ${lab(l.sales)}` : null,
     l.adSpend ? `Monthly ad spend: ${lab(l.adSpend)}` : null,
-    l.problem ? `Biggest problem: ${lab(l.problem)}` : null,
+    l.problem ? `Biggest problems: ${l.problem.split(',').map(lab).join(', ')}` : null,
     l.startWhen ? `Wants to start: ${lab(l.startWhen)}` : null,
     l.message ? `Message: ${l.message}` : null,
     l.utmSource || l.utmCampaign ? '' : null,

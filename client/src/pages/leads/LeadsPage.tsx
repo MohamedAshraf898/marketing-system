@@ -262,7 +262,7 @@ function LeadModal({ row, nomod, onClose }: { row: LeadRow; nomod: boolean; onCl
   const stop = useAction(() => api.post(`/leads/${row.id}/stop`, {}), { success: t('leads.stoppedOk'), onSuccess: onClose });
   const answers = [
     row.sales && label('leadSales', row.sales), row.adSpend && label('leadAds', row.adSpend),
-    row.problem && label('leadProblem', row.problem), row.startWhen && label('leadStart', row.startWhen),
+    ...(row.problem?.split(',').map((p) => label('leadProblem', p)) ?? []), row.startWhen && label('leadStart', row.startWhen),
   ].filter(Boolean) as string[];
   const line = (k: string, v: React.ReactNode) => (
     <div className="grid grid-cols-[7.5rem_1fr] gap-3 py-1.5 text-sm"><dt className="text-zinc-500">{k}</dt><dd className="min-w-0 break-words text-zinc-900">{v}</dd></div>

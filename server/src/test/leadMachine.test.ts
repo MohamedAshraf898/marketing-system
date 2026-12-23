@@ -118,6 +118,7 @@ describe('client machine: messages', () => {
       { industries: ['BEAUTY'], ar: 'قصة عطور', en: 'Beauty story' },
     ]);
     expect(storyFor({ industry: 'BEAUTY', problem: 'ADS_NOT_SELLING' }, stories)?.en).toBe('Beauty ads story');
+    expect(storyFor({ industry: 'BEAUTY', problem: 'NO_TIME_TEAM,ADS_NOT_SELLING' }, stories)?.en).toBe('Beauty ads story');
     expect(storyFor({ industry: 'BEAUTY', problem: null }, stories)?.en).toBe('Beauty story');
     expect(storyFor({ industry: 'FOOD', problem: null }, stories)).toBeNull();
   });

@@ -44,7 +44,7 @@ export function storyFor(l: Pick<Lead, 'industry' | 'problem'>, raw = env.LEAD_S
   for (const s of Array.isArray(stories) ? stories : []) {
     if (!s?.ar || !s?.en) continue;
     const ind = s.industries?.length ? (s.industries.includes(l.industry) ? 2 : -9) : 0;
-    const prob = s.problems?.length ? (l.problem && s.problems.includes(l.problem) ? 1 : -9) : 0;
+    const prob = s.problems?.length ? (l.problem?.split(',').some((p) => s.problems!.includes(p)) ? 1 : -9) : 0;
     const score = ind + prob;
     if (score >= 0 && score > bestScore) { best = s; bestScore = score; }
   }
