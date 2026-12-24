@@ -36,6 +36,8 @@ export const leadsAr = {
   'leadMsg.SENT': 'اتبعت', 'leadMsg.FAILED': 'فشل', 'leadMsg.SKIPPED': 'اتخطّى',
   'leadStop.BOOKED': 'حجز', 'leadStop.REPLIED': 'رد', 'leadStop.OPTED_OUT': 'طلب نوقف', 'leadStop.STAGE': 'المرحلة اتغيرت', 'leadStop.STAFF': 'الفريق وقّفها', 'leadStop.FINISHED': 'الرسايل خلصت',
   'leadTemp.HOT': 'ساخن', 'leadTemp.WARM': 'دافي', 'leadTemp.COLD': 'بارد',
+  'leads.incomplete': 'لم يكتمل', 'leads.goal': 'الهدف: {goal}',
+  'leadDecision.ME': 'صاحب القرار', 'leadDecision.PARTNER': 'القرار مع شريك', 'leadDecision.OTHER': 'القرار عند شخص تاني',
   'leadInd.FASHION': 'أزياء', 'leadInd.BEAUTY': 'عطور وتجميل', 'leadInd.FOOD': 'أكل وقهوة', 'leadInd.HOME': 'بيت وديكور', 'leadInd.ELECTRONICS': 'إلكترونيات', 'leadInd.SERVICES': 'خدمات', 'leadInd.OTHER': 'غير ذلك',
   'leadSales.UNDER_10K': 'مبيعات أقل من 10 آلاف درهم', 'leadSales.10K_50K': 'مبيعات 10–50 ألف درهم', 'leadSales.50K_150K': 'مبيعات 50–150 ألف درهم', 'leadSales.OVER_150K': 'مبيعات أكتر من 150 ألف درهم',
   'leadAds.NONE': 'مش بيعلن', 'leadAds.UNDER_2K': 'إعلانات أقل من 2,000 درهم', 'leadAds.2K_5K': 'إعلانات 2,000–5,000 درهم', 'leadAds.OVER_5K': 'إعلانات أكتر من 5,000 درهم',

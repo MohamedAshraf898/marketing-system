@@ -36,6 +36,8 @@ export const leadsEn = {
   'leadMsg.SENT': 'Sent', 'leadMsg.FAILED': 'Failed', 'leadMsg.SKIPPED': 'Skipped',
   'leadStop.BOOKED': 'booked', 'leadStop.REPLIED': 'replied', 'leadStop.OPTED_OUT': 'asked us to stop', 'leadStop.STAGE': 'stage changed', 'leadStop.STAFF': 'stopped by the team', 'leadStop.FINISHED': 'all messages sent',
   'leadTemp.HOT': 'Hot', 'leadTemp.WARM': 'Warm', 'leadTemp.COLD': 'Cold',
+  'leads.incomplete': 'Incomplete', 'leads.goal': 'Goal: {goal}',
+  'leadDecision.ME': 'Decides', 'leadDecision.PARTNER': 'Decides with a partner', 'leadDecision.OTHER': 'Someone else decides',
   'leadInd.FASHION': 'Fashion', 'leadInd.BEAUTY': 'Perfume & beauty', 'leadInd.FOOD': 'Food & coffee', 'leadInd.HOME': 'Home & decor', 'leadInd.ELECTRONICS': 'Electronics', 'leadInd.SERVICES': 'Services', 'leadInd.OTHER': 'Other',
   'leadSales.UNDER_10K': 'Sales under 10K AED', 'leadSales.10K_50K': 'Sales 10K-50K AED', 'leadSales.50K_150K': 'Sales 50K-150K AED', 'leadSales.OVER_150K': 'Sales over 150K AED',
   'leadAds.NONE': 'Not advertising', 'leadAds.UNDER_2K': 'Ads under 2,000 AED', 'leadAds.2K_5K': 'Ads 2,000-5,000 AED', 'leadAds.OVER_5K': 'Ads over 5,000 AED',

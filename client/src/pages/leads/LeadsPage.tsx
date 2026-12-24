@@ -27,9 +27,10 @@ const STAGES = ['NEW', 'BOOKED', 'MET', 'INVOICED', 'WON', 'NO_REPLY', 'NOT_FIT'
 type Stage = (typeof STAGES)[number];
 type Msg = { step: string; channel: 'EMAIL' | 'WHATSAPP'; status: 'SENT' | 'FAILED' | 'SKIPPED'; reason: string | null; createdAt: string };
 export interface LeadRow {
-  id: string; name: string; brand: string; email: string; phone: string; industry: string; locale: string;
+  id: string; name: string; brand: string; email: string; phone: string; industry: string | null; locale: string;
   score: number; temperature: 'HOT' | 'WARM' | 'COLD'; stage: Stage; stageChangedAt: string; createdAt: string;
   link: string | null; sales: string | null; adSpend: string | null; problem: string | null; startWhen: string | null; message: string | null;
+  goal: string | null; decision: string | null; incomplete: boolean;
   source: string | null; accountManager: { id: string; name: string } | null; requestId: string | null; clientId: string;
   bookedAt: string | null; meetingAt: string | null; repliedAt: string | null; lastReply: string | null; optedOutAt: string | null;
   followUpStoppedAt: string | null; stopReason: string | null; followUpActive: boolean;
@@ -276,6 +277,7 @@ function LeadModal({ row, nomod, managers, onClose }: { row: LeadRow; nomod: boo
   const answers = [
     row.sales && label('leadSales', row.sales), row.adSpend && label('leadAds', row.adSpend),
     ...(row.problem?.split(',').map((p) => label('leadProblem', p)) ?? []), row.startWhen && label('leadStart', row.startWhen),
+    row.decision && label('leadDecision', row.decision),
   ].filter(Boolean) as string[];
   const line = (k: string, v: React.ReactNode) => (
     <div className="grid grid-cols-[7.5rem_1fr] gap-3 py-1.5 text-sm"><dt className="text-zinc-500">{k}</dt><dd className="min-w-0 break-words text-zinc-900">{v}</dd></div>
@@ -291,9 +293,11 @@ function LeadModal({ row, nomod, managers, onClose }: { row: LeadRow; nomod: boo
           {line('WhatsApp', <a href={`https://wa.me/${row.phone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" className="font-medium text-brand-700 hover:underline" dir="ltr">{row.phone}</a>)}
           {line('Email', <a href={`mailto:${row.email}`} className="text-brand-700 hover:underline" dir="ltr">{row.email}</a>)}
           {line(t('leads.answers'), <>
-            <span>{label('leadInd', row.industry)}</span>
+            {row.industry && <span>{label('leadInd', row.industry)}</span>}
+            {row.incomplete && <span className="block text-amber-700">{t('leads.incomplete')}</span>}
             {answers.length > 0 && <span className="block text-zinc-600">{answers.join(' · ')}</span>}
             {row.link && <span className="block truncate" dir="ltr">{row.link}</span>}
+            {row.goal && <span className="mt-1 block whitespace-pre-line text-zinc-700">{t('leads.goal', { goal: row.goal })}</span>}
             {row.message && <span className="mt-1 block whitespace-pre-line text-zinc-700">{row.message}</span>}
           </>)}
           {row.source && line(t('leads.from', { source: '' }).replace(/[:：]\s*$/, ''), <span dir="ltr">{row.source}</span>)}
@@ -376,9 +380,9 @@ export function LeadsPage() {
                           <span className="text-xs text-zinc-400">· {fmt.dateTime(r.createdAt)}</span>
                         </p>
                         <p className="mt-1 text-xs text-zinc-500">
-                          {label('leadInd', r.industry)}
-                          {r.source ? ` · ${t('leads.from', { source: r.source })}` : ''}
-                          {' · '}{r.accountManager ? t('leads.am', { name: r.accountManager.name }) : t('leads.noAm')}
+                          {r.industry ? `${label('leadInd', r.industry)} · ` : ''}
+                          {r.source ? `${t('leads.from', { source: r.source })} · ` : ''}
+                          {r.accountManager ? t('leads.am', { name: r.accountManager.name }) : t('leads.noAm')}
                         </p>
                         <p className="mt-1 text-xs text-zinc-500">
                           {r.repliedAt ? t('leads.replied', { when: fmt.relative(r.repliedAt) })
@@ -390,6 +394,7 @@ export function LeadsPage() {
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-1.5">
                         <StatusBadge group="leadStage" value={r.stage} />
+                        {r.incomplete && <Badge tone="amber" dot={false}>{t('leads.incomplete')}</Badge>}
                         <Badge tone={r.temperature === 'HOT' ? 'red' : r.temperature === 'WARM' ? 'amber' : 'blue'} dot={false}>{label('leadTemp', r.temperature)} · {t('leads.score', { score: r.score })}</Badge>
                       </div>
                     </button>

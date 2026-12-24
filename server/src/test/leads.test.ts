@@ -91,6 +91,32 @@ describe('client machine: website lead', () => {
     expect((await saved()).problem).toBeNull();
   });
 
+  it('the new home page: no industry in step 1, the rest in one update of the same lead', async () => {
+    const { industry, ...noIndustry } = screen1({ email: 'newhome@brand.example.org', needs: ['DIAGNOSE'] }) as Record<string, unknown>;
+    expect(industry).toBe('FASHION');
+    const { body, status } = await post('/lead', noIndustry);
+    expect(status).toBe(201);
+    const row = async () => (await prisma.lead.findUnique({ where: { token: body.token } }))!;
+    const agent = await loginAs('admin@t.test');
+    const listed = async () => (await agent.get('/api/leads')).body.items.find((i: { email: string }) => i.email === 'newhome@brand.example.org');
+    expect((await row()).industry).toBeNull();
+    expect((await prisma.request.findUnique({ where: { id: (await row()).requestId! } }))?.description).not.toContain('Field:');
+    expect(await listed()).toMatchObject({ incomplete: true, industry: null });
+    const count = await prisma.lead.count();
+    const answers = { industry: 'FOOD', link: 'instagram.com/x', sales: '10K_50K', adSpend: 'NONE', problem: ['ADS_NOT_SELLING'], goal: 'More orders', decision: 'PARTNER', startWhen: 'THIS_WEEK' };
+    expect((await post(`/lead/${body.token}/details`, answers)).status).toBe(201);
+    expect((await post(`/lead/${body.token}/details`, { ...answers, goal: 'A new product' })).status).toBe(201);
+    expect(await prisma.lead.count()).toBe(count);
+    expect(await row()).toMatchObject({ industry: 'FOOD', goal: 'A new product', decision: 'PARTNER' });
+    const req = await prisma.request.findUnique({ where: { id: (await row()).requestId! } });
+    expect(req?.description).toContain('Goal in three months: A new product');
+    expect(req?.description).toContain('Who decides: With a partner');
+    expect(await listed()).toMatchObject({ incomplete: false });
+    // an older page that sends no industry with the details keeps the one it had
+    expect((await post(`/lead/${body.token}/details`, { sales: '10K_50K' })).status).toBe(201);
+    expect((await row()).industry).toBe('FOOD');
+  });
+
   it('a booking moves the lead to BOOKED once, and the thank-you page can read the greeting', async () => {
     const { body } = await post('/lead', screen1({ email: 'book@brand.example.org' }));
     const info = await request(app).get(`/api/public/lead/${body.token}`).set('Origin', LANDING);

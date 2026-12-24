@@ -2073,7 +2073,7 @@ model Lead {
   email    String
   phone    String
   brand    String
-  industry String // FASHION | BEAUTY | FOOD | HOME | ELECTRONICS | SERVICES | OTHER
+  industry String? // asked in screen 2 since the new home page. FASHION | BEAUTY | FOOD | HOME | ELECTRONICS | SERVICES | OTHER
   needs    String // JSON array of ServiceItem ids, or ["DIAGNOSE"]
   locale   String @default("ar")
 
@@ -2084,6 +2084,8 @@ model Lead {
   adSpend   String? // NONE | UNDER_2K | 2K_5K | OVER_5K (AED a month)
   problem   String? // one or more, comma separated: ADS_NOT_SELLING | CONTENT_NOT_STOPPING | NO_TIME_TEAM | SITE_NOT_SELLING | JUST_STARTING
   startWhen String? // THIS_WEEK | THIS_MONTH | EXPLORING
+  goal      String? // what they want to reach in three months, in their words
+  decision  String? // who decides: ME | PARTNER | OTHER
   message   String?
 
   // where it came from (the ad that brought it)

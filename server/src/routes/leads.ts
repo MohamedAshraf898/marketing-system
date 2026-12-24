@@ -28,6 +28,7 @@ export const SALES = ['UNDER_10K', '10K_50K', '50K_150K', 'OVER_150K'] as const;
 export const AD_SPEND = ['NONE', 'UNDER_2K', '2K_5K', 'OVER_5K'] as const;
 export const PROBLEMS = ['ADS_NOT_SELLING', 'CONTENT_NOT_STOPPING', 'NO_TIME_TEAM', 'SITE_NOT_SELLING', 'JUST_STARTING'] as const;
 export const START = ['THIS_WEEK', 'THIS_MONTH', 'EXPLORING'] as const;
+export const DECISION = ['ME', 'PARTNER', 'OTHER'] as const;
 export const DIAGNOSE = 'DIAGNOSE';
 
 const LABEL: Record<string, string> = {
@@ -37,6 +38,8 @@ const LABEL: Record<string, string> = {
   ADS_NOT_SELLING: 'Ads spend but do not sell', CONTENT_NOT_STOPPING: 'Content does not stop people', NO_TIME_TEAM: 'No time or team', SITE_NOT_SELLING: 'The site does not sell', JUST_STARTING: 'Just starting',
   THIS_WEEK: 'This week', THIS_MONTH: 'This month', EXPLORING: 'Still exploring',
 };
+
+const DECIDES: Record<string, string> = { ME: 'The lead', PARTNER: 'With a partner', OTHER: 'Someone else' }; // OTHER is also an industry, so not in LABEL
 
 /** One point each: has sales (10K+ a month), spends on ads, wants to start this week or month, filled screen 2, picked a service. */
 export function leadScore(l: { sales?: string | null; adSpend?: string | null; startWhen?: string | null; step2At?: Date | null; needs: string[] }): number {
@@ -62,7 +65,7 @@ const screen1 = z.object({
   email: z.string().trim().toLowerCase().email().max(200),
   phone: str(40).regex(/^[+\d][\d\s()-]{5,}$/),
   brand: str(160).min(1),
-  industry: z.enum(INDUSTRIES),
+  industry: z.enum(INDUSTRIES).nullish(), // the new home page asks it in screen 2
   needs: z.array(str(40).min(1)).min(1).max(20),
   locale: z.enum(['en', 'ar']).optional().default('ar'),
   website: str(200).optional().default(''), // honeypot
@@ -75,6 +78,9 @@ const problems = z.union([z.enum(PROBLEMS), z.array(z.enum(PROBLEMS)).max(PROBLE
   .transform((v) => (Array.isArray(v) ? [...new Set(v)].join(',') || null : v));
 
 const screen2 = z.object({
+  industry: z.enum(INDUSTRIES).optional(), // left out: the one from screen 1 stays
+  goal: opt(600),
+  decision: z.enum(DECISION).nullish(),
   link: opt(500),
   sales: z.enum(SALES).nullish(),
   adSpend: z.enum(AD_SPEND).nullish(),
@@ -105,14 +111,14 @@ const menu = () => prisma.serviceItem.findMany({
 const priceText = (s: Svc) => (s.priceType === 'PERCENT_OF_SPEND' ? `${s.price}% of ad spend` : `${s.price.toLocaleString('en-US')} AED${s.priceType === 'MONTHLY' ? ' / month' : ''}`);
 
 /** The request's description: every answer, in the order the form asks them. */
-function describe(l: { name: string; email: string; phone: string; brand: string; industry: string; needs: string[]; locale: string; score: number; link?: string | null; sales?: string | null; adSpend?: string | null; problem?: string | null; startWhen?: string | null; message?: string | null; step2At?: Date | null; utmSource?: string | null; utmCampaign?: string | null; utmContent?: string | null }, services: Svc[]) {
+function describe(l: { name: string; email: string; phone: string; brand: string; industry?: string | null; needs: string[]; locale: string; score: number; goal?: string | null; decision?: string | null; link?: string | null; sales?: string | null; adSpend?: string | null; problem?: string | null; startWhen?: string | null; message?: string | null; step2At?: Date | null; utmSource?: string | null; utmCampaign?: string | null; utmContent?: string | null }, services: Svc[]) {
   const need = l.needs.map((id) => (id === DIAGNOSE ? 'Not sure, diagnose me' : (() => { const s = services.find((x) => x.id === id); return s ? `${s.name} (${priceText(s)})` : id; })()));
   const lab = (v?: string | null) => (v ? LABEL[v] ?? v : null);
   return [
     `Lead score: ${l.score}/5 (${temperature(l.score)})`,
     '',
     `Name: ${l.name}`, `Brand: ${l.brand}`, `WhatsApp: ${l.phone}`, `Email: ${l.email}`,
-    `Field: ${lab(l.industry)}`, `Needs: ${need.join(', ')}`,
+    l.industry ? `Field: ${lab(l.industry)}` : null, `Needs: ${need.join(', ')}`,
     `Language: ${l.locale === 'ar' ? 'Arabic' : 'English'}`,
     '',
     l.step2At ? '— Screen 2 —' : '— Screen 2 skipped —',
@@ -120,6 +126,8 @@ function describe(l: { name: string; email: string; phone: string; brand: string
     l.sales ? `Monthly sales: ${lab(l.sales)}` : null,
     l.adSpend ? `Monthly ad spend: ${lab(l.adSpend)}` : null,
     l.problem ? `Biggest problems: ${l.problem.split(',').map(lab).join(', ')}` : null,
+    l.goal ? `Goal in three months: ${l.goal}` : null,
+    l.decision ? `Who decides: ${DECIDES[l.decision] ?? l.decision}` : null,
     l.startWhen ? `Wants to start: ${lab(l.startWhen)}` : null,
     l.message ? `Message: ${l.message}` : null,
     l.utmSource || l.utmCampaign ? '' : null,

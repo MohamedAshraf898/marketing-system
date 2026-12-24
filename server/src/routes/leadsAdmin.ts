@@ -127,7 +127,9 @@ leadsRouter.get('/', asyncHandler(async (req, res) => {
       return {
         id: l.id, name: l.name, brand: l.brand, email: l.email, phone: l.phone, industry: l.industry, locale: l.locale,
         score: l.score, temperature: temperature(l.score), stage: l.stage, stageChangedAt: l.stageChangedAt, createdAt: l.createdAt,
-        link: l.link, sales: l.sales, adSpend: l.adSpend, problem: l.problem, startWhen: l.startWhen, message: l.message,
+        link: l.link, sales: l.sales, adSpend: l.adSpend, problem: l.problem, startWhen: l.startWhen, goal: l.goal, decision: l.decision, message: l.message,
+        // stopped after screen 1 of the diagnosis (a service order has no more screens)
+        incomplete: !l.step2At && l.needs.includes('DIAGNOSE'),
         source: [l.utmSource, l.utmCampaign, l.utmContent].filter(Boolean).join(' / ') || null,
         accountManager: l.accountManagerId ? { id: l.accountManagerId, name: amName.get(l.accountManagerId) ?? '' } : null,
         requestId: l.requestId, clientId: l.clientId,
