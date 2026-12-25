@@ -2,13 +2,13 @@ import type { clientHomeEn } from './clientHome.en';
 
 // Arabic strings of the client's first page.
 export const clientHomeAr: Record<keyof typeof clientHomeEn, string> = {
-  'home.sales': 'بعت بكام', 'home.salesFromStore': 'من متجرك', 'home.salesFromAds': 'مبيعات سجّلتها ميتا من إعلاناتك',
-  'home.spend': 'صرفت على الإعلانات', 'home.spendHint': 'إعلانات ميتا، نفس رقم صفحة ميتا',
-  'home.perDirham': 'كل 1 درهم إعلان جاب', 'home.perDirhamHint': 'المبيعات ÷ الصرف على الإعلانات', 'home.perDirhamNone': 'مفيش صرف إعلانات في الفترة دي',
-  'home.target': 'التارجت الأسبوعي', 'home.targetOf': '{achieved} من {target}', 'home.targetNone': 'لسه ما اتحددش', 'home.targetNoneHint': 'مدير حسابك هيحدده معاك.',
-  'home.targetWeek': 'الأسبوع ده، من الاتنين لحد النهارده',
-  'home.workTitle': 'اشتغلنا لك إيه الأسبوع ده', 'home.workEmpty': 'لسه مفيش شغل اتسلّم الأسبوع ده.', 'home.workSince': 'من يوم الاتنين {date}', 'home.workAll': 'كل الأعمال',
-  'home.needsApproval': 'محتاج موافقتك ({n})', 'home.requestService': 'اطلب خدمة',
-  'home.targetField': 'تارجت المبيعات الأسبوعي', 'home.targetFieldHint': 'بيظهر في الصفحة الأولى عند العميل بشريط تقدّم. سيبه فاضي لو مفيش.',
-  'campaign.spentShort': 'صرف {v}', 'campaign.budgetShort': 'ميزانية {v}', 'campaign.noBudget': 'من غير ميزانية للحملة',
+  'home.sales': 'مبيعاتك', 'home.salesFromStore': 'من متجرك', 'home.salesFromAds': 'مبيعات سجّلتها ميتا من إعلاناتك',
+  'home.spend': 'صرفك على الإعلانات', 'home.spendHint': 'إعلانات ميتا، وهو نفس الرقم في صفحة ميتا',
+  'home.perDirham': 'عائد كل درهم إعلاني', 'home.perDirhamHint': 'المبيعات ÷ الصرف على الإعلانات', 'home.perDirhamNone': 'لا يوجد صرف على الإعلانات في هذه الفترة',
+  'home.target': 'هدف المبيعات الأسبوعي', 'home.targetOf': '{achieved} من {target}', 'home.targetNone': 'لم يُحدَّد بعد', 'home.targetNoneHint': 'سيحدّده مدير حسابك معك.',
+  'home.targetWeek': 'هذا الأسبوع، من الاثنين حتى اليوم',
+  'home.workTitle': 'ما أنجزناه لك هذا الأسبوع', 'home.workEmpty': 'لم نسلّم أعمالًا هذا الأسبوع بعد.', 'home.workSince': 'منذ الاثنين {date}', 'home.workAll': 'كل الأعمال',
+  'home.needsApproval': 'بانتظار موافقتك ({n})', 'home.requestService': 'اطلب خدمة',
+  'home.targetField': 'هدف المبيعات الأسبوعي', 'home.targetFieldHint': 'يظهر في صفحة العميل الأولى مع شريط تقدّم. اتركه فارغًا إذا لم يوجد هدف.',
+  'campaign.spentShort': 'صرف {v}', 'campaign.budgetShort': 'ميزانية {v}', 'campaign.noBudget': 'دون ميزانية للحملة',
 };

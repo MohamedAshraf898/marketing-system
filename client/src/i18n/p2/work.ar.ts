@@ -3,7 +3,7 @@ import type { workEn } from './work.en';
 
 export const workAr: Record<keyof typeof workEn, string> = {
   // ── المشاريع ──
-  'work.project.subtitle': 'خطط لكل مشروع لعملائك وتابع تقدّمه.',
+  'work.project.subtitle': 'تابع كل مشروع وتقدّمه.',
   'work.project.search': 'ابحث عن مشروع…',
   'work.project.new': 'مشروع جديد',
   'work.project.edit': 'تعديل المشروع',

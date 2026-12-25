@@ -2,7 +2,7 @@
 // groups 'taskStatus.*' / 'projectStatus.*' (used by label(group, value) and Badge's StatusBadge).
 export const workEn = {
   // ── projects ──
-  'work.project.subtitle': 'Plan and track every project for your clients.',
+  'work.project.subtitle': 'Follow every project and its progress.',
   'work.project.search': 'Search projects…',
   'work.project.new': 'New project',
   'work.project.edit': 'Edit project',
