@@ -67,7 +67,7 @@ describe('client machine: messages', () => {
     expect(mail.subject).toContain('Sara');
     expect(mail.html).toContain(`thanks.html?t=${lead.token}`);
     expect(mail.headers['List-Unsubscribe']).toContain(`/api/m/stop/${lead.token}`);
-    expect(lead.accountManagerId).toBeNull(); // nobody is picked: an account manager takes it on the leads page
+    expect(lead.accountManagerId).not.toBeNull(); // the next account manager in turn
     expect(mail.reply_to).toEqual(['team@ogoperation.com']);
     expect(was()).toHaveLength(1);
     expect(was()[0].body).toMatchObject({ to: lead.waId, template: { name: 'og_welcome', language: { code: 'ar' } } });

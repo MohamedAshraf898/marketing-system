@@ -112,7 +112,7 @@ export async function sendStep(lead: Lead, step: Step, now = new Date(), extra: 
     const copy = copyFor(step, {
       locale: lead.locale,
       firstName: lead.name.split(/\s+/)[0] || lead.name,
-      brand: lead.brand,
+      brand: lead.brand || (lead.locale === 'ar' ? 'مشروعك' : 'your project'),
       bookUrl: bookUrl(lead),
       videoUrl: env.LEAD_VIDEO_URL?.trim() || null,
       story: step === 'F2' ? storyFor(lead) : null,
@@ -155,7 +155,44 @@ export async function markReplied(lead: Lead, text: string | null, actorId: stri
   if (!lead.requestId) return;
   const staff = await prisma.user.findMany({ where: { status: 'ACTIVE', OR: [{ role: 'ADMIN' }, { role: 'TEAM', jobRoles: { hasSome: lead.accountManagerId ? ['OPERATIONS_MANAGER'] : ['OPERATIONS_MANAGER', 'ACCOUNT_MANAGER'] } }] }, select: { id: true } });
   const to = [...new Set([...(lead.accountManagerId ? [lead.accountManagerId] : []), ...staff.map((u) => u.id)])];
-  await notify(to, { type: 'LEAD_REPLIED', entity: 'request', entityId: lead.requestId, data: { brand: lead.brand, preview: (text ?? '').slice(0, 120) } }, actorId ?? '');
+  await notify(to, { type: 'LEAD_REPLIED', entity: 'request', entityId: lead.requestId, data: { brand: lead.brand || lead.name, preview: (text ?? '').slice(0, 120) } }, actorId ?? '');
+}
+
+/** A new time or a new booking: its confirmation and reminders may go out again. */
+export const forgetMeetingMessages = (leadId: string, confirmation = false) =>
+  prisma.leadMessage.deleteMany({ where: { leadId, step: { in: ['MEETING_DAY', 'MEETING_HOUR', ...(confirmation ? (['BOOKED'] as const) : [])] } } });
+
+/**
+ * The hourly cron's meeting reminders: a day before, and in the hour before (the cron runs once an hour, so 15 to 75
+ * minutes before). LEAD_MEETING_REMINDERS=off when the booking page sends its own.
+ */
+export async function runMeetingReminders(now = new Date()): Promise<number> {
+  if (env.LEAD_MEETING_REMINDERS?.trim().toLowerCase() === 'off' || (!emailConfigured() && !whatsappConfigured())) return 0;
+  const leads = await prisma.lead.findMany({
+    where: { stage: 'BOOKED', optedOutAt: null, meetingAt: { gt: now, lte: new Date(now.getTime() + DAY) } },
+    include: { messages: { select: { step: true, createdAt: true } } }, take: 200,
+  });
+  let sent = 0;
+  for (const { messages, ...lead } of leads) {
+    const left = lead.meetingAt!.getTime() - now.getTime();
+    const step = left <= 75 * 60_000 ? 'MEETING_HOUR' : left >= 12 * HOUR ? 'MEETING_DAY' : null; // booked for today: only the hour before
+    if (!step || (step === 'MEETING_HOUR' && left < 5 * 60_000) || messages.some((m) => m.step === step)) continue;
+    await sendStep(lead, step, now);
+    sent++;
+  }
+  return sent;
+}
+
+/** They did not come: the first time one message with a new booking link, the second time the lead is DEFERRED. */
+export async function markNoShow(lead: Lead, now = new Date()): Promise<Lead> {
+  const noShows = lead.noShows + 1;
+  const updated = await prisma.lead.update({
+    where: { id: lead.id },
+    data: { noShows, bookedAt: null, meetingAt: null, bookingRef: null, stage: noShows >= 2 ? 'DEFERRED' : 'NEW', stageChangedAt: now, followUpStoppedAt: now, stopReason: 'NO_SHOW' },
+  });
+  await forgetMeetingMessages(lead.id, true);
+  if (noShows === 1 && !lead.optedOutAt) await sendStep(updated, 'NO_SHOW', now);
+  return updated;
 }
 
 const quietHours = (now: Date) => {

@@ -23,7 +23,9 @@ import { asyncHandler, idParam, pageMeta, paging, parse, qs, qsEnum } from '../l
 import { audit } from '../services/audit';
 import { notify, permissionRecipients } from '../services/notifications';
 import { onDepositPaid } from '../services/leadOffer';
-import { splitTotal, unitPrice } from '../services/orderPricing';
+import { buildLines, OFFER_DAYS, parseLines, splitTotal, type Line } from '../services/orderPricing';
+import { paymentFromOrder } from '../services/clientPayment';
+import { addToWaiting, fullInOrder, tellAvailability } from '../services/serviceWaiting';
 import { round2, todayUtc } from '../services/projects';
 import { findClient } from './helpers';
 import { createTaskFor } from './tasks';
@@ -32,6 +34,7 @@ const ORDER_STATUSES = ['AWAITING_DEPOSIT', 'DEPOSIT_PAID', 'CONFIRMED', 'BALANC
 type Part = 'deposit' | 'balance';
 
 const canManage = (ctx: Ctx) => ctx.scope.permissions.has('invoices.manage');
+const canSetAvailability = (ctx: Ctx, req: Request) => canManage(ctx) || (ctx.scope.role === 'TEAM' && req.user!.jobRoles.some((j) => j === 'ACCOUNT_MANAGER' || j === 'OPERATIONS_MANAGER'));
 const appUrl = () => (process.env.APP_URL?.trim() || (process.env.CLIENT_ORIGIN ?? '').split(',')[0]?.trim() || 'http://localhost:5173').replace(/\/+$/, '');
 
 export { splitTotal, unitPrice } from '../services/orderPricing';
@@ -51,6 +54,11 @@ const itemFields = {
   price: z.number().min(0).max(10_000_000),
   priceType: z.enum(PRICE_TYPES).optional(),
   minSpend: z.number().min(0).max(100_000_000).nullish(),
+  spendIncluded: z.number().min(0).max(100_000_000).nullish(),
+  overPercent: z.number().min(0).max(100).nullish(),
+  outsideFee: z.number().min(0).max(10_000_000).nullish(),
+  salesShare: z.boolean().optional(),
+  priceFrom: z.boolean().optional(),
   deliveryDays: z.number().int().min(0).max(365).nullish(),
   workType: z.enum(WORK_TYPES).nullish(),
   templateId: z.string().min(1).max(64).nullish(),
@@ -77,7 +85,45 @@ serviceItemsRouter.get(
     const ctx = ctxOf(req);
     const all = canManage(ctx) && qs(req.query, 'all') === '1';
     const items = await prisma.serviceItem.findMany({ where: all ? {} : { active: true }, orderBy: [{ position: 'asc' }, { name: 'asc' }] });
-    res.json({ items, canManage: canManage(ctx), paymentMode: nomodEnabled() ? 'nomod' : 'manual' });
+    res.json({ items, canManage: canManage(ctx), canSetAvailability: canSetAvailability(ctx, req), paymentMode: nomodEnabled() ? 'nomod' : 'manual' });
+  }),
+);
+
+/** Who is waiting for each service, oldest first. */
+serviceItemsRouter.get(
+  '/waiting',
+  asyncHandler(async (req, res) => {
+    if (!canSetAvailability(ctxOf(req), req)) throw Errors.forbidden();
+    const rows = await prisma.serviceWaiting.findMany({ where: { doneAt: null }, orderBy: { createdAt: 'asc' }, take: 500, include: { client: { select: { id: true, name: true, companyName: true, phone: true } } } });
+    res.json({ items: rows });
+  }),
+);
+
+serviceItemsRouter.post(
+  '/waiting/:id/done',
+  asyncHandler(async (req, res) => {
+    if (!canSetAvailability(ctxOf(req), req)) throw Errors.forbidden();
+    const r = await prisma.serviceWaiting.updateMany({ where: { id: idParam(req), doneAt: null }, data: { doneAt: new Date() } });
+    if (!r.count) throw Errors.notFound();
+    res.json({ ok: true });
+  }),
+);
+
+/** Account managers: available or full, and the delivery time the client sees before paying. */
+serviceItemsRouter.patch(
+  '/:id/availability',
+  asyncHandler(async (req, res) => {
+    const ctx = ctxOf(req);
+    if (!canSetAvailability(ctx, req)) throw Errors.forbidden();
+    const b = parse(z.object({ full: z.boolean().optional(), deliveryDays: z.number().int().min(0).max(365).nullish() }).strict(), req.body);
+    const id = idParam(req);
+    const existing = await prisma.serviceItem.findUnique({ where: { id } });
+    if (!existing) throw Errors.notFound();
+    const changed = b.full !== undefined && b.full !== !!existing.fullAt;
+    const item = await prisma.serviceItem.update({ where: { id }, data: { ...(changed ? { fullAt: b.full ? new Date() : null } : {}), ...(b.deliveryDays !== undefined ? { deliveryDays: b.deliveryDays } : {}) } });
+    await audit(ctx, 'SERVICE_ITEM_UPDATED', 'service_item', id, { name: item.name, fields: Object.keys(b), full: !!item.fullAt });
+    if (changed) await tellAvailability(item, !!item.fullAt, ctx.user.id);
+    res.json({ item });
   }),
 );
 
@@ -101,7 +147,7 @@ serviceItemsRouter.post(
     assertPricing({ price: b.price, priceType: b.priceType ?? 'FIXED', minSpend: b.minSpend });
     const position = b.position ?? ((await prisma.serviceItem.aggregate({ _max: { position: true } }))._max.position ?? -1) + 1;
     const item = await prisma.serviceItem.create({
-      data: { name: b.name, nameAr: b.nameAr ?? null, description: b.description ?? null, price: round2(b.price), priceType: b.priceType ?? 'FIXED', minSpend: b.minSpend ?? null, deliveryDays: b.deliveryDays ?? null, workType: b.workType ?? null, templateId: b.templateId ?? null, active: b.active ?? true, position },
+      data: { name: b.name, nameAr: b.nameAr ?? null, description: b.description ?? null, price: round2(b.price), priceType: b.priceType ?? 'FIXED', minSpend: b.minSpend ?? null, spendIncluded: b.spendIncluded ?? null, overPercent: b.overPercent ?? null, outsideFee: b.outsideFee ?? null, salesShare: b.salesShare ?? false, priceFrom: b.priceFrom ?? false, deliveryDays: b.deliveryDays ?? null, workType: b.workType ?? null, templateId: b.templateId ?? null, active: b.active ?? true, position },
     });
     await audit(ctx, 'SERVICE_ITEM_CREATED', 'service_item', item.id, { name: item.name, price: item.price });
     res.status(201).json({ item });
@@ -145,12 +191,15 @@ serviceItemsRouter.delete(
 export const serviceOrdersRouter = Router();
 serviceOrdersRouter.use(authenticate);
 
-interface Line { serviceId: string; name: string; nameAr: string | null; price: number; qty: number; workType: string | null; templateId: string | null }
-
+export const orderLineSchema = z.object({
+  serviceId: z.string().min(1).max(64), qty: z.number().int().min(1).max(100),
+  adSpend: z.number().min(0).max(100_000_000).nullish(), outside: z.boolean().optional(),
+  price: z.number().min(0).max(10_000_000).nullish(), salesShare: z.number().min(0).max(100).nullish(),
+}).strict();
 const orderSchema = z
   .object({
     clientId: z.string().min(1).max(64).optional(),
-    items: z.array(z.object({ serviceId: z.string().min(1).max(64), qty: z.number().int().min(1).max(100) }).strict()).min(1).max(50),
+    items: z.array(orderLineSchema).min(1).max(50),
     notes: text(2000).nullish(),
   })
   .strict();
@@ -167,14 +216,6 @@ const orderWhere = (ctx: Ctx): Prisma.ServiceOrderWhereInput => {
   return { clientId: { in: ctx.scope.visibleClientIds } };
 };
 
-const parseLines = (raw: string): Line[] => {
-  try {
-    const v: unknown = JSON.parse(raw);
-    return Array.isArray(v) ? (v as Line[]) : [];
-  } catch {
-    return [];
-  }
-};
 const parseIds = (raw: string | null): string[] => {
   if (!raw) return [];
   try {
@@ -206,7 +247,8 @@ async function dtos(rows: Row[], ctx: Ctx) {
     const balanceOpen = r.status === 'CONFIRMED' && !r.balancePaidAt;
     return {
       id: r.id, number: r.number, clientId: r.clientId, client: clientMap.get(r.clientId) ?? { id: r.clientId, companyName: '' },
-      items: parseLines(r.items).map((l) => ({ serviceId: l.serviceId, name: l.name, nameAr: l.nameAr ?? null, price: l.price, qty: l.qty })),
+      items: parseLines(r.items).map((l) => ({ serviceId: l.serviceId, name: l.name, nameAr: l.nameAr ?? null, price: l.price, qty: l.qty, deliveryDays: l.deliveryDays ?? null, adSpend: l.adSpend ?? null, outside: !!l.outside, salesShare: l.salesShare ?? null })),
+      expiresAt: r.expiresAt,
       total: r.total, deposit, balance, notes: r.notes, status: r.status,
       depositPaidAt: r.depositPaidAt, depositRef: staff ? r.depositRef : null, depositLink: depositOpen ? r.depositLink : null,
       balancePaidAt: r.balancePaidAt, balanceRef: staff ? r.balanceRef : null, balanceLink: balanceOpen ? r.balanceLink : null,
@@ -267,6 +309,7 @@ serviceOrdersRouter.post(
   asyncHandler(async (req, res) => {
     const ctx = ctxOf(req);
     const b = parse(orderSchema, req.body);
+    const isClientUser = ctx.scope.role === 'CLIENT';
     let clientId: string;
     if (ctx.scope.role === 'CLIENT') {
       if (!ctx.scope.clientId) throw Errors.forbidden();
@@ -275,22 +318,17 @@ serviceOrdersRouter.post(
       if (!b.clientId) throw Errors.validation({ clientId: 'required' });
       clientId = (await findClient(ctx.scope, b.clientId)).id;
     }
-    const ids = [...new Set(b.items.map((i) => i.serviceId))];
-    const menu = await prisma.serviceItem.findMany({ where: { id: { in: ids }, active: true } });
-    const byId = new Map(menu.map((m) => [m.id, m]));
-    const qty = new Map<string, number>();
-    for (const i of b.items) {
-      if (!byId.has(i.serviceId)) throw Errors.validation({ items: 'unknown_service' });
-      qty.set(i.serviceId, Math.min(100, (qty.get(i.serviceId) ?? 0) + i.qty));
+    const menu = await prisma.serviceItem.findMany({ where: { id: { in: b.items.map((i) => i.serviceId) }, active: true } });
+    // clients cannot set a project price or a sales share themselves
+    const { lines, total } = buildLines(menu, isClientUser ? b.items.map(({ price: _p, salesShare: _s, ...i }) => i) : b.items);
+    // a full service gets no order and no payment link: the client goes on its waiting list
+    const full = menu.filter((m) => m.fullAt);
+    if (full.length) {
+      await addToWaiting(clientId, full.map((m) => m.id));
+      return res.json({ waitlisted: full.map((m) => ({ id: m.id, name: m.name, nameAr: m.nameAr })) });
     }
-    const lines: Line[] = ids.map((id) => {
-      const m = byId.get(id)!;
-      return { serviceId: m.id, name: m.name, nameAr: m.nameAr, price: unitPrice(m), qty: qty.get(id)!, workType: m.workType, templateId: m.templateId };
-    });
-    const total = round2(lines.reduce((s, l) => s + l.price * l.qty, 0));
-    if (total <= 0) throw Errors.validation({ items: 'zero_total' });
     const order = await prisma.serviceOrder.create({
-      data: { clientId, createdById: ctx.user.id, items: JSON.stringify(lines), total, notes: b.notes ?? null, status: 'AWAITING_DEPOSIT' },
+      data: { clientId, createdById: ctx.user.id, items: JSON.stringify(lines), total, notes: b.notes ?? null, status: 'AWAITING_DEPOSIT', expiresAt: isClientUser ? null : new Date(Date.now() + OFFER_DAYS * 86_400_000) },
     });
     await audit(ctx, 'SERVICE_ORDER_CREATED', 'service_order', order.id, { number: order.number, total }, { clientId });
     res.status(201).json({ item: await dto(order, ctx) });
@@ -319,6 +357,7 @@ export async function recordPaid(orderId: string, part: Part, ref: string, actor
   if (r.count === 0) return false;
   const order = await reload(orderId);
   await audit({ user: actor, ip }, part === 'deposit' ? 'SERVICE_ORDER_DEPOSIT_PAID' : 'SERVICE_ORDER_BALANCE_PAID', 'service_order', orderId, { number: order.number, reference: ref }, { clientId: order.clientId });
+  await paymentFromOrder(order.clientId, part, ref, now);
   await notifyPaid(order, part, actor?.id ?? '');
   // a website lead's offer: the lead becomes a client (portal account, onboarding, welcome message)
   if (part === 'deposit') await onDepositPaid(orderId, now);
@@ -343,6 +382,14 @@ serviceOrdersRouter.post(
     if (!nomodEnabled()) throw Errors.conflict('ONLINE_PAYMENT_DISABLED', 'Online payment is not available. Please pay by bank transfer.');
     const due = part === 'deposit' ? order.status === 'AWAITING_DEPOSIT' && !order.depositPaidAt : order.status === 'CONFIRMED' && !order.balancePaidAt;
     if (!due) throw invalidState();
+    if (part === 'deposit') {
+      if (order.expiresAt && order.expiresAt < new Date()) throw Errors.conflict('OFFER_EXPIRED', 'This offer has expired. Ask for a new one.');
+      const full = await fullInOrder(order);
+      if (full.length) {
+        await addToWaiting(order.clientId, full.map((f) => f.id));
+        throw Errors.conflict('SERVICE_FULL', 'This service is full now. You are on its waiting list and we will give you the first free time.');
+      }
+    }
     const existing = part === 'deposit' ? order.depositLink : order.balanceLink;
     const existingId = linkIdOf(part === 'deposit' ? order.depositRef : order.balanceRef);
     if (existing && existingId) return res.json({ url: existing });
@@ -437,7 +484,8 @@ serviceOrdersRouter.post(
       await prisma.serviceOrder.update({ where: { id: order.id }, data: { status: 'DEPOSIT_PAID', confirmedById: null, confirmedAt: null } });
       throw err;
     }
-    await prisma.serviceOrder.update({ where: { id: order.id }, data: { taskIds: JSON.stringify(taskIds) } });
+    // everything may already be paid (recorded on the onboarding page): then there is no second half to wait for
+    await prisma.serviceOrder.update({ where: { id: order.id }, data: { taskIds: JSON.stringify(taskIds), ...(order.balancePaidAt ? { status: 'BALANCE_PAID' } : {}) } });
     await audit(ctx, 'SERVICE_ORDER_CONFIRMED', 'service_order', order.id, { number: order.number, tasks: taskIds.length }, { clientId: order.clientId });
     if (client.accountManagerId) {
       await notify([client.accountManagerId], { type: 'SERVICE_ORDER_CONFIRMED', entity: 'service_order', entityId: order.id, data: { number: order.number, client: client.companyName, tasks: taskIds.length } }, ctx.user.id);

@@ -331,6 +331,9 @@ model Client {
   tags              String? // JSON array of strings
   notes             String? // CLIENT-VISIBLE note
   onboardingStatus  OnboardingStatus @default(NOT_STARTED)
+  paymentStatus     String           @default("UNPAID") // UNPAID | HALF | FULL: set by the payment link, or by hand for a bank transfer
+  paymentMethod     String? // LINK | BANK | OTHER
+  paymentAt         DateTime?
   clientSince       DateTime?
   contractStart     DateTime?
   contractEnd       DateTime?
@@ -369,6 +372,7 @@ model Client {
   expenses         Expense[]
   adBudgets        AdBudget[]
   leads            Lead[]
+  serviceWaiting   ServiceWaiting[]
 
   @@index([status])
   @@index([accountManagerId])
@@ -434,6 +438,7 @@ model User {
   weeklyCapacityHours Int           @default(40)
   jobRole             JobRole? // TEAM only: the main job role (always jobRoles[0])
   jobRoles            JobRole[]     @default([]) // TEAM only: every job role the member has, main one first
+  takesLeads          Boolean       @default(true) // account managers: new website leads are split between those who take them
   monthlySalary       Float? // accounting: used for team cost per client (staff-only, never shown to clients)
   responsibilities    String? // catalog: the member's own job book text (on top of their job role's)
   weeklyUnitsTarget   Int? // catalog: personal target amount per targetPeriod (name kept from when it was weekly only); null = the job role's target
@@ -1860,23 +1865,52 @@ model StaffRequest {
 
 // The agency's price list (the "menu") clients order from.
 model ServiceItem {
-  id           String    @id @default(cuid())
-  name         String
-  nameAr       String?
-  description  String?
-  price        Float // FIXED: the price; MONTHLY: per month; PERCENT_OF_SPEND: the percentage (e.g. 20)
-  priceType    String    @default("FIXED") // FIXED | MONTHLY | PERCENT_OF_SPEND (ad management: a share of the ad spend)
-  minSpend     Float? // PERCENT_OF_SPEND: the minimum ad spend
-  deliveryDays Int? // how long it takes, shown to the client before ordering / requesting
-  workType     String? // the template kind a confirmed order creates a task from
-  templateId   String?
-  active       Boolean   @default(true)
-  position     Int       @default(0)
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
-  requests     Request[]
+  id            String           @id @default(cuid())
+  name          String
+  nameAr        String?
+  description   String?
+  price         Float // FIXED: the price; MONTHLY: per month; PERCENT_OF_SPEND: the percentage (e.g. 20)
+  priceType     String           @default("FIXED") // FIXED | MONTHLY | PERCENT_OF_SPEND (ad management: a share of the ad spend)
+  minSpend      Float? // the minimum monthly ad spend (PERCENT_OF_SPEND, or a MONTHLY price that covers some ad spend)
+  spendIncluded Float? // MONTHLY: the price covers ad spend up to this much a month ...
+  overPercent   Float? // ... and this percentage of what is above it is added
+  outsideFee    Float? // added to the price when the work is outside Abu Dhabi (photo sessions)
+  salesShare    Boolean          @default(false) // the offer has a field for the agreed percentage of the client's sales
+  priceFrom     Boolean          @default(false) // the final price depends on the project: the offer may set another price
+  fullAt        DateTime? // the waiting list is on since then: no payment link for this service; null = available
+  deliveryDays  Int? // how long it takes, shown to the client before ordering / requesting
+  workType      String? // the template kind a confirmed order creates a task from
+  templateId    String?
+  active        Boolean          @default(true)
+  position      Int              @default(0)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  requests      Request[]
+  waiting       ServiceWaiting[]
 
   @@index([active, position])
+}
+
+// Who asked for a service while it was full (one open row per client and service).
+model ServiceWaiting {
+  id        String    @id @default(cuid())
+  serviceId String
+  clientId  String
+  leadId    String?
+  createdAt DateTime  @default(now())
+  doneAt    DateTime? // the account manager gave them a time
+
+  service ServiceItem @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  client  Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([serviceId, doneAt])
+  @@index([clientId])
+}
+
+// One counter: whose turn it is to get the next website lead (services/leadSplit.ts).
+model LeadTurn {
+  id Int @id @default(1)
+  n  Int @default(0)
 }
 
 enum ServiceOrderStatus {
@@ -1896,6 +1930,7 @@ model ServiceOrder {
   total         Float
   notes         String?
   status        ServiceOrderStatus @default(AWAITING_DEPOSIT)
+  expiresAt     DateTime? // an offer's last day: after it the first payment is no longer taken; null = no end
   depositPaidAt DateTime?
   depositRef    String? // payment provider reference (Nomod) or a manual note
   depositLink   String? // Nomod checkout link for the first 50%
@@ -2061,6 +2096,7 @@ enum LeadStage {
 model Lead {
   id               String    @id @default(cuid())
   token            String    @unique // unguessable: the website uses it for screen 2 and the thank-you page
+  formToken        String?   @unique // what the form in the browser holds: a second form with the same phone gets a new one, and never the token of the messages
   clientId         String
   requestId        String?
   accountManagerId String?
@@ -2075,7 +2111,7 @@ model Lead {
   brand    String
   industry String? // asked in screen 2 since the new home page. FASHION | BEAUTY | FOOD | HOME | ELECTRONICS | SERVICES | OTHER
   needs    String // JSON array of ServiceItem ids, or ["DIAGNOSE"]
-  locale   String @default("ar")
+  locale   String  @default("ar")
 
   // screen 2 (optional)
   step2At   DateTime?
@@ -2083,10 +2119,21 @@ model Lead {
   sales     String? // UNDER_10K | 10K_50K | 50K_150K | OVER_150K (AED a month)
   adSpend   String? // NONE | UNDER_2K | 2K_5K | OVER_5K (AED a month)
   problem   String? // one or more, comma separated: ADS_NOT_SELLING | CONTENT_NOT_STOPPING | NO_TIME_TEAM | SITE_NOT_SELLING | JUST_STARTING
-  startWhen String? // THIS_WEEK | THIS_MONTH | EXPLORING
+  startWhen String? // THIS_WEEK | THIS_MONTH | NOT_READY (EXPLORING on the older form)
   goal      String? // what they want to reach in three months, in their words
   decision  String? // who decides: ME | PARTNER | OTHER
   message   String?
+
+  // the three-path form (Dec 2026); null on leads from the older form
+  emirate      String? // ABU_DHABI | DUBAI | SHARJAH | AJMAN | UAQ | RAK | FUJAIRAH
+  callOk       Boolean? // may we call this number? false = messages only
+  callOkAt     DateTime? // when they agreed to calls
+  projectStage String? // SELLING | NOT_STARTED | IDEA
+  offering     String? // SELLING: PRODUCTS | SERVICES
+  activity     String? // in their words: the business, the product they want to sell, or the idea
+  ready        String? // NOT_STARTED: comma separated PRODUCT | BRAND | INSTAGRAM | NOTHING
+  saidSelling  Boolean   @default(false) // said they sell, but have no link yet
+  priority     Int? // 0 a service order, 1 a running store with a link, 2 a product not on sale yet, 3 services, 4 only an idea
 
   // where it came from (the ad that brought it)
   utmSource   String?
@@ -2104,6 +2151,7 @@ model Lead {
   bookedAt   DateTime?
   bookingRef String? // the booking tool's event / invitee reference
   meetingAt  DateTime?
+  noShows    Int       @default(0) // meetings they did not come to: 1 = got one message with a new booking link, 2 = DEFERRED
 
   // messages (client machine step 2): welcome on submit, then five follow-ups until they book, reply or are stopped
   waId              String? // the WhatsApp number as digits only (how replies are matched)
@@ -2111,7 +2159,7 @@ model Lead {
   lastReply         String? // the last WhatsApp reply's text
   optedOutAt        DateTime? // asked us to stop (email link)
   followUpStoppedAt DateTime?
-  stopReason        String? // BOOKED | REPLIED | OPTED_OUT | STAGE | STAFF | FINISHED
+  stopReason        String? // BOOKED | REPLIED | OPTED_OUT | STAGE | STAFF | FINISHED | NOT_READY | NO_SHOW
 
   // offer and payment (client machine step 3)
   orderId      String?   @unique // the ServiceOrder whose first 50% the lead pays
@@ -2127,6 +2175,7 @@ model Lead {
   messages LeadMessage[]
 
   @@index([stage, createdAt])
+  @@index([priority, createdAt])
   @@index([clientId])
   @@index([email])
   @@index([waId])
@@ -2140,6 +2189,9 @@ enum LeadMessageStep {
   F4 // day 14: spots left this month
   F5 // day 30: closing the file
   BOOKED // the meeting is booked
+  MEETING_DAY // a day before the meeting
+  MEETING_HOUR // an hour before the meeting
+  NO_SHOW // they did not come: one message with a new booking link
   INVOICE // the offer: services, total and the 50% payment link
   INVOICE_REMINDER // 24 hours later, still unpaid
   PORTAL // paid: welcome, portal login and the registration form

@@ -15,7 +15,9 @@ import { asyncHandler, idParam, pageMeta, paging, parse, qs } from '../lib/http'
 import { audit } from '../services/audit';
 import { notify } from '../services/notifications';
 import { createDefaultChecklist, progressOf, startOfTodayUtc, syncOnboardingStatus } from '../services/onboarding';
+import { PAYMENT_METHODS, PAYMENT_STATUSES } from '../services/clientPayment';
 import { and } from '../services/serializers';
+import { recordPaid } from './catalog';
 import { findClient } from './helpers';
 
 export const clientOnboardingRouter = Router({ mergeParams: true });
@@ -71,9 +73,11 @@ async function assertAssignee(userId: string, clientId: string) {
 
 const blank = (v: string | null | undefined) => (v ? v : null);
 
+const paymentOf = (c: { paymentStatus: string; paymentMethod: string | null; paymentAt: Date | null }) => ({ paymentStatus: c.paymentStatus, paymentMethod: c.paymentMethod, paymentAt: c.paymentAt });
+
 async function overview(clientId: string) {
   const [client, items] = await Promise.all([
-    prisma.client.findUniqueOrThrow({ where: { id: clientId }, select: { id: true, companyName: true, status: true, onboardingStatus: true } }),
+    prisma.client.findUniqueOrThrow({ where: { id: clientId }, select: { id: true, companyName: true, status: true, onboardingStatus: true, paymentStatus: true, paymentMethod: true, paymentAt: true } }),
     prisma.onboardingItem.findMany({ where: { clientId }, orderBy: [{ position: 'asc' }, { createdAt: 'asc' }], select: itemSelect }),
   ]);
   return { client, items, progress: progressOf(items) };
@@ -87,7 +91,7 @@ clientOnboardingRouter.get(
   asyncHandler(async (req, res) => {
     const client = await findStaffClient(ctxOf(req).scope, idParam(req, 'clientId'));
     const o = await overview(client.id);
-    res.json({ items: o.items, progress: o.progress, onboardingStatus: o.client.onboardingStatus, meta: { total: o.items.length } });
+    res.json({ items: o.items, progress: o.progress, onboardingStatus: o.client.onboardingStatus, payment: paymentOf(o.client), meta: { total: o.items.length } });
   }),
 );
 
@@ -135,7 +139,7 @@ clientOnboardingRouter.post(
     });
     if (created > 0) await audit(ctx, 'ONBOARDING_STARTED', 'onboarding_item', null, { items: created }, { clientId: client.id });
     const o = await overview(client.id);
-    res.status(created > 0 ? 201 : 200).json({ items: o.items, progress: o.progress, onboardingStatus: o.client.onboardingStatus, created: created > 0, meta: { total: o.items.length } });
+    res.status(created > 0 ? 201 : 200).json({ items: o.items, progress: o.progress, onboardingStatus: o.client.onboardingStatus, payment: paymentOf(o.client), created: created > 0, meta: { total: o.items.length } });
   }),
 );
 
@@ -153,7 +157,43 @@ clientOnboardingRouter.post(
     });
     await audit(ctx, 'ONBOARDING_COMPLETED', 'client', client.id, { client: client.companyName, itemsTicked: ticked }, { clientId: client.id });
     const o = await overview(client.id);
-    res.json({ items: o.items, progress: o.progress, onboardingStatus: o.client.onboardingStatus, meta: { total: o.items.length } });
+    res.json({ items: o.items, progress: o.progress, onboardingStatus: o.client.onboardingStatus, payment: paymentOf(o.client), meta: { total: o.items.length } });
+  }),
+);
+
+const paymentSchema = z.object({ status: z.enum(PAYMENT_STATUSES), method: z.enum(PAYMENT_METHODS).nullish(), date: dateStr.nullish() }).strict();
+
+/**
+ * The payment status by hand (a bank transfer). The client's one open order is recorded as paid too, so its payment
+ * link closes and a website lead becomes a client. Any status but UNPAID stops the payment reminder.
+ */
+clientOnboardingRouter.patch(
+  '/payment',
+  requirePerm('onboarding.manage'),
+  asyncHandler(async (req, res) => {
+    const ctx = ctxOf(req);
+    const { id } = await findStaffClient(ctx.scope, idParam(req, 'clientId'));
+    const b = parse(paymentSchema, req.body);
+    if (b.date && b.date.getTime() > Date.now() + 86_400_000) throw Errors.validation({ date: 'invalid' });
+    const before = await prisma.client.findUniqueOrThrow({ where: { id }, select: { paymentStatus: true } });
+    const paid = b.status !== 'UNPAID';
+    if (paid) {
+      const open = await prisma.serviceOrder.findMany({ where: { clientId: id, status: { in: ['AWAITING_DEPOSIT', 'DEPOSIT_PAID', 'CONFIRMED'] } }, select: { id: true, status: true } });
+      const order = open.length === 1 ? open[0]! : null;
+      const ref = `${b.method ?? 'BANK'} · ${ctx.user.name}`;
+      if (order?.status === 'AWAITING_DEPOSIT') await recordPaid(order.id, 'deposit', ref, ctx.user, ctx.ip);
+      if (order && b.status === 'FULL' && !(order.status === 'CONFIRMED' && (await recordPaid(order.id, 'balance', ref, ctx.user, ctx.ip)))) {
+        // paid in full before the work was confirmed: confirming the order then closes it
+        await prisma.serviceOrder.updateMany({ where: { id: order.id, balancePaidAt: null }, data: { balancePaidAt: new Date(), balanceRef: ref } });
+      }
+    }
+    const client = await prisma.client.update({
+      where: { id },
+      data: { paymentStatus: b.status, paymentMethod: paid ? b.method ?? 'BANK' : null, paymentAt: paid ? b.date ?? new Date() : null },
+      select: { paymentStatus: true, paymentMethod: true, paymentAt: true },
+    });
+    await audit(ctx, 'CLIENT_PAYMENT_STATUS', 'client', id, { from: before.paymentStatus, to: b.status, method: client.paymentMethod }, { clientId: id });
+    res.json({ payment: client });
   }),
 );
 
@@ -192,7 +232,7 @@ onboardingRouter.get(
         skip: p.skip,
         take: p.take,
         select: {
-          id: true, companyName: true, name: true, status: true, onboardingStatus: true, logo: true,
+          id: true, companyName: true, name: true, status: true, onboardingStatus: true, logo: true, paymentStatus: true, paymentMethod: true, paymentAt: true,
           accountManager: { select: { id: true, name: true } },
           onboardingItems: {
             orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
