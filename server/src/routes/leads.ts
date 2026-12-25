@@ -24,6 +24,7 @@ import { notify } from '../services/notifications';
 import { asyncHandler } from '../lib/http';
 import { waIdOf } from '../integrations/whatsapp';
 import { forgetMeetingMessages, sendStep, stopFollowUps } from '../services/leadMachine';
+import { addToWaiting } from '../services/serviceWaiting';
 import { nextAccountManager } from '../services/leadSplit';
 
 export const INDUSTRIES = ['FASHION', 'BEAUTY', 'FOOD', 'HOME', 'ELECTRONICS', 'SERVICES', 'OTHER'] as const;
@@ -103,6 +104,7 @@ const screen1v3 = z.object({
   emirate: z.enum(EMIRATES),
   callOk: z.boolean(),
   projectStage: z.enum(PROJECT_STAGES),
+  token: opt(100), // the form's own token when they go back and correct step 1, so a corrected phone stays one lead
   locale: z.enum(['en', 'ar']).optional().default('ar'),
   website: str(200).optional().default(''), // honeypot
   elapsedMs: z.number().int().nonnegative().optional(),
@@ -221,14 +223,15 @@ export function registerLeadRoutes(router: Router, deps: { limiter: RequestHandl
     const waId = waIdOf(b.phone);
     const now = new Date();
     const formToken = crypto.randomBytes(24).toString('base64url');
-    const { v: _v, website: _w, elapsedMs: _e, source: src, ...answers } = b;
-    const old = await prisma.lead.findFirst({ where: { waId, stage: { notIn: ['WON', 'NOT_FIT'] } }, orderBy: { createdAt: 'desc' } });
+    const { v: _v, website: _w, elapsedMs: _e, token: _t, source: src, ...answers } = b;
+    const old = await prisma.lead.findFirst({ where: { waId, stage: { notIn: ['WON', 'NOT_FIT'] } }, orderBy: { createdAt: 'desc' } })
+      ?? (b.token ? await prisma.lead.findFirst({ where: { formToken: b.token, stage: 'NEW', step2At: null } }) : null);
     if (old) {
       // from the meeting on, the contact details are the account manager's to change, not a form's
       const { name, email, phone, ...rest } = answers;
       await prisma.lead.update({
         where: { id: old.id },
-        data: { ...rest, ...(CONTACT_LOCKED.includes(old.stage) ? {} : { name, email, phone }), formToken, callOkAt: b.callOk ? (old.callOk ? old.callOkAt : now) : null },
+        data: { ...rest, ...(CONTACT_LOCKED.includes(old.stage) ? {} : { name, email, phone, waId }), formToken, callOkAt: b.callOk ? (old.callOk ? old.callOkAt : now) : null },
       });
       return formToken;
     }
@@ -294,6 +297,8 @@ export function registerLeadRoutes(router: Router, deps: { limiter: RequestHandl
 
     const fields = { name: b.name, email: b.email, phone: b.phone, brand: b.brand, industry: b.industry, needs, locale: b.locale, score: leadScore({ needs }), ...b.source };
     const lead = await newLead({ ...fields, priority: needs.includes(DIAGNOSE) ? null : 0 }, services, req.ip ?? null);
+    const full = services.filter((s) => s.fullAt && needs.includes(s.id)).map((s) => s.id);
+    if (full.length) await addToWaiting(lead.clientId, full, lead.id); // the order form told them it is full
     await sendStep(lead, 'WELCOME'); // waits (a second or two) so it is sent before the Worker ends; never throws
 
     res.status(201).json({ token: lead.token });
@@ -304,7 +309,7 @@ export function registerLeadRoutes(router: Router, deps: { limiter: RequestHandl
   router.get('/lead/:token', asyncHandler(async (req, res) => {
     const l = await byToken(req.params.token);
     if (!l) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Not found' } });
-    const more = { booked: !!l.bookedAt, ready: l.startWhen !== 'NOT_READY', store: l.projectStage === 'SELLING' && l.offering === 'PRODUCTS' };
+    const more = { booked: !!l.bookedAt, ready: l.startWhen !== 'NOT_READY' || l.stage !== 'DEFERRED', store: l.projectStage === 'SELLING' && l.offering === 'PRODUCTS' };
     if (l.token !== req.params.token && CONTACT_LOCKED.includes(l.stage)) return res.json({ firstName: '', name: '', email: '', phone: '', brand: '', ...more });
     res.json({ firstName: l.name.split(/\s+/)[0], name: l.name, email: l.email, phone: l.phone, brand: l.brand, ...more });
   }));
@@ -340,7 +345,7 @@ export function registerLeadRoutes(router: Router, deps: { limiter: RequestHandl
     // Meta learns from this answer: only stores and products, and only people ready to start
     const answer = { ok: true, ready: isReady, store: priority === 1, metaLead: isReady && (priority === 1 || priority === 2) };
     const l = await byToken(req.params.token);
-    if (!l) return void res.status(201).json(answer); // a bot's token: nothing to update
+    if (!l) return void res.status(201).json({ ...answer, metaLead: false }); // a bot's token: nothing to update, and Meta must not learn from it
     const now = new Date();
     const back = l.stage === 'DEFERRED' && isReady && !l.optedOutAt; // they were not ready before, and are now
     const data = {

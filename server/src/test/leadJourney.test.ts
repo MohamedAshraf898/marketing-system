@@ -125,6 +125,12 @@ describe('three-path form', () => {
     expect(await prisma.request.count()).toBe(requests);
     expect(two.lead).toMatchObject({ phone: '+971509998877', stage: 'NEW', priority: 1, brand: 'Oud House', email: 'other@journey.example.org', followUpStoppedAt: null, accountManagerId: one.lead.accountManagerId });
     expect(await prisma.notification.count({ where: { type: 'LEAD_BACK', entityId: one.lead.requestId! } })).toBeGreaterThan(0);
+    // a phone corrected in step 1 stays the same lead
+    const a = await post('/lead', step1({ phone: '0507770001' }));
+    const total = await prisma.lead.count();
+    const b = await post('/lead', step1({ phone: '0507770002', token: a.body.token }));
+    expect(await prisma.lead.count()).toBe(total);
+    expect(await prisma.lead.findUniqueOrThrow({ where: { formToken: b.body.token } })).toMatchObject({ phone: '+971507770002', waId: '971507770002' });
     // the form's token never opens the messages' links, and the first one no longer works
     expect((await request(app).get(`/api/m/stop/${two.token}`)).status).toBe(404);
     expect((await request(app).get(`/api/public/lead/${one.token}`).set('Origin', LANDING)).status).toBe(404);

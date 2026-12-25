@@ -15,6 +15,7 @@ import { ConfirmDialog, Modal } from '@/components/ui/Modal';
 import { ProgressBar } from '@/components/ui/Progress';
 import { cx } from '@/components/ui/cx';
 import { useTeamMembers } from '@/components/shared/options';
+import { PaymentStatusCard } from './PaymentStatus';
 import { useOnboardingTitle } from './onboardingTitle';
 import { Linkify } from '@/components/ui/Linkify';
 
@@ -43,18 +44,20 @@ export function OnboardingPanel({ clientId }: { clientId: string }) {
   const { items, progress, onboardingStatus } = q.data;
 
   const locked = onboardingStatus !== 'COMPLETED';
+  const pay = <PaymentStatusCard key={q.data.payment.paymentStatus + (q.data.payment.paymentAt ?? '')} clientId={clientId} payment={q.data.payment} canManage={canManage} />;
 
   if (!items.length) {
     return (
-      <EmptyState
+      <div className="space-y-5">{pay}<EmptyState
         icon={ClipboardList} title={t('crm.onb.empty')} description={`${t('crm.onb.emptyHint')} ${locked ? t('crm.onb.tasksLocked') : ''}`}
         action={canManage ? <div className="flex flex-wrap justify-center gap-2"><Button variant="secondary" loading={start.isPending} onClick={() => start.mutate(undefined)}>{t('crm.onb.start')}</Button><Button variant="secondary" onClick={() => setEditing('new')}>{t('crm.onb.addItem')}</Button>{locked && doneButton}</div> : undefined}
-      />
+      /></div>
     );
   }
 
   return (
     <div className="space-y-5">
+      {pay}
       <Card>
         <CardBody className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">

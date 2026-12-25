@@ -310,6 +310,8 @@ clientsRouter.get(
       ...(seesContracts ? { contractEndsAt: nextContract?.endDate ?? null } : {}),
     };
     const dto = present(ctx, client);
+    // from the website form: they asked us not to call
+    const consent = staff ? await prisma.lead.findFirst({ where: { clientId: id, callOk: { not: null } }, orderBy: { createdAt: 'desc' }, select: { callOk: true } }) : null;
     res.json({
       item: {
         ...dto,
@@ -318,6 +320,7 @@ clientsRouter.get(
         summary,
         ...(users ? { users } : {}),
         ...(team ? { team: team.map((a) => a.user) } : {}),
+        ...(consent?.callOk === false ? { messagesOnly: true } : {}),
         ...(staff ? { primaryContact: primary, access: { fullAccess: isAdmin(scope) || scope.fullClientIds.includes(id) } } : {}),
         ...(onboardingItems ? { onboarding: progressOf(onboardingItems, now) } : {}),
       },

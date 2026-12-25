@@ -1,7 +1,7 @@
 // Owner: catalogMenu. /menu - the service menu: clients (and staff on behalf of a client) order from it;
 // staff with invoices.manage also edit it ("Manage menu" tab).
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Minus, Pencil, Plus, ShoppingCart, Trash2, UtensilsCrossed } from 'lucide-react';
 import { WORK_TYPES } from '@shared/workTypes';
 import { api } from '@/api/client';
@@ -16,32 +16,45 @@ import { Checkbox, Field, Input, Select, Textarea } from '@/components/ui/Form';
 import { ConfirmDialog, Modal } from '@/components/ui/Modal';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Tabs } from '@/components/ui/Tabs';
+import { useToast } from '@/components/ui/Toast';
 import { useClientOptions } from '@/components/shared/options';
+import { AvailabilityTab } from './AvailabilityTab';
+import { belowMinimum, LineOptionsFields, optionsBody, type LineOptions } from './lineOptions';
 
 export const PRICE_TYPES = ['FIXED', 'MONTHLY', 'PERCENT_OF_SPEND'] as const;
 export type PriceType = (typeof PRICE_TYPES)[number];
-export interface ServicePricing { price: number; priceType: PriceType | string; minSpend: number | null; deliveryDays: number | null }
+export interface ServicePricing { price: number; priceType: PriceType | string; minSpend: number | null; deliveryDays: number | null; spendIncluded?: number | null; overPercent?: number | null; outsideFee?: number | null; priceFrom?: boolean; salesShare?: boolean }
 export interface ServiceItem extends ServicePricing {
   id: string; name: string; nameAr: string | null; description: string | null;
-  workType: string | null; templateId: string | null; active: boolean; position: number;
+  workType: string | null; templateId: string | null; active: boolean; position: number; fullAt?: string | null;
 }
 
-/** What one unit costs when ordered (same as the server): ad management = its share of the minimum ad spend. */
-export const unitPrice = (i: ServicePricing) => (i.priceType === 'PERCENT_OF_SPEND' ? Math.round((i.price / 100) * (i.minSpend ?? 0) * 100) / 100 : i.price);
+/** What one unit costs when ordered (same as the server, services/orderPricing.ts). */
+export function unitPrice(i: ServicePricing, o: { adSpend?: number | null; outside?: boolean; price?: number | null } = {}) {
+  const r = (n: number) => Math.round(n * 100) / 100;
+  if (i.priceType === 'PERCENT_OF_SPEND') return r((i.price / 100) * Math.max(i.minSpend ?? 0, o.adSpend ?? 0));
+  const over = i.overPercent && i.spendIncluded != null ? Math.max(0, (o.adSpend ?? 0) - i.spendIncluded) * (i.overPercent / 100) : 0;
+  return r((i.priceFrom && o.price != null ? o.price : i.price) + over + (o.outside ? i.outsideFee ?? 0 : 0));
+}
 
 /** "750 D", "2,000 D / month", "20% of ad spend" + its minimum, and the delivery time. */
 export function useServicePricing() {
   const { t, fmt } = useI18n();
   return {
     price: (i: ServicePricing) =>
-      i.priceType === 'MONTHLY' ? t('svc.perMonth', { price: fmt.money(i.price) })
+      i.priceFrom ? t('svc.from', { price: fmt.money(i.price) }) : i.priceType === 'MONTHLY' ? t('svc.perMonth', { price: fmt.money(i.price) })
         : i.priceType === 'PERCENT_OF_SPEND' ? t('svc.percentOfSpend', { pct: fmt.number(i.price) })
           : fmt.money(i.price),
-    note: (i: ServicePricing) => (i.priceType === 'PERCENT_OF_SPEND' && i.minSpend ? t('svc.minSpend', { amount: fmt.money(i.minSpend) }) : null),
+    note: (i: ServicePricing) => ([
+      i.minSpend ? t('svc.minSpend', { amount: fmt.money(i.minSpend) }) : null,
+      i.overPercent && i.spendIncluded != null ? t('svc.over', { pct: fmt.number(i.overPercent), amount: fmt.money(i.spendIncluded) }) : null,
+      i.outsideFee ? t('svc.outside', { amount: fmt.money(i.outsideFee) }) : null,
+      i.salesShare ? t('svc.plusShare') : null,
+    ].filter(Boolean).join(' · ') || null),
     delivery: (i: ServicePricing) => (i.deliveryDays ? t('svc.deliveryDays', { n: fmt.number(i.deliveryDays) }) : i.priceType === 'MONTHLY' ? t('svc.deliveryMonthly') : null),
   };
 }
-interface MenuResponse { items: ServiceItem[]; canManage: boolean; paymentMode: 'nomod' | 'manual' }
+interface MenuResponse { items: ServiceItem[]; canManage: boolean; canSetAvailability: boolean; paymentMode: 'nomod' | 'manual' }
 
 /** 50% now, the rest later (same rounding as the server). */
 export const splitTotal = (total: number) => {
@@ -64,14 +77,20 @@ function OrderTab({ items }: { items: ServiceItem[] }) {
   const [clientId, setClientId] = useState('');
   const [cart, setCart] = useState<Record<string, number>>({});
   const [notes, setNotes] = useState('');
+  const [opts, setOpts] = useState<Record<string, LineOptions>>({});
+  const toast = useToast();
+  const priceOf = (i: ServiceItem) => unitPrice(i, optionsBody(i, opts[i.id], !isClient));
   const pricing = useServicePricing();
   const lines = items.filter((i) => cart[i.id]);
-  const total = Math.round(lines.reduce((s, i) => s + unitPrice(i) * cart[i.id]!, 0) * 100) / 100;
+  const total = Math.round(lines.reduce((s, i) => s + priceOf(i) * cart[i.id]!, 0) * 100) / 100;
   const { deposit, balance } = splitTotal(total);
   const setQty = (id: string, q: number) => setCart((c) => { const n = { ...c }; if (q <= 0) delete n[id]; else n[id] = Math.min(100, q); return n; });
   const place = useAction(
-    () => api.post<{ item: { id: string } }>('/service-orders', { ...(isClient ? {} : { clientId }), items: lines.map((i) => ({ serviceId: i.id, qty: cart[i.id] })), notes: notes.trim() || null }),
-    { success: t('svc.placed'), onSuccess: (r) => navigate(`/orders?open=${r.item.id}`) },
+    () => api.post<{ item?: { id: string }; waitlisted?: { name: string; nameAr: string | null }[] }>('/service-orders', { ...(isClient ? {} : { clientId }), items: lines.map((i) => ({ serviceId: i.id, qty: cart[i.id], ...optionsBody(i, opts[i.id], !isClient) })), notes: notes.trim() || null }),
+    { onSuccess: (r) => {
+      if (r.item) { toast.success(t('svc.placed')); navigate(`/orders?open=${r.item.id}`); }
+      else { toast.success(t('svc.waitlisted', { names: (r.waitlisted ?? []).map(nameOf).join('، ') })); setCart({}); }
+    } },
   );
 
   if (!items.length) return <Card><EmptyState icon={UtensilsCrossed} title={t('svc.menuEmpty')} /></Card>;
@@ -90,6 +109,8 @@ function OrderTab({ items }: { items: ServiceItem[] }) {
                 <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-zinc-500">{pricing.note(i) && <span>{pricing.note(i)}</span>}{pricing.delivery(i) && <span>{pricing.delivery(i)}</span>}</p>
               )}
               {i.description && <p className="mt-2 flex-1 whitespace-pre-line text-sm text-zinc-600">{i.description}</p>}
+              {i.fullAt && <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800">{t('svc.fullNote')}</p>}
+              {q > 0 && <div className="mt-3"><LineOptionsFields item={i} staff={!isClient} value={opts[i.id] ?? {}} onChange={(o) => setOpts((c) => ({ ...c, [i.id]: o }))} /></div>}
               <div className="mt-4 flex items-center justify-end gap-2">
                 {q ? (
                   <>
@@ -98,7 +119,7 @@ function OrderTab({ items }: { items: ServiceItem[] }) {
                     <IconButton label={t('svc.qty')} onClick={() => setQty(i.id, q + 1)}><Plus className="size-4" /></IconButton>
                   </>
                 ) : (
-                  <Button size="sm" variant="secondary" icon={<Plus className="size-3.5" />} onClick={() => setQty(i.id, 1)}>{t('svc.add')}</Button>
+                  <Button size="sm" variant="secondary" icon={<Plus className="size-3.5" />} onClick={() => setQty(i.id, 1)}>{t(i.fullAt ? 'svc.joinWaiting' : 'svc.add')}</Button>
                 )}
               </div>
             </Card>
@@ -121,7 +142,7 @@ function OrderTab({ items }: { items: ServiceItem[] }) {
             {lines.map((i) => (
               <li key={i.id} className="flex justify-between gap-2">
                 <span className="truncate">{nameOf(i)} × {cart[i.id]}</span>
-                <span className="shrink-0 text-zinc-700">{fmt.money(unitPrice(i) * cart[i.id]!)}</span>
+                <span className="shrink-0 text-zinc-700">{fmt.money(priceOf(i) * cart[i.id]!)}</span>
               </li>
             ))}
           </ul>
@@ -135,7 +156,7 @@ function OrderTab({ items }: { items: ServiceItem[] }) {
         <p className="text-xs text-zinc-500">{t('svc.splitNote')}</p>
         {lines.some((i) => i.priceType === 'PERCENT_OF_SPEND') && <p className="text-xs text-zinc-500">{t('svc.percentCartNote')}</p>}
         {lines.some((i) => i.priceType === 'MONTHLY') && <p className="text-xs text-zinc-500">{t('svc.monthlyCartNote')}</p>}
-        <Button className="w-full" loading={place.isPending} disabled={!lines.length || (!isClient && !clientId)} onClick={() => place.mutate(undefined)}>{t('svc.placeOrder')}</Button>
+        <Button className="w-full" loading={place.isPending} disabled={!lines.length || (!isClient && !clientId) || lines.some((i) => belowMinimum(i, opts[i.id]))} onClick={() => place.mutate(undefined)}>{t('svc.placeOrder')}</Button>
       </Card>
     </div>
   );
@@ -148,7 +169,11 @@ function ItemModal({ item, onClose }: { item: ServiceItem | null; onClose: () =>
     name: item?.name ?? '', nameAr: item?.nameAr ?? '', description: item?.description ?? '', price: item ? String(item.price) : '',
     priceType: (item?.priceType ?? 'FIXED') as string, minSpend: item?.minSpend != null ? String(item.minSpend) : '', deliveryDays: item?.deliveryDays != null ? String(item.deliveryDays) : '',
     workType: item?.workType ?? '', templateId: item?.templateId ?? '', active: item?.active ?? true, position: item ? String(item.position) : '',
+    spendIncluded: item?.spendIncluded != null ? String(item.spendIncluded) : '', overPercent: item?.overPercent != null ? String(item.overPercent) : '', outsideFee: item?.outsideFee != null ? String(item.outsideFee) : '',
+    priceFrom: item?.priceFrom ?? false, salesShare: item?.salesShare ?? false,
   });
+  const numOr = (v: string) => (v.trim() && Number.isFinite(Number(v)) ? Number(v) : null);
+  const monthly = f.priceType === 'MONTHLY';
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
   const price = Number(f.price);
   const percent = f.priceType === 'PERCENT_OF_SPEND';
@@ -156,7 +181,8 @@ function ItemModal({ item, onClose }: { item: ServiceItem | null; onClose: () =>
   const save = useAction(() => {
     const body = {
       name: f.name.trim(), nameAr: f.nameAr, description: f.description, price, priceType: f.priceType,
-      minSpend: percent && f.minSpend.trim() ? Number(f.minSpend) : null, deliveryDays: f.deliveryDays.trim() ? Math.max(0, Math.floor(Number(f.deliveryDays) || 0)) : null, workType: f.workType || null, templateId: f.templateId || null, active: f.active,
+      minSpend: percent || monthly ? numOr(f.minSpend) : null, spendIncluded: monthly ? numOr(f.spendIncluded) : null, overPercent: monthly ? numOr(f.overPercent) : null,
+      outsideFee: numOr(f.outsideFee), priceFrom: !percent && f.priceFrom, salesShare: f.salesShare, deliveryDays: f.deliveryDays.trim() ? Math.max(0, Math.floor(Number(f.deliveryDays) || 0)) : null, workType: f.workType || null, templateId: f.templateId || null, active: f.active,
       ...(f.position.trim() ? { position: Math.max(0, Math.floor(Number(f.position) || 0)) } : {}),
     };
     return item ? api.patch(`/service-items/${item.id}`, body) : api.post('/service-items', body);
@@ -175,6 +201,10 @@ function ItemModal({ item, onClose }: { item: ServiceItem | null; onClose: () =>
         )}</Field>
         <Field label={percent ? t('svc.percent') : f.priceType === 'MONTHLY' ? t('svc.pricePerMonth') : t('svc.price')} required>{(id) => <Input id={id} type="number" min={0} max={percent ? 100 : undefined} step="any" inputMode="decimal" value={f.price} onChange={(e) => set('price', e.target.value)} />}</Field>
         {percent && <Field label={t('svc.minSpendLabel')} required>{(id) => <Input id={id} type="number" min={0} step="any" inputMode="decimal" value={f.minSpend} onChange={(e) => set('minSpend', e.target.value)} />}</Field>}
+        {monthly && <Field label={t('svc.minSpendLabel')} hint={t('common.optional')}>{(id) => <Input id={id} type="number" min={0} step="any" inputMode="decimal" value={f.minSpend} onChange={(e) => set('minSpend', e.target.value)} />}</Field>}
+        {monthly && <Field label={t('svc.spendIncludedLabel')} hint={t('common.optional')}>{(id) => <Input id={id} type="number" min={0} step="any" inputMode="decimal" value={f.spendIncluded} onChange={(e) => set('spendIncluded', e.target.value)} />}</Field>}
+        {monthly && <Field label={t('svc.overPercentLabel')} hint={t('common.optional')}>{(id) => <Input id={id} type="number" min={0} max={100} step="any" inputMode="decimal" value={f.overPercent} onChange={(e) => set('overPercent', e.target.value)} />}</Field>}
+        <Field label={t('svc.outsideFeeLabel')} hint={t('common.optional')}>{(id) => <Input id={id} type="number" min={0} step="any" inputMode="decimal" value={f.outsideFee} onChange={(e) => set('outsideFee', e.target.value)} />}</Field>
         <Field label={t('svc.deliveryDaysLabel')} hint={t('common.optional')}>{(id) => <Input id={id} type="number" min={0} max={365} value={f.deliveryDays} onChange={(e) => set('deliveryDays', e.target.value)} />}</Field>
         <Field label={t('svc.workType')}>{(id) => (
           <Select id={id} value={f.workType} onChange={(e) => set('workType', e.target.value)}>
@@ -189,6 +219,7 @@ function ItemModal({ item, onClose }: { item: ServiceItem | null; onClose: () =>
           </Select>
         )}</Field>
         <Field label={t('svc.position')}>{(id) => <Input id={id} type="number" min={0} value={f.position} onChange={(e) => set('position', e.target.value)} />}</Field>
+        <div className="flex flex-col justify-end gap-2 pb-2">{!percent && <Checkbox label={t('svc.priceFromLabel')} checked={f.priceFrom} onChange={(e) => set('priceFrom', e.target.checked)} />}<Checkbox label={t('svc.salesShareLabel')} checked={f.salesShare} onChange={(e) => set('salesShare', e.target.checked)} /></div>
         <div className="flex items-end pb-2"><Checkbox label={t('svc.active')} checked={f.active} onChange={(e) => set('active', e.target.checked)} /></div>
       </div>
     </Modal>
@@ -217,6 +248,7 @@ function ManageTab() {
                   <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-zinc-900">
                     {nameOf(i)}
                     {i.workType && <Badge tone="violet" dot={false}>{label('workType', i.workType)}</Badge>}
+                    {i.fullAt && <Badge tone="red">{t('svc.full')}</Badge>}
                     {!i.active && <Badge tone="neutral">{t('svc.inactive')}</Badge>}
                   </p>
                   {i.description && <p className="mt-0.5 truncate text-xs text-zinc-500">{i.description}</p>}
@@ -235,19 +267,20 @@ function ManageTab() {
   );
 }
 
-type Tab = 'order' | 'manage';
+type Tab = 'order' | 'availability' | 'manage';
 
 export function MenuPage() {
   const { t } = useI18n();
   const navigate = useNavigate();
   const menu = useApi<MenuResponse>('/service-items');
-  const [tab, setTab] = useState<Tab>('order');
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<Tab>(params.get('tab') === 'availability' ? 'availability' : 'order');
   const items = useMemo(() => menu.data?.items ?? [], [menu.data]);
   return (
     <div className="space-y-6">
       <PageHeader title={t('svc.menuTitle')} subtitle={t('svc.menuSubtitle')} actions={<Button variant="secondary" onClick={() => navigate('/orders')}>{t('svc.viewOrders')}</Button>} />
-      {menu.data?.canManage && <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: 'order', label: t('svc.tab.order') }, { id: 'manage', label: t('svc.tab.manage') }]} />}
-      {tab === 'manage' && menu.data?.canManage ? <ManageTab /> : menu.isError ? <ErrorState onRetry={() => void menu.refetch()} /> : menu.isLoading ? <SkeletonRows rows={4} /> : <OrderTab items={items} />}
+      {menu.data?.canSetAvailability && <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: 'order' as const, label: t('svc.tab.order') }, { id: 'availability' as const, label: t('svc.tab.availability') }, ...(menu.data.canManage ? [{ id: 'manage' as const, label: t('svc.tab.manage') }] : [])]} />}
+      {tab === 'manage' && menu.data?.canManage ? <ManageTab /> : tab === 'availability' && menu.data?.canSetAvailability ? <AvailabilityTab items={items} /> : menu.isError ? <ErrorState onRetry={() => void menu.refetch()} /> : menu.isLoading ? <SkeletonRows rows={4} /> : <OrderTab items={items} />}
     </div>
   );
 }

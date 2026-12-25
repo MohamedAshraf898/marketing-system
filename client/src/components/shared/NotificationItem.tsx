@@ -71,6 +71,7 @@ export const notificationLink = (n: Pick<NotificationRow, 'entity' | 'entityId'>
     case 'service_order': return `/orders?open=${id}`;
     case 'team_chat': return `/team-chat?c=${id}`;
     case 'lead': return '/leads';
+    case 'service_item': return '/menu?tab=availability';
     default: return null;
   }
 };
