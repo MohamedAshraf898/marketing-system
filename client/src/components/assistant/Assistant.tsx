@@ -18,6 +18,9 @@ interface Reply {
 }
 type Item = { id: number; from: 'me'; text: string } | { id: number; from: 'assistant'; reply: Reply } | { id: number; from: 'error'; text: string };
 
+/** Opens the box from elsewhere: window.dispatchEvent(new Event(OPEN_ASSISTANT)). */
+export const OPEN_ASSISTANT = 'og:assistant';
+
 /** The client's question box: a floating button, and a panel (full width sheet on phones). Answers come from /assistant. */
 export function Assistant({ hideButtonOnPhone }: { hideButtonOnPhone?: boolean }) {
   const { t, locale } = useI18n();
@@ -31,6 +34,11 @@ export function Assistant({ hideButtonOnPhone }: { hideButtonOnPhone?: boolean }
   const input = useRef<HTMLInputElement>(null);
   const start = useQuery({ queryKey: ['assistant', 'start'], queryFn: () => api.get<{ suggestions: Record<'ar' | 'en', string[]> }>('/assistant'), enabled: open, staleTime: Infinity });
 
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener(OPEN_ASSISTANT, show);
+    return () => window.removeEventListener(OPEN_ASSISTANT, show);
+  }, []);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
@@ -76,9 +84,10 @@ export function Assistant({ hideButtonOnPhone }: { hideButtonOnPhone?: boolean }
           onClick={() => setOpen(true)}
           aria-label={t('assistant.open')}
           title={t('assistant.open')}
-          className={cx('og-assistant-button no-print fixed end-4 z-30 flex size-14 items-center justify-center rounded-full bg-brand-600 text-white shadow-[var(--shadow-pop)] transition hover:bg-brand-700 lg:end-8', hideButtonOnPhone && 'max-lg:hidden')}
+          className={cx('og-assistant-button no-print fixed end-4 z-30 flex h-14 items-center justify-center gap-2 rounded-full bg-brand-600 px-5 text-[15px] font-semibold text-white shadow-[var(--shadow-pop)] transition hover:bg-brand-700 lg:end-8', hideButtonOnPhone && 'max-lg:hidden')}
         >
           <Sparkles className="size-6" />
+          {t('assistant.button')}
         </button>
       )}
       {open && (
