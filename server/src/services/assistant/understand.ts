@@ -1,0 +1,349 @@
+/**
+ * The portal assistant's own language understanding: turns a freely typed question (Arabic in any dialect, English, or a
+ * mix, with typing mistakes) into a small structured query. No outside AI service: words -> concepts -> query.
+ * To teach it a new way of saying something, add the word to WORDS / PHRASES below and a line to assistant.test.ts.
+ */
+import { dayKey, isDateOnly } from '../../lib/dates';
+
+export const METRICS = ['spend', 'sales', 'roas', 'orders', 'aov', 'refunds', 'results', 'cpa', 'clicks', 'ctr', 'cpc', 'reach', 'impressions', 'followers', 'engagement'] as const;
+export type Metric = (typeof METRICS)[number];
+export const DIMENSIONS = ['platform', 'campaign', 'creative', 'product', 'day'] as const;
+export type Dimension = (typeof DIMENSIONS)[number];
+export const PLATFORMS = ['META', 'GOOGLE', 'TIKTOK', 'SNAPCHAT'] as const;
+export type PlatformName = (typeof PLATFORMS)[number];
+export const KINDS = ['metric', 'rank', 'overview', 'why', 'advice', 'target', 'work', 'approvals', 'upcoming', 'requests', 'invoices', 'contract', 'manager', 'services', 'greeting', 'thanks', 'help', 'unknown'] as const;
+export type Kind = (typeof KINDS)[number];
+export interface Period { from: string; to: string }
+export interface Query {
+  kind: Kind;
+  metrics: Metric[];
+  dimension: Dimension | null;
+  worst: boolean;
+  platform: PlatformName | null;
+  period: Period;
+  /** set when the question compares two periods */
+  compare: Period | null;
+  /** a period was named in the question (or carried over from the one before) */
+  periodGiven: boolean;
+  language: 'ar' | 'en';
+}
+
+// ───────────────────────── text ─────────────────────────
+
+/** One spelling for every way of writing a word: no diacritics, one alef / ya / ha, Latin digits, no stretched letters. */
+export function normalize(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u0640\u200B-\u200F\u2066-\u2069]/g, '')
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[إأآٱ]/g, 'ا').replace(/[ىی]/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/[گڨ]/g, 'ق').replace(/ک/g, 'ك').replace(/چ/g, 'ج')
+    .replace(/([^\d])\1{2,}/g, '$1')
+    .replace(/[^\p{L}\p{N}/\-]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** A word and the word without its attached particles (و ف ب ل ك هـ + ال). */
+function variants(w: string): string[] {
+  const out = new Set([w]);
+  if (/^[\u0600-\u06FF]/.test(w)) {
+    for (const p of ['وال', 'فال', 'بال', 'كال', 'لل', 'هال', 'عال', 'ال', 'و', 'ف', 'ب', 'ل', 'ه'])
+      if (w.startsWith(p) && w.length - p.length >= 3) out.add(w.slice(p.length));
+  } else if (w.length > 3 && w.endsWith('s')) out.add(w.slice(0, -1));
+  return [...out];
+}
+
+/** Same word with one typing mistake (a missing, extra, wrong or swapped letter). */
+export function nearlySame(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+  return a.length > b.length ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
+}
+
+// ───────────────────────── words ─────────────────────────
+
+type Concept =
+  | `m:${Metric}` | `d:${Dimension}` | `p:${PlatformName}`
+  | 'best' | 'worst' | 'compare' | 'why' | 'advice' | 'overview' | 'target' | 'work' | 'approvals' | 'upcoming' | 'requests' | 'invoices' | 'contract'
+  | 'manager' | 'services' | 'greeting' | 'thanks' | 'help' | 'ads' | 'store' | 'paid' | 'each' | 'and';
+
+// written the normalised way (ه for ة, ا for أ, ي for ى). Words of 5+ letters also match with one typing mistake.
+const WORDS: Partial<Record<Concept, string>> = {
+  'm:spend': 'صرف صرفت صرفنا صرفتوا صرفتو نصرف بصرف مصروف مصاريف انفاق انفقت انفقنا ميزانيه ميزانيات بدجت تكلفه تكاليف كلفتني كلفني spend spent spending budget cost costs',
+  'm:sales': 'مبيعات مبيعاتي مبيعاتنا بعت بعنا بايع ابيع بيع مبيوع ايراد ايرادات دخل دخلي دخلنا ارباح ربح ربحت كسبت كسبنا مكسب فلوس جابت جابلي جابتلي sales sell sold revenue income earned made',
+  'm:roas': 'roas روس رواس عايد العايد عوايد عائد مردود روي roi return',
+  'm:orders': 'اوردر اوردرات اوردراتي طلبيه طلبيات اوردارات order orders',
+  'm:aov': 'aov',
+  'm:refunds': 'مرتجع مرتجعات مسترجع مسترجعات استرجاع استرداد رجعت ارجاع refund refunds returned',
+  'm:results': 'تحويلات تحويل نتيجه ليد ليدز عملاء زباين زبون مشتريات مشترين conversion conversions lead leads customers purchases',
+  'm:cpa': 'cpa cpl',
+  'm:clicks': 'كليك كليكات نقره نقرات ضغطات نقر زيارات زوار ترافيك click clicks traffic visits',
+  'm:ctr': 'ctr', 'm:cpc': 'cpc',
+  'm:reach': 'وصول ريتش وصلنا وصلت reach reached',
+  'm:impressions': 'ظهور مشاهدات مشاهده انطباعات impression impressions views',
+  'm:followers': 'متابع متابعين متابعيني فولورز فولوورز متابعون follower followers',
+  'm:engagement': 'تفاعل تفاعلات لايكات انجيجمنت engagement likes interactions',
+  'd:platform': 'منصه منصات قناه قنوات بلاتفورم platform platforms channel channels',
+  'd:campaign': 'حمله حملات حملاتي حملتي حملاتنا كامبين campaign campaigns',
+  'd:creative': 'كرييتف كرياتيف creative creatives',
+  'd:product': 'منتج منتجات منتجاتي سلعه سلع بضاعه product products item items',
+  'p:META': 'ميتا فيس فيسبوك فيسبوكي انستا انستقرام انستجرام انستغرام meta facebook instagram insta fb ig',
+  'p:GOOGLE': 'جوجل قوقل غوغل يوتيوب google youtube',
+  'p:TIKTOK': 'تيكتوك تيك tiktok',
+  'p:SNAPCHAT': 'سناب سنابشات سنابجات snap snapchat',
+  best: 'افضل احسن اقوي اعلي اكثر اكتر انجح ازين احلي اول best top highest strongest most better winning',
+  worst: 'اسوا اسوء اضعف اقل اوحش اخس worst lowest weakest least worse bad',
+  compare: 'قارن قارنلي مقارنه مقابل بالمقارنه زادت زاد ارتفع ارتفعت تحسن تحسنت اتحسنت اتغير تغير فرق الفرق compare compared comparison versus vs change changed than growth improved',
+  why: 'ليش ليه لماذا لشو علاش سبب why reason',
+  advice: 'تنصحني تنصح نصيحه انصحني اقترح اقتراح ازود ازيد اوقف اعمل اسوي recommend advice advise suggest should improve',
+  overview: 'ملخص اداء ادايي نتايج نتايجي ارقام ارقامي وضع وضعي وضعنا اخبار تقرير الاداء احصاييات ماشيه ماشي summary overview performance results report numbers stats doing',
+  target: 'هدف الهدف تارجت تارقت target goal',
+  work: 'تصميم تصاميم تصميمات فيديو فيديوهات ريلز اعمال شغل شغلكم اشتغلتوا اشتغلتو عملتوا عملتو سويتوا سويتو سلمتوا سلمتو انجزتوا انجزتم مخرجات design designs video videos deliverable deliverables delivered work',
+  approvals: 'موافقه موافقتي موافقات اعتماد اعتمادي اوافق اعتمد approve approval approvals',
+  upcoming: 'قادم قادمه جاي جايه هينزل هتنزل بينزل راح مجدول مجدوله جدول upcoming scheduled schedule calendar',
+  requests: 'طلباتي طلبي request requests',
+  invoices: 'فاتوره فواتير فواتيري فاتورتي مستحقات مستحق مديونيه اقساط قسط invoice invoices bill bills owe due unpaid',
+  contract: 'عقد عقدي عقود اتفاقيه contract contracts agreement',
+  manager: 'زعلان متضايق مشكله مشكلتي شكوي اشتكي complaint problem angry مديري مدير مسوول المسوول مسؤول اكاونت تواصل اتواصل اكلم اتكلم اكلمه manager contact talk human',
+  services: 'خدمات خدماتكم باقات باقه اسعاركم service services packages',
+  greeting: 'هلا مرحبا اهلا هاي السلام سلام هلو صباح مساء hi hello hey salam morning',
+  thanks: 'شكرا مشكور تسلم تسلمي يسلمو يسلموا متشكر thanks thank thx',
+  help: 'تساعدني تقدر تعرف ساعدني help',
+  ads: 'اعلان اعلانات اعلاناتي اعلاني اعلاناتنا دعايه ادز ممول ممولات ads ad advertising marketing',
+  store: 'متجر متجري المتجر موقع الموقع موقعي ستور محل شوبيفاي store shop shopify website',
+  paid: 'دفعت دفعنا دافع ادفع مدفوع مدفوعات دفع pay paid payment payments',
+  each: 'كل لكل حسب each per every by breakdown',
+};
+
+const PHRASES: Array<[Concept, RegExp]> = [
+  ['m:aov', /متوسط (قيمه )?(ال)?(طلب|اوردر|سله|فاتوره)|average order|order value|basket/],
+  ['m:cpa', /(تكلفه|سعر|كلفه|بكام|بكم) (ال)?(نتيجه|تحويل|ليد|عميل|طلب|اوردر|شراء)|(يكلفني|بيكلفني|كلفني) (ال)?(عميل|زبون|طلب|اوردر|ليد)|cost (per|for each|of a) |per (result|lead|purchase)/],
+  ['m:cpc', /(تكلفه|سعر) (ال)?(نقره|كليك|ضغطه)|cost per click/],
+  ['m:ctr', /(نسبه|معدل) (ال)?(نقر|نقرات|كليك|ضغط)|click ?through|click rate/],
+  ['m:results', /كم عميل|كام عميل|عميل جديد|new customer/],
+  ['m:roas', /كل (درهم|ريال|جنيه|دينار)|العايد|per dirham|every dirham|العوايد/],
+  ['m:orders', /(طلبات|طلب) (ال)?(متجر|موقع|ستور|زباين|عملاء)|(كم|كام|قد ايش|عدد|شكد|اديش|قديش) (ال)?(طلب|طلبات)( |$)/],
+  ['m:spend', /كم (كلف|دفع)[^ ]* .*اعلان|دفع[^ ]* .*(اعلان|ميتا|سناب|جوجل|تيك)|(اعلان)[^ ]* .*(كلف|دفع)/],
+  ['m:sales', /دخل[^ ]* (كم|كام|قد)|(كم|كام) (دخل|جاب|كسب)|how much (did )?(i|we) (make|made|earn|sell)/],
+  ['d:day', /(افضل|احسن|اعلي|اكثر|اكتر|اسوا|اقل|اضعف|انهي|اي) يوم|(best|worst|top|which) day|يوميا|day by day/],
+  ['d:creative', /(افضل|احسن|اقوي|اعلي|اكثر|اكتر|اسوا|اضعف|انجح|انهي|اي|وش|ايش|كل) (ال)?اعلان( |$)|(best|worst|top|which|weakest) ads?( |$)/],
+  ['p:TIKTOK', /تيك ?توك|tik ?tok/],
+  ['p:SNAPCHAT', /سناب ?شات/],
+  ['compare', /(احسن|افضل|اقل|اكثر|اكتر|اعلي) من( |$)|(go|went|gone|going) (up|down)|(better|worse|more|less|higher|lower) than/],
+  ['compare', /ولا (الشهر|الاسبوع|شهر|اللي|امس|السنه)|(^| )(زدنا|زدت|تحسنا|نزلنا|نزلت|نزل|قلت|تراجع[^ ]*)( |$)/],
+  ['why', /(ايش|شو|شنو|وش|ايه) (ال)?سبب|how come/],
+  ['advice', /(ايش|شو|شنو|وش|ايه|ماذا) (اسوي|اعمل|افعل|لازم)|what (should|can) (i|we)|كيف (ازيد|احسن|ارفع|اطور)|ازاي (ازود|احسن|ارفع)|اسكر|اوقف (ال)?(حمله|اعلان)/],
+  ['overview', /كيف (ال)?(وضع|شغل|اداء|امور|اعلان|حمل|شهر|اسبوع)|(ايش|وش|شو|ايه|شنو|ايه) (اخبار|صار|وضع|الاخبار)|عامل[^ ]* ايه|عاملين ايه|ماشي[^ ]* ازاي|ازاي ماشي|how (am|are|is|was|did)|going on/],
+  ['approvals', /(محتاج|بانتظار|مستني|تنتظر|ينتظر|ناقص|تحتاج|يحتاج|منتظر)[^ ]* (ال)?(موافق|اعتماد|رد|ردي)[^ ]*|waiting (for|on) (me|my)|need[^ ]* my/],
+  ['upcoming', /(هينزل|ينزل|بينزل|راح ينزل|بتنشروا|هتنشروا|تنشرون|تنشروا|منشور[^ ]* (ال)?(جاي|قادم))|next (post|week)|will (you )?(post|publish)|going live/],
+  ['work', /(وش|ايش|شو|شنو|ايه|ماذا) (سويتو|عملتو|اشتغلتو|انجزتو|سلمتو|قدمتو)|(عملتو|سويتو|اشتغلتو|سلمتو)[^ ]*|what (did|have) you (do|done|deliver|work|made)|you (did|done|do) for (me|us)/],
+  ['requests', /(طلب|طلبات)[^ ]* (عندكم|معاكم|عندك|فين|وين|وصل)|(فين|وين|حاله) (ال)?طلب|my requests?/],
+  ['invoices', /(علي|عليا|عليي|عليه|علينا) (فلوس|مبلغ|فاتوره|فواتير|دفعات|كام|كم|شي)|(كم|كام|ايش|ايه) (علي|عليا|علينا)( |$)(?!.*(اعلان|ميتا|سناب|جوجل|قوقل|تيك|حمل))|(باقي|متبقي)[^ ]* (علي|عليا|علينا)|لازم ادفع|ادفعلكم|دفع[^ ]* لكم|do i owe/],
+  ['contract', /(ينتهي|بينتهي|يخلص|هيخلص|تجديد) .*(عقد|اشتراك)|(عقد|اشتراك)[^ ]* .*(ينتهي|يخلص|تجديد)/],
+  ['manager', /(مدير|مسوول) (ال)?(حساب|اكاونت)|account manager|(رقم|اكلم|اتواصل|ابغي اكلم) .*(حد|احد|شخص|فريق|مدير)/],
+  ['help', /(ايش|شو|شنو|وش|ايه|ماذا) (تقدر|بتعرف|تعرف|فيك|تسوي|بتعمل|ممكن تعمل)|تقدر تعمل ايه|بتعمل ايه|(مين|من) (انت|انتي)|what can you|who are you/],
+  ['greeting', /السلام عليكم|صباح الخير|مساء الخير|كيفك|كيف حالك|ازيك|شلونك|good (morning|evening)/],
+  ['thanks', /يعطيك العافيه|الله يعطيك|جزاك الله|يعطيكم/],
+  ['services', /(ايش|شو|وش|ايه|شنو) (ال)?خدمات|(اطلب|ابي|ابغي|عايز|بدي) خدمه|new service|(بكم|بكام|كم سعر|سعر) (ال)?(تصوير|تصميم|فيديو|متجر|هويه|اداره)/],
+];
+
+const WORD_LIST: Array<{ concept: Concept; word: string }> = Object.entries(WORDS).flatMap(([c, s]) => s!.split(' ').map((word) => ({ concept: c as Concept, word })));
+const EXACT = new Map<string, Set<Concept>>();
+for (const { concept, word } of WORD_LIST) EXACT.set(word, (EXACT.get(word) ?? new Set()).add(concept));
+const FUZZY = WORD_LIST.filter((w) => w.word.length >= 5);
+// common words one letter away from a known one: never "corrected"
+const NOT_TYPOS = new Set('السنه الشهر الاسبوع اليوم عندي عندنا عندكم معدل البيت مساحه الجو طريقه فكره things thing where there these those other money'.split(' '));
+
+function conceptsOf(text: string): Set<Concept> {
+  const found = new Set<Concept>();
+  for (const [c, re] of PHRASES) if (re.test(text)) found.add(c);
+  for (const w of text.split(' ')) {
+    const forms = variants(w);
+    const exact = forms.flatMap((f) => [...(EXACT.get(f) ?? [])]);
+    if (exact.length) { exact.forEach((c) => found.add(c)); continue; }
+    if (NOT_TYPOS.has(w)) continue;
+    const near = FUZZY.find((k) => forms.some((f) => f.length >= 5 && f[0] === k.word[0] && nearlySame(f, k.word)));
+    if (near) found.add(near.concept);
+  }
+  return found;
+}
+
+// ───────────────────────── periods ─────────────────────────
+
+const DAY = 86_400_000;
+const at = (s: string) => new Date(`${s}T00:00:00.000Z`);
+const shift = (s: string, n: number) => dayKey(new Date(at(s).getTime() + n * DAY));
+export const spanDays = (p: Period) => Math.round((at(p.to).getTime() - at(p.from).getTime()) / DAY) + 1;
+const iso = (y: number, m: number, d: number) => dayKey(new Date(Date.UTC(y, m, d))); // m from 0; d = 0 is the last day of the month before
+const monthOf = (y: number, m: number): Period => ({ from: iso(y, m, 1), to: iso(y, m + 1, 0) });
+const isWholeMonth = (p: Period) => p.from.endsWith('-01') && p.to === monthOf(+p.from.slice(0, 4), +p.from.slice(5, 7) - 1).to;
+
+const MONTHS = [
+  'يناير|كانون الثاني|january|jan', 'فبراير|شباط|february|feb', 'مارس|اذار|march|mar', 'ابريل|نيسان|april|apr', 'مايو|ايار|ماي|may', 'يونيو|يونيه|حزيران|june|jun',
+  'يوليو|يوليه|تموز|july|jul', 'اغسطس|غشت|august|aug', 'سبتمبر|ايلول|شتنبر|september|sept|sep', 'اكتوبر|تشرين الاول|october|oct', 'نوفمبر|تشرين الثاني|november|nov', 'ديسمبر|كانون الاول|december|dec',
+];
+const ANY_MONTH = MONTHS.join('|');
+const monthIndex = (name: string) => MONTHS.findIndex((m) => m.split('|').includes(name));
+const NOW = '(?:ده|دا|دي|هذا|هذه|هذي|هاد|هاذا|هيدا|الحالي|الحاليه|الجاري)';
+const GONE = '(?:(?:اللي|الي|يلي|ال)? ?(?:فات|فاتت|راح|راحت|طاف|مضي|قبله|قبلو|قبلها|قبل)|الماضي|الماضيه|السابق|السابقه|الفايت|الفايته|المنصرم)';
+const COUNT: Record<string, number> = { يومين: 2, اسبوعين: 14, شهرين: 60 };
+
+interface Found { at: number; period: Period; before?: 'month' | 'week' }
+
+/** Every period named in the text, in reading order. */
+function periodsIn(input: string, today: string): { found: Found[]; rest: string } {
+  const out: Found[] = [];
+  let text = ` ${input} `;
+  const [y, m] = [+today.slice(0, 4), +today.slice(5, 7) - 1];
+  const take = (re: RegExp, make: (g: RegExpExecArray) => Period | null, before?: (g: RegExpExecArray) => 'month' | 'week' | undefined) => {
+    for (let g = re.exec(text), guard = 0; g && guard < 6; g = re.exec(text), guard++) {
+      const p = make(g);
+      if (p && isDateOnly(p.from) && isDateOnly(p.to) && p.from <= p.to && p.from <= today) out.push({ at: g.index, period: { from: p.from, to: p.to > today ? today : p.to }, before: before?.(g) });
+      text = text.slice(0, g.index) + ' |'.padEnd(g[0].length) + text.slice(g.index + g[0].length);
+    }
+  };
+  /** the latest such month that has started */
+  const pastMonth = (i: number, year?: string): Period => (year ? monthOf(+year, i) : monthOf(i > m ? y - 1 : y, i));
+  const pastDay = (d: number, mo: number, year?: string): string => { const s = iso(year ? +year : y, mo, d); return !year && s > today ? iso(y - 1, mo, d) : s; };
+  const weekStart = shift(today, -((at(today).getUTCDay() + 6) % 7));
+
+  take(/(\d{4}-\d{2}-\d{2})(?: (?:الي|لحد|حتي|to|until|-) (\d{4}-\d{2}-\d{2}))?/, (g) => ({ from: g[1], to: g[2] ?? g[1] }));
+  take(new RegExp(`(?:من|from|between)?(?: يوم)? ?(\\d{1,2})(?:st|nd|rd|th)? ?(?:(?:of )?(${ANY_MONTH}))? ?(?:الي|لحد|لغايه|حتي|ل|to|until|and|-) ?(\\d{1,2})(?:st|nd|rd|th)? (?:of )?(${ANY_MONTH})(?: (20\\d\\d))?(?= )`),
+    (g) => { const end = pastDay(+g[3], monthIndex(g[4]), g[5]); const start = iso(+end.slice(0, 4), g[2] ? monthIndex(g[2]) : monthIndex(g[4]), +g[1]); return { from: start > end ? iso(+end.slice(0, 4) - 1, +start.slice(5, 7) - 1, +g[1]) : start, to: end }; });
+  take(/(\d{1,2})\/(\d{1,2})(?:\/(20\d\d))? ?(?:الي|لحد|لغايه|حتي|to|until|-) ?(\d{1,2})\/(\d{1,2})(?:\/(20\d\d))?/, (g) => ({ from: pastDay(+g[1], +g[2] - 1, g[3]), to: pastDay(+g[4], +g[5] - 1, g[6]) }));
+  take(/(\d{1,2})\/(\d{1,2})(?:\/(20\d\d))?/, (g) => { if (+g[2] > 12 || +g[1] > 31) return null; const d = pastDay(+g[1], +g[2] - 1, g[3]); return { from: d, to: d }; });
+  take(new RegExp(` (?:يوم )?(\\d{1,2})(?:st|nd|rd|th)? (?:of )?(${ANY_MONTH})(?: (20\\d\\d))?(?= )`), (g) => { const d = pastDay(+g[1], monthIndex(g[2]), g[3]); return { from: d, to: d }; });
+  take(new RegExp(`(?<= |[وفبل]|ال)(?:شهر )?(${ANY_MONTH})(?: (20\\d\\d))?(?= )`), (g) => pastMonth(monthIndex(g[1]), g[2]));
+  take(/ (?:ب|ل|و|في )?شهر (1[0-2]|[1-9])(?= )/, (g) => pastMonth(+g[1] - 1));
+
+  // "the month before it": worked out from the period before, see understand()
+  take(/ [وفبل]?(?:ال)?(شهر|اسبوع) (?:اللي|الي|يلي) (?:قبله|قبلو|قبليه|قبل)(?= )| (?:the )?(month|week) before(?: that)?(?= )/, (g) => (/(شهر|month)/.test(g[0]) ? monthOf(y, m - 1) : { from: shift(weekStart, -7), to: shift(weekStart, -1) }), (g) => (/(شهر|month)/.test(g[0]) ? 'month' : 'week'));
+  take(new RegExp(` [وفبل]{0,2}ا?ل?(?:شهر) ${GONE}(?= )| (?:last|previous|past) month(?= )`), () => monthOf(y, m - 1));
+  take(new RegExp(` [وفبل]{0,2}ا?ل?(?:اسبوع) ${GONE}(?= )| (?:last|previous) week(?= )`), () => ({ from: shift(weekStart, -7), to: shift(weekStart, -1) }));
+  take(new RegExp(` [وفبل]{0,2}ا?ل?(?:سنه|عام) ${GONE}(?= )| last year(?= )`), () => ({ from: iso(y - 1, 0, 1), to: iso(y - 1, 11, 31) }));
+
+  take(/ [وفبل]?(?:اخر|لاخر|last|past) (\d{1,3}) (يوم|ايام|day|days|اسبوع|اسابيع|week|weeks|شهر|شهور|اشهر|month|months)(?= )/, (g) => {
+    const unit = /^(يوم|ايام|day)/.test(g[2]) ? 1 : /^(اس|week)/.test(g[2]) ? 7 : 30;
+    return { from: shift(today, -(Math.min(+g[1] * unit, 366) - 1)), to: today };
+  });
+  take(/ [وفبل]?(?:اخر|لاخر) (يومين|اسبوعين|شهرين)(?= )/, (g) => ({ from: shift(today, -(COUNT[g[1]] - 1)), to: today }));
+  take(/ [وفبل]?(?:اخر|لاخر) (اسبوع|شهر|سنه)(?= )| (?:past|last) (?:seven days)(?= )/, (g) => ({ from: shift(today, g[1] === 'شهر' ? -29 : g[1] === 'سنه' ? -364 : -6), to: today }));
+
+  take(new RegExp(` [وفبل]{0,2}(?:ال)?شهر ${NOW}(?= )| (?:هذا|هاد|هاي|هالشهر|هاذا) ?(?:ال)?شهر(?= )| [وفبل]?هالشهر(?= )| this month(?= )| month to date(?= )| (?:من )?(?:اول|بدايه) الشهر(?= )`), () => ({ from: iso(y, m, 1), to: today }));
+  take(new RegExp(` [وفبل]{0,2}(?:ال)?اسبوع ${NOW}(?= )| (?:هذا|هاد|هاذا) (?:ال)?اسبوع(?= )| [وفبل]?هالاسبوع(?= )| this week(?= )`), () => ({ from: weekStart, to: today }));
+  take(new RegExp(` [وفبل]{0,2}(?:ال)?(?:سنه|عام) ${NOW}(?= )| (?:هذه|هذي|هاي|هذا) (?:ال)?(?:سنه|عام)(?= )| [وفبل]?هالسنه(?= )| this year(?= )| (?:من )?(?:اول|بدايه) السنه(?= )`), () => ({ from: iso(y, 0, 1), to: today }));
+  take(/ [وفبل]?(?:امس|امبارح|مبارح|البارح|البارحه|yesterday)(?= )/, () => ({ from: shift(today, -1), to: shift(today, -1) }));
+  take(/ [وفبل]?(?:النهارده|النهاردا|انهارده|اليوم|الليله|today)(?= )/, () => ({ from: today, to: today }));
+  take(/ (?:من (?:ال)?(?:اول|بدايه)(?! (?:ال)?(?:شهر|سنه|اسبوع))|من ساعه ما (?:بدانا|اشتغلنا)|كل الفتره|طول الفتره|all time|so far|since (?:the )?(?:start|beginning))(?= )/, () => ({ from: shift(today, -365), to: today }));
+  return { found: out.sort((a, b) => a.at - b.at), rest: text.replace(/\|/g, ' ').trim() };
+}
+
+/** What a period is compared with: the same days a month / week earlier for "this month" / "this week", else the same length right before. */
+export function previousPeriod(p: Period, today: string): Period {
+  const [y, m] = [+p.from.slice(0, 4), +p.from.slice(5, 7) - 1];
+  if (isWholeMonth(p)) return monthOf(y, m - 1);
+  if (p.from.endsWith('-01') && p.to === today && spanDays(p) <= 31) {
+    const last = monthOf(y, m - 1).to;
+    const same = iso(y, m - 1, +p.to.slice(8, 10));
+    return { from: iso(y, m - 1, 1), to: same.slice(0, 7) === last.slice(0, 7) ? same : last };
+  }
+  // this week so far (Monday to today) -> Monday to the same weekday
+  if (at(p.from).getUTCDay() === 1 && p.to === today && spanDays(p) < 7) return { from: shift(p.from, -7), to: shift(p.to, -7) };
+  return { from: shift(p.from, -spanDays(p)), to: shift(p.from, -1) };
+}
+
+// ───────────────────────── question -> query ─────────────────────────
+
+// words that say nothing by themselves: "what about September?" is only a period
+const FILLER = new Set('و في عن من ايه ايش وش شو شنو كم كام طب طيب زين كيف ازاي كان كانت صار عندي لي ل ب what about how and in the of for ok okay is was'.split(' '));
+const TOPICS: Kind[] = ['approvals', 'upcoming', 'invoices', 'contract', 'target', 'work', 'requests', 'services', 'manager'];
+
+/** `last` is the query of the question before, so "and last month?" or "and sales?" continue it. */
+export function understand(question: string, today: string, last?: Query | null): Query {
+  const text = normalize(question).slice(0, 500);
+  const arabic = (question.match(/[\u0600-\u06FF]/g) ?? []).length;
+  const latin = (question.match(/[a-z]/gi) ?? []).length;
+  const language: Query['language'] = arabic > 0 && arabic * 2 >= latin ? 'ar' : latin ? 'en' : last?.language ?? 'ar';
+  const c = conceptsOf(text);
+  const has = (...k: Concept[]) => k.some((x) => c.has(x));
+
+  // ── when ──
+  const { found, rest } = periodsIn(text, today);
+  if (found.length === 1 && found[0].before && last) {
+    const unit = found[0].before;
+    const [ly, lm] = [+last.period.from.slice(0, 4), +last.period.from.slice(5, 7) - 1];
+    found[0].period = unit === 'month' ? monthOf(ly, lm - 1) : { from: shift(last.period.from, -7), to: shift(last.period.from, -1) };
+  }
+  const month: Period = { from: `${today.slice(0, 8)}01`, to: today };
+  let period = found[0]?.period ?? null;
+  let compare: Period | null = null;
+  if (found.length > 1) {
+    const [a, b] = [found[0].period, found[1].period];
+    [period, compare] = a.from >= b.from ? [a, b] : [b, a];
+    // "this month or last month?": the month so far against the same days of the month before
+    const same = previousPeriod(period, today);
+    if (period.to === today && same.from === compare.from && isWholeMonth(compare)) compare = same;
+  }
+
+  // ── what ──
+  const metrics = METRICS.filter((k) => c.has(`m:${k}`));
+  if (has('m:cpc', 'm:ctr')) drop(metrics, 'clicks');
+  if (has('m:cpa', 'm:cpc', 'm:aov', 'm:roas')) drop(metrics, 'spend');
+  if (has('m:cpa')) drop(metrics, 'results', 'orders');
+  if (has('m:aov')) drop(metrics, 'orders');
+  if (c.has('paid') && c.has('ads') && !metrics.length) metrics.push('spend');
+  let dimension: Dimension | null = DIMENSIONS.find((d) => c.has(`d:${d}`)) ?? null;
+  const platform = PLATFORMS.find((p) => c.has(`p:${p}`)) ?? null;
+  const twoPlatforms = PLATFORMS.filter((p) => c.has(`p:${p}`)).length > 1;
+  if (twoPlatforms) dimension = 'platform';
+  const ranks = has('best', 'worst');
+  const compares = !!compare || (has('compare') && !twoPlatforms);
+
+  if (!metrics.length && platform && !twoPlatforms && !dimension && /(^| )(how much|كم|كام|قديش|شكد|بكام)( |$)/.test(text)) metrics.push('spend');
+
+  let kind: Kind = 'unknown';
+  const topic = TOPICS.find((k) => c.has(k as Concept));
+  if (has('why')) kind = 'why';
+  else if (topic && !(topic === 'work' && (metrics.length || ranks)) && !(topic === 'manager' && (metrics.length || dimension))
+    && !((topic === 'requests' || topic === 'upcoming' || topic === 'services') && (metrics.length || dimension))
+    && !(topic === 'target' && metrics.length > 0 && !metrics.includes('sales') && !metrics.includes('reach'))) kind = topic;
+  else if (c.has('paid') && !metrics.length && !c.has('ads')) kind = 'invoices';
+  else if (has('advice')) kind = 'advice';
+  else if (dimension && (ranks || twoPlatforms || !metrics.length || has('each') || dimension === 'day')) kind = 'rank';
+  else if (metrics.length) kind = dimension && !platform ? 'rank' : 'metric';
+  else if (ranks && (has('ads') || platform)) { kind = 'rank'; dimension = has('ads') ? 'creative' : 'campaign'; }
+  else if (ranks && has('store')) { kind = 'rank'; dimension = 'product'; }
+  else if (has('overview', 'ads', 'store') || platform || compares) kind = 'overview';
+  else if (has('thanks')) kind = 'thanks';
+  else if (has('help')) kind = 'help';
+  else if (has('greeting')) kind = 'greeting';
+  else if (period && rest.split(/\s+/).every((w) => !w || FILLER.has(w))) kind = 'overview';
+
+  let q: Query = {
+    kind, metrics, dimension: kind === 'rank' || kind === 'advice' ? dimension : null, worst: has('worst') && !has('best'), platform: twoPlatforms ? null : platform,
+    period: period ?? month, compare, periodGiven: !!period, language,
+  };
+
+  // ── a follow-up: keep what the new question leaves out ──
+  const short = text.split(' ').length <= 7;
+  const opener = /^(و|طب|طيب|زين|اوكي|ok|okay|and|what about|how about)/.test(text);
+  const numbers = (k: Kind) => ['metric', 'rank', 'overview', 'why', 'advice'].includes(k);
+  if (last && short && numbers(last.kind)) {
+    const onlyWhen = (found.length > 0 || compares) && !metrics.length && !dimension && !topic && !has('overview', 'why', 'advice', 'ads', 'store', 'paid') && !ranks;
+    if (onlyWhen) q = { ...last, period: period ?? last.period, compare, platform: platform ?? last.platform, language };
+    // "best platform?" then "compare it to last month": a comparison is about the totals
+    if (onlyWhen && compares && last.kind === 'rank') q = { ...q, kind: 'overview', dimension: null, worst: false };
+    else if (!onlyWhen && platform && !metrics.length && !dimension && !topic && opener) q = { ...last, platform, kind: last.kind === 'rank' && last.dimension === 'platform' ? 'overview' : last.kind, dimension: last.dimension === 'platform' ? null : last.dimension, language, period: period ?? last.period, compare };
+    else if (!onlyWhen && ranks && !dimension && !metrics.length && !topic && !has('ads', 'store') && last.dimension) q = { ...last, kind: 'rank', worst: q.worst, language };
+    else if (!onlyWhen && numbers(q.kind) && !period && last.periodGiven && (opener || (text.split(' ').length <= 3 && !metrics.includes('followers')))) q = { ...q, period: last.period, periodGiven: true };
+  }
+  if ((compares || q.kind === 'why') && !q.compare) q.compare = previousPeriod(q.period, today);
+  return q;
+}
+
+function drop<T>(list: T[], ...values: T[]) {
+  for (const v of values) { const i = list.indexOf(v); if (i >= 0) list.splice(i, 1); }
+}

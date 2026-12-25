@@ -5,6 +5,7 @@ import { accountManagerRouter } from './accountManager';
 import { activityRouter } from './activity';
 import { analyticsRouter } from './analytics';
 import { approvalsRouter } from './approvals';
+import { assistantRouter } from './assistant';
 import { attendanceRouter } from './attendance';
 import { auditLogsRouter } from './auditLogs';
 import { brandingRouter } from './branding';
@@ -125,6 +126,7 @@ api.use('/analytics', analyticsRouter);
 api.use('/search', searchRouter);
 api.use('/calendar', calendarRouter);
 api.use('/notifications', notificationsRouter);
+api.use('/assistant', assistantRouter); // the client portal's question box
 api.use('/chat', chatRouter); // catalogChat: client <-> agency chat
 api.use('/team-chat', teamChatRouter); // teamChat: internal staff chat (groups + DMs)
 api.use('/audit-logs', auditLogsRouter);

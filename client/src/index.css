@@ -75,6 +75,10 @@ html[dir="rtl"] .og-drawer { animation-name: og-slide-start-rtl; }
 /* safe area for the mobile bottom bar */
 .pb-safe { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
 
+/* the assistant's button sits above the phone bottom bar */
+.og-assistant-button { bottom: calc(4.75rem + max(0.5rem, env(safe-area-inset-bottom))); }
+@media (min-width: 1024px) { .og-assistant-button { bottom: 2rem; } }
+
 /* chat pages: the card ends above the phone bottom bar, so the message box is always visible */
 .og-chat-h { height: calc(100dvh - 15rem - max(0.5rem, env(safe-area-inset-bottom))); min-height: 280px; }
 @media (min-width: 1024px) { .og-chat-h { height: calc(100dvh - 13rem); min-height: 420px; } }
