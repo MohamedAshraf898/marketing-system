@@ -75,6 +75,19 @@ html[dir="rtl"] .og-drawer { animation-name: og-slide-start-rtl; }
 /* safe area for the mobile bottom bar */
 .pb-safe { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
 
+/* chat pages: the card ends above the phone bottom bar, so the message box is always visible */
+.og-chat-h { height: calc(100dvh - 15rem - max(0.5rem, env(safe-area-inset-bottom))); min-height: 280px; }
+@media (min-width: 1024px) { .og-chat-h { height: calc(100dvh - 13rem); min-height: 420px; } }
+
+/* iPhone zooms the whole page when a focused field is smaller than 16px */
+@media (max-width: 1023px) {
+  input:not([type="checkbox"], [type="radio"]), select, textarea { font-size: 16px; }
+}
+/* iPhone date fields are wider than their box unless their native look is off */
+@supports (-webkit-touch-callout: none) {
+  input[type="date"], input[type="time"], input[type="month"] { -webkit-appearance: none; appearance: none; }
+}
+
 /* side sheet that slides in from the END edge (right in LTR, left in RTL) */
 @keyframes og-slide-end { from { transform: translateX(100%); } to { transform: none; } }
 @keyframes og-slide-end-rtl { from { transform: translateX(-100%); } to { transform: none; } }

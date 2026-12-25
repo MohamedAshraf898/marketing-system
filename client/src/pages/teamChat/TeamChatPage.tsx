@@ -20,7 +20,7 @@ import {
   TEAM_CHANNELS_KEY, TEAM_UNREAD_KEY, TeamThread, useTeamChannels, useTeamPeople, type TeamChannel, type TeamPerson,
 } from '@/components/teamChat/TeamChat';
 
-const HEIGHT = 'h-[calc(100dvh-13rem)] min-h-[440px]';
+const HEIGHT = 'og-chat-h';
 
 export function TeamChatPage() {
   const { t } = useI18n();

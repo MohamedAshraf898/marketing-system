@@ -3,7 +3,7 @@ import { ChevronDown } from 'lucide-react';
 import { cx } from './cx';
 
 const base =
-  'w-full rounded-xl border bg-white px-3.5 text-sm text-zinc-900 placeholder:text-zinc-400 shadow-sm transition ' +
+  'min-w-0 w-full rounded-xl border bg-white px-3.5 text-sm text-zinc-900 placeholder:text-zinc-400 shadow-sm transition ' +
   'focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100 disabled:bg-zinc-50 disabled:text-zinc-500';
 
 export function Field({ label, error, hint, required, children, className }: { label?: ReactNode; error?: string; hint?: ReactNode; required?: boolean; children: (id: string) => ReactNode; className?: string }) {
