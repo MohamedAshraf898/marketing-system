@@ -13,7 +13,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { cx } from '@/components/ui/cx';
 import { CHAT_CONVERSATIONS_KEY, ChatThread, type ChatConversation } from '@/components/chat/Chat';
 
-const HEIGHT = 'h-[calc(100dvh-13rem)] min-h-[420px]';
+const HEIGHT = 'og-chat-h';
 
 export function ChatPage() {
   const { user } = useAuth();

@@ -373,6 +373,7 @@ model Client {
   adBudgets        AdBudget[]
   leads            Lead[]
   serviceWaiting   ServiceWaiting[]
+  assistantMisses  AssistantMiss[]
 
   @@index([status])
   @@index([accountManagerId])
@@ -2248,4 +2249,20 @@ model LeadAudience {
   lastInvalid Int? // entries Meta could not read
   lastError   String?
   updatedAt   DateTime  @updatedAt
+}
+
+// ─────────────────────────── portal assistant ───────────────────────────
+
+// Questions the portal assistant did not understand, kept to teach it those words. Deleted after 90 days.
+model AssistantMiss {
+  id        String   @id @default(cuid())
+  clientId  String
+  question  String
+  language  String // "ar" | "en"
+  createdAt DateTime @default(now())
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@index([clientId])
 }

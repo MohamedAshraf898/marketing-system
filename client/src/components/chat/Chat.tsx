@@ -299,7 +299,7 @@ export function ChatThread({ clientId, header = 'agency', className }: { clientI
               <Avatar name={am?.name ?? t('chat.withAgency')} src={am?.avatar} size="md" />
               <div className="min-w-0">
                 <p className="truncate text-[14.5px] font-semibold text-zinc-900">{am?.name ?? t('chat.withAgency')}</p>
-                <p className="truncate text-xs text-zinc-500">{am ? (am.jobTitle || t('chat.accountManager')) : t('chat.noAccountManager')}</p>
+                <p className="truncate text-xs text-zinc-500">{am ? t('chat.accountManager') : t('chat.noAccountManager')}</p>
               </div>
             </>
           ) : (

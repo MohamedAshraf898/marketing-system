@@ -92,7 +92,7 @@ export function DataList<T>({ columns, rows, rowKey, href, onRowClick, leading }
                   {rest.map((c) => (
                     <div key={c.key} className="min-w-0">
                       <dt className="text-[11px] font-medium uppercase tracking-wide text-zinc-400">{c.mobileLabel ?? c.header}</dt>
-                      <dd className="mt-0.5 truncate text-[13px] text-zinc-800">{c.cell(row)}</dd>
+                      <dd className="mt-0.5 break-words text-[13px] text-zinc-800">{c.cell(row)}</dd>
                     </div>
                   ))}
                 </dl>

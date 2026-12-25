@@ -13,6 +13,7 @@ import { BOTTOM, JOB_BOTTOM, jobRolesOf, navSections, type NavItem } from './nav
 import { TimerWidget } from './TimerWidget';
 import { NotificationBell } from './NotificationBell';
 import { UserMenu } from './UserMenu';
+import { Assistant } from '@/components/assistant/Assistant';
 import { ChatUnreadBadge } from '@/components/chat/Chat';
 import { TeamChatUnreadBadge } from '@/components/teamChat/TeamChat';
 
@@ -147,6 +148,8 @@ export function AppShell() {
           <Outlet />
         </main>
       </div>
+
+      {user.role === 'CLIENT' && <Assistant hideButtonOnPhone={loc.pathname === '/chat'} />}
 
       {/* phone bottom bar */}
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 backdrop-blur-md lg:hidden pb-safe" aria-label="Quick">

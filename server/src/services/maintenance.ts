@@ -201,13 +201,18 @@ async function capacityStep(): Promise<void> {
 
 let running = false;
 
+/** Questions the portal assistant did not understand are only kept 90 days. */
+async function assistantStep(): Promise<void> {
+  await prisma.assistantMiss.deleteMany({ where: { createdAt: { lt: addDays(todayUtc(), -90) } } });
+}
+
 export async function runMaintenance(): Promise<MaintenanceResult> {
   const r: MaintenanceResult = { contractsExpiring: 0, contractsExpired: 0, invoicesOverdue: 0, taskReminders: 0, tasksNotReceived: 0, attendanceDaysClosed: 0, recurringTasksCreated: 0, automationsRun: 0, metaClientsSynced: 0, shopifyStoresSynced: 0, leadFollowUpsSent: 0, leadsDeferred: 0, leadOfferReminders: 0, leadMeetingReminders: 0, leadAudienceUploaded: 0 };
   if (running) return r;
   running = true;
   try {
     // each step is isolated: one failing step never stops the others, and nothing sensitive is logged
-    for (const [name, step] of [['contracts', contractStep], ['invoices', invoiceStep], ['tasks', taskStep], ['notReceived', notReceivedStep], ['attendance', attendanceStep], ['recurring', recurringStep], ['automations', automationStep], ['meta', metaStep], ['shopify', shopifyStep], ['capacity', capacityStep], ['leads', leadsStep]] as const) {
+    for (const [name, step] of [['contracts', contractStep], ['invoices', invoiceStep], ['tasks', taskStep], ['notReceived', notReceivedStep], ['attendance', attendanceStep], ['recurring', recurringStep], ['automations', automationStep], ['meta', metaStep], ['shopify', shopifyStep], ['capacity', capacityStep], ['leads', leadsStep], ['assistant', assistantStep]] as const) {
       try {
         await step(r);
       } catch (err) {
