@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { prisma } from '../db';
 import { normalize, previousPeriod, understand, type Query } from '../services/assistant/understand';
+import { EXAMPLES } from '../services/assistant/examples';
 import { buildWorld, loginAs, type Agent, type World } from './helpers';
 
 // The portal assistant: what it understands (no database), then the answers and who may read what.
@@ -38,6 +39,29 @@ describe('understanding', () => {
     ['ابغى اكلم مدير الحساب', 'manager'], ['انا زعلان من الشغل', 'work'], ['السلام عليكم', 'greeting'], ['شكرا جزيلا', 'thanks'], ['تقدر تعمل ايه؟', 'help'], ['بكم التصوير', 'services'],
     ['اكتبلي كود بايثون يحسب مساحة دايرة', 'unknown'], ['مين رئيس الجمهورية', 'unknown'], ['الطقس ايه النهارده', 'unknown'], ['tell me a joke', 'unknown'], ['كم سعر الدولار', 'unknown'], ['؟؟؟', 'unknown'],
   ])('topic: %s', (question, kind) => expect(understand(question, T).kind).toBe(kind));
+
+  it.each([
+    ['قولي الحاجات اللي طلبتها هتخلص امتا', 'requests'], ['الطلبات اللي بعتها للفريق هتجيلي امتا', 'requests'], ['ال tasks بتاعتي هتيجي امتا', 'tasks'], ['في حاجة متأخرة', 'tasks'],
+    ['المشروع وصل لفين', 'projects'], ['when is the store ready', 'projects'], ['ايه الحملات الشغالة', 'campaigns'], ['قالولي ايه عن سناب', 'messages'], ['نفذتوا التعديلات اللي طلبتها', 'comments'], ['فين ملف الشعار', 'files'],
+    ['احسن بوست عندي', 'posts'], ['كسبت كام صافي الشهر ده', 'profit'], ['ايه الجديد', 'news'], ['بكام جلسة التصوير', 'services'], ['how much do my competitors spend', 'unknown'],
+  ])('portal data: %s', (question, kind) => expect(understand(question, T).kind).toBe(kind));
+
+  it('keeps a list for "and the late ones?", but lets a new question go', () => {
+    const last = understand('ال tasks بتاعتي هتيجي امتا', T);
+    const late = understand('وايه المتأخر', T, last);
+    expect([late.kind, late.state]).toEqual(['tasks', 'late']);
+    expect(understand('بكام جلسة التصوير', T, last).kind).toBe('services');
+  });
+
+  it('understands every example it was taught, quickly', () => {
+    const lines = Object.entries(EXAMPLES).flatMap(([kind, l]) => l!.split('|').map((q) => ({ kind, q })));
+    const right = lines.filter((x) => understand(x.q, T).kind === x.kind).length;
+    expect(lines.length).toBeGreaterThan(700);
+    expect(right / lines.length).toBeGreaterThan(0.93);
+    const start = performance.now();
+    for (const x of lines) understand(x.q, T);
+    expect((performance.now() - start) / lines.length).toBeLessThan(5);
+  });
 
   it('forgives a typing mistake and every way of writing a letter', () => {
     expect(short(understand('مبياعتي كام', T))).toBe('metric sales');
@@ -136,6 +160,38 @@ describe('answers', () => {
     expect(forged.status).toBe(400);
   });
 
+  it('answers about tasks, requests, projects, notes and messages, and only the shared ones', async () => {
+    const [a, b] = [w.clientA.id, w.clientB.id];
+    const staff = await prisma.user.findFirstOrThrow({ where: { email: 'admin@t.test' } });
+    const me = await prisma.user.findFirstOrThrow({ where: { email: 'alice@alpha.test' } });
+    const other = await prisma.user.findFirstOrThrow({ where: { email: 'bob@beta.test' } });
+    const far = new Date('2099-03-05T00:00:00.000Z');
+    const hiddenProject = await prisma.project.create({ data: { clientId: a, name: 'SECRETPROJECT', visibleToClient: false } });
+    await prisma.project.create({ data: { clientId: a, name: 'Falcon website', status: 'IN_PROGRESS', dueDate: far } });
+    await prisma.task.createMany({ data: [
+      { clientId: a, title: 'Falcon landing layout', visibility: 'CLIENT_VISIBLE', dueDate: far },
+      { clientId: a, title: 'SECRETTASK margin', visibility: 'INTERNAL', dueDate: far },
+      { clientId: a, title: 'SECRETINPROJECT', visibility: 'CLIENT_VISIBLE', projectId: hiddenProject.id, dueDate: far },
+      { clientId: b, title: 'SECRETBETA task', visibility: 'CLIENT_VISIBLE', dueDate: far },
+    ] });
+    await prisma.request.createMany({ data: [{ clientId: a, userId: me.id, title: 'Thank you card', type: 'DESIGN', description: 'x', dueDate: far, status: 'IN_PROGRESS' }, { clientId: b, userId: other.id, title: 'SECRETBETA request', type: 'DESIGN', description: 'x' }] });
+    await prisma.deliverable.create({ data: { clientId: a, name: 'SECRETDRAFT banner', type: 'DESIGN', status: 'DRAFT' } });
+    await prisma.chatMessage.createMany({ data: [{ clientId: a, senderId: staff.id, body: 'The budget goes up on Sunday' }, { clientId: b, senderId: staff.id, body: 'SECRETBETA chat' }] });
+    await prisma.file.create({ data: { clientId: a, fileName: 'SECRETFILE.pdf', filePath: 'x', fileType: 'application/pdf', uploadedById: staff.id, visibleToClient: false } });
+
+    const due = await ask(alice, 'الحاجات اللي طلبتها هتخلص امتى');
+    expect(all(due)).toContain('Thank you card');
+    expect(all(due)).toContain('2099');
+    expect(all(await ask(alice, 'ايه التاسكات المفتوحة'))).toContain('Falcon landing layout');
+    expect(all(await ask(alice, 'where is the thank you card'))).toContain('Delivery date: 5 March 2099');
+    expect(all(await ask(alice, 'falcon website'))).toContain('% done');
+    expect(all(await ask(alice, 'what did they tell me about the budget'))).toContain('Sunday');
+
+    const seen: string[] = [];
+    for (const s of ['الحاجات اللي طلبتها هتخلص امتى', 'ايه التاسكات المفتوحة', 'مشاريعي', 'SECRETPROJECT', 'secrettask margin', 'secretinproject', 'secretbeta task', 'secretbeta request', 'secretdraft banner', 'فين الملفات', 'secretfile', 'اخر رسالة', 'any new messages about secretbeta', 'ايه الجديد', 'my feedback', 'latest files', 'اخر تصميم عملتوه']) seen.push(all(await ask(alice, s)));
+    expect(seen.join('\n')).not.toMatch(/SECRET/);
+  });
+
   it('is for signed-in clients only, checks its input and keeps what it did not understand', async () => {
     expect((await admin.post('/api/assistant').send({ question: 'مبيعات' })).status).toBe(403);
     expect((await alice.post('/api/assistant').send({ question: '' })).status).toBe(400);
@@ -147,7 +203,7 @@ describe('answers', () => {
   });
 
   it('answers every kind of question without an error', async () => {
-    for (const s of ['أهلا', 'شكرا', 'تقدر تعمل ايه', 'ليش نزلت المبيعات في سبتمبر 2026', 'ازاي ازود المبيعات', 'وصلنا كم من الهدف', 'ايش المحتوى القادم المجدول', 'متى ينتهي عقدي', 'مين مدير حسابي', 'ايش خدماتكم', 'اكثر منتج مبيعا', 'افضل اعلان في سبتمبر 2026', 'افضل يوم في سبتمبر 2026', 'كم متابع عندي', 'اسوأ حملة في سبتمبر 2026', 'compare september 2026 to october 2026', 'cost per lead in september 2026', 'ctr and cpc on google in september 2026']) {
+    for (const s of ['أهلا', 'شكرا', 'تقدر تعمل ايه', 'ليش نزلت المبيعات في سبتمبر 2026', 'ازاي ازود المبيعات', 'وصلنا كم من الهدف', 'ايش المحتوى القادم المجدول', 'متى ينتهي عقدي', 'مين مدير حسابي', 'ايش خدماتكم', 'اكثر منتج مبيعا', 'افضل اعلان في سبتمبر 2026', 'افضل يوم في سبتمبر 2026', 'كم متابع عندي', 'اسوأ حملة في سبتمبر 2026', 'compare september 2026 to october 2026', 'cost per lead in september 2026', 'ctr and cpc on google in september 2026', 'المشروع وصل لفين', 'ايه الحملات الشغالة', 'في رسايل جديدة', 'my feedback', 'فين الملفات', 'احسن بوست عندي', 'صافي الربح كام', 'ايه الجديد', 'دفعتلكم كام', 'الاسعار', 'في حاجة متأخرة']) {
       const r = await ask(alice, s);
       expect(r.reply.understood, s).toBe(true);
       expect(all(r), s).not.toMatch(/undefined|NaN|null|Infinity/);
