@@ -9,7 +9,7 @@ import { prisma } from '../db';
 import { Errors } from '../lib/errors';
 import { asyncHandler, parse } from '../lib/http';
 import { answer, assistantToday, starters } from '../services/assistant/answer';
-import { DIMENSIONS, KINDS, METRICS, PLATFORMS, understand } from '../services/assistant/understand';
+import { DIMENSIONS, KINDS, METRICS, PLATFORMS, STATES, understand } from '../services/assistant/understand';
 
 export const assistantRouter = Router();
 assistantRouter.use(authenticate);
@@ -21,6 +21,7 @@ const period = z.object({ from: day, to: day }).strict();
 const lastSchema = z.object({
   kind: z.enum(KINDS), metrics: z.array(z.enum(METRICS)).max(METRICS.length), dimension: z.enum(DIMENSIONS).nullable(), worst: z.boolean(),
   platform: z.enum(PLATFORMS).nullable(), period, compare: period.nullable(), periodGiven: z.boolean(), language: z.enum(['ar', 'en']),
+  when: z.boolean(), state: z.enum(STATES).nullable(), about: z.array(z.string().max(60)).max(12),
 }).strict();
 const askSchema = z.object({ question: z.string().trim().min(1).max(500), last: lastSchema.nullish() }).strict();
 

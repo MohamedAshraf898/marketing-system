@@ -155,7 +155,7 @@ function Answer({ reply, onLink }: { reply: Reply; onLink: () => void }) {
           <table className="w-full text-[13px]">
             <thead><tr className="bg-zinc-50 text-[12px] text-zinc-500">{reply.table.head.map((h) => <th key={h} className="px-2 py-2 text-start align-bottom font-medium leading-snug">{h}</th>)}</tr></thead>
             <tbody className="divide-y divide-line">
-              {reply.table.rows.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j} className={cx('px-2 py-2 align-top', j === 0 ? 'min-w-[4.5rem] font-medium text-zinc-900' : 'whitespace-nowrap tabular text-zinc-700')}><bdi>{v}</bdi></td>)}</tr>)}
+              {reply.table.rows.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j} className={cx('px-2 py-2 align-top', j === 0 ? 'min-w-[4.5rem] font-medium text-zinc-900' : cx('tabular text-zinc-700', v.length > 22 ? 'min-w-40 break-words' : 'whitespace-nowrap'))}><bdi>{v}</bdi></td>)}</tr>)}
             </tbody>
           </table>
         </div>
