@@ -5,7 +5,7 @@
 // The job is idempotent: a second run right after the first changes nothing and creates no notification, because
 //   - status transitions only fire for rows that still have the old status, and
 //   - every notification is de-duplicated (same user + type + entity within 24 hours).
-import { runLeadFollowUps } from './leadMachine';
+import { runLeadFollowUps, runMeetingReminders } from './leadMachine';
 import { runOfferReminders } from './leadOffer';
 import { runLeadAudience } from './leadAudience';
 import { taskDeadline } from './taskDue';
@@ -26,6 +26,7 @@ export interface MaintenanceResult {
   leadFollowUpsSent: number;
   leadsDeferred: number;
   leadOfferReminders: number;
+  leadMeetingReminders: number;
   leadAudienceUploaded: number;
   contractsExpiring: number;
   contractsExpired: number;
@@ -189,6 +190,7 @@ async function leadsStep(r: MaintenanceResult): Promise<void> {
   r.leadFollowUpsSent += out.sent;
   r.leadsDeferred += out.deferred;
   r.leadOfferReminders += await runOfferReminders();
+  r.leadMeetingReminders += await runMeetingReminders();
   const aud = await runLeadAudience();
   if (aud.status === 'ok') r.leadAudienceUploaded += aud.count;
 }
@@ -200,7 +202,7 @@ async function capacityStep(): Promise<void> {
 let running = false;
 
 export async function runMaintenance(): Promise<MaintenanceResult> {
-  const r: MaintenanceResult = { contractsExpiring: 0, contractsExpired: 0, invoicesOverdue: 0, taskReminders: 0, tasksNotReceived: 0, attendanceDaysClosed: 0, recurringTasksCreated: 0, automationsRun: 0, metaClientsSynced: 0, shopifyStoresSynced: 0, leadFollowUpsSent: 0, leadsDeferred: 0, leadOfferReminders: 0, leadAudienceUploaded: 0 };
+  const r: MaintenanceResult = { contractsExpiring: 0, contractsExpired: 0, invoicesOverdue: 0, taskReminders: 0, tasksNotReceived: 0, attendanceDaysClosed: 0, recurringTasksCreated: 0, automationsRun: 0, metaClientsSynced: 0, shopifyStoresSynced: 0, leadFollowUpsSent: 0, leadsDeferred: 0, leadOfferReminders: 0, leadMeetingReminders: 0, leadAudienceUploaded: 0 };
   if (running) return r;
   running = true;
   try {

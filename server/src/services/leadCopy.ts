@@ -10,8 +10,8 @@
 //   LEAD_MONTHLY_SLOTS        new clients a month (day 14 counts what is left: skipped without it or when none are left)
 //   LEAD_STORIES              success stories as JSON (day 3 picks one by field and problem: skipped without a match)
 
-export type Step = 'WELCOME' | 'F1' | 'F2' | 'F3' | 'F4' | 'F5' | 'BOOKED' | 'INVOICE' | 'INVOICE_REMINDER' | 'PORTAL';
-export type OfferLine = { name: string; amount: number };
+export type Step = 'WELCOME' | 'F1' | 'F2' | 'F3' | 'F4' | 'F5' | 'BOOKED' | 'MEETING_DAY' | 'MEETING_HOUR' | 'NO_SHOW' | 'INVOICE' | 'INVOICE_REMINDER' | 'PORTAL';
+export type OfferLine = { name: string; amount: number; days?: number | null; share?: number | null };
 export type Story = { industries?: string[]; problems?: string[]; ar: string; en: string };
 
 export interface CopyInput {
@@ -25,7 +25,7 @@ export interface CopyInput {
   pricingUrl?: string | null;
   slotsLeft?: number | null;
   meetingAt?: Date | null;
-  offer?: { lines: OfferLine[]; total: number; deposit: number; payUrl: string | null } | null; // payUrl: our /api/m/pay/:token redirect (null: no Nomod link)
+  offer?: { lines: OfferLine[]; total: number; deposit: number; payUrl: string | null; expiresAt?: Date | null } | null; // payUrl: our /api/m/pay/:token redirect (null: no Nomod link)
   portalUrl?: string | null; // the one-time "choose your password" link (email only)
   email?: string;
 }
@@ -44,6 +44,7 @@ export const money = (n: number, l: string) => `${n.toLocaleString('en-US', { ma
 const sign = (l: string) => (ar(l) ? 'عمر، أوبريشن جين' : 'Omar, Operation Gen');
 const whenText = (d: Date, l: string) =>
   new Intl.DateTimeFormat(ar(l) ? 'ar-AE' : 'en-GB', { timeZone: 'Asia/Dubai', weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }).format(d);
+const dayText = (d: Date, l: string) => new Intl.DateTimeFormat(ar(l) ? 'ar-AE' : 'en-GB', { timeZone: 'Asia/Dubai', weekday: 'long', day: 'numeric', month: 'long' }).format(d);
 /** WhatsApp template parameters cannot hold line breaks, tabs or more than 4 spaces in a row. */
 export const waText = (s: string) => s.replace(/[\r\n\t]+/g, ' ').replace(/ {4,}/g, '   ').trim().slice(0, 900);
 
@@ -130,16 +131,20 @@ export function copyFor(step: Step, i: CopyInput, token: string): Copy | { skip:
       if (!o.payUrl) return { skip: 'NO_PAYMENT_LINK' };
       const dep = money(o.deposit, i.locale);
       const first = step === 'INVOICE';
-      const lines = o.lines.map((l) => `• ${l.name}: ${money(l.amount, i.locale)}`);
+      const lines = o.lines.map((l) => `• ${l.name}: ${money(l.amount, i.locale)}`
+        + (l.share ? (A ? ` + ${l.share}% من المبيعات` : ` + ${l.share}% of sales`) : '')
+        + (l.days ? (A ? ` · مدة التسليم: ${l.days} يوم` : ` · delivery: ${l.days} days`) : ''));
+      const delivery = o.lines.some((l) => l.days) ? [A ? 'المدة تبدأ من يوم استلام كل المطلوب.' : 'Delivery time starts the day we receive everything we need.'] : [];
+      const until = o.expiresAt ? [A ? `العرض صالح حتى ${dayText(o.expiresAt, i.locale)}.` : `The offer is open until ${dayText(o.expiresAt, i.locale)}.`] : [];
       return {
         subject: first ? (A ? `عرض ${i.brand} جاهز` : `${i.brand}'s offer is ready`) : (A ? `تذكير: الدفعة الأولى لعرض ${i.brand}` : `Reminder: the first payment for ${i.brand}`),
         lines: first
           ? (A
-            ? [`أهلًا ${i.firstName}،`, `عرض ${i.brand} جاهز، حسب ما اتفقنا عليه في الاجتماع:`, ...lines, `الإجمالي: ${money(o.total, i.locale)}. الدفعة الأولى 50%: ${dep}، والباقي بعد ما نبدأ.`]
-            : [`Hi ${i.firstName},`, `${i.brand}'s offer is ready, as we agreed in the meeting:`, ...lines, `Total: ${money(o.total, i.locale)}. First payment, 50%: ${dep}; the rest once we start.`])
+            ? [`أهلًا ${i.firstName}،`, `عرض ${i.brand} جاهز، حسب ما اتفقنا عليه في الاجتماع:`, ...lines, `الإجمالي: ${money(o.total, i.locale)}. الدفعة الأولى 50%: ${dep}، والباقي بعد ما نبدأ.`, ...delivery, ...until]
+            : [`Hi ${i.firstName},`, `${i.brand}'s offer is ready, as we agreed in the meeting:`, ...lines, `Total: ${money(o.total, i.locale)}. First payment, 50%: ${dep}; the rest once we start.`, ...delivery, ...until])
           : (A
-            ? [`أهلًا ${i.firstName}،`, `الدفعة الأولى لعرض ${i.brand} (${dep}) ما زالت بانتظارك. أول ما تصل نبدأ التجهيز.`]
-            : [`Hi ${i.firstName},`, `The first payment for ${i.brand} (${dep}) is still waiting. As soon as it arrives we start getting ready.`]),
+            ? [`أهلًا ${i.firstName}،`, `الدفعة الأولى لعرض ${i.brand} (${dep}) ما زالت بانتظارك. أول ما تصل نبدأ التجهيز.`, ...until]
+            : [`Hi ${i.firstName},`, `The first payment for ${i.brand} (${dep}) is still waiting. As soon as it arrives we start getting ready.`, ...until]),
         button: { url: o.payUrl, label: A ? `ادفع الدفعة الأولى (${dep})` : `Pay the first 50% (${dep})` },
         foot,
         wa: { template: first ? 'og_invoice' : 'og_invoice_reminder', params: [i.firstName, i.brand, dep], button: encodeURIComponent(token) },
@@ -157,6 +162,30 @@ export function copyFor(step: Step, i: CopyInput, token: string): Copy | { skip:
         wa: { template: 'og_portal', params: [i.firstName, i.brand, i.email ?? ''] },
       };
     }
+    case 'MEETING_DAY':
+    case 'MEETING_HOUR': {
+      if (!i.meetingAt) return { skip: 'NO_MEETING_TIME' };
+      const when = whenText(i.meetingAt, i.locale);
+      const day = step === 'MEETING_DAY';
+      return {
+        subject: day ? (A ? 'تذكير: جلسة التشخيص المجاني غدًا' : 'Reminder: your free diagnosis session is tomorrow') : (A ? 'جلسة التشخيص المجاني تبدأ قريبًا' : 'Your free diagnosis session starts soon'),
+        lines: A
+          ? [`أهلًا ${i.firstName}،`, `نذكّرك بجلسة التشخيص المجاني: ${when} (بتوقيت الإمارات).`, 'رابط الدخول في رسالة تأكيد الحجز.']
+          : [`Hi ${i.firstName},`, `A reminder of your free diagnosis session: ${when} (UAE time).`, 'The link to join is in your booking confirmation.'],
+        foot,
+        wa: { template: 'og_meeting_reminder', params: [i.firstName, when] },
+      };
+    }
+    case 'NO_SHOW':
+      return {
+        subject: A ? 'لم نلتقِ في الجلسة، اختر موعدًا آخر' : 'We missed you. Pick another time',
+        lines: A
+          ? [`أهلًا ${i.firstName}،`, 'انتظرناك في جلسة التشخيص المجاني ولم نلتقِ. لا مشكلة، اختر موعدًا آخر يناسبك.']
+          : [`Hi ${i.firstName},`, 'We waited for you in the free diagnosis session. No problem, pick another time that suits you.'],
+        button: { url: i.bookUrl, label: A ? 'اختر موعدًا آخر' : 'Pick another time' },
+        foot,
+        wa: { template: 'og_no_show', params: [i.firstName], button: suffix },
+      };
     case 'BOOKED': {
       const when = i.meetingAt ? whenText(i.meetingAt, i.locale) : null;
       return {

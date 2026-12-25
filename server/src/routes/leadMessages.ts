@@ -14,6 +14,7 @@ import { nomodEnabled, paidChargeForLink } from '../integrations/nomod';
 import { markReplied, stopFollowUps } from '../services/leadMachine';
 import { money } from '../services/leadCopy';
 import { splitTotal } from '../services/orderPricing';
+import { addToWaiting, fullInOrder } from '../services/serviceWaiting';
 import { recordPaid } from './catalog';
 
 export const leadMessagesRouter = Router();
@@ -40,7 +41,7 @@ leadMessagesRouter.get('/stop/:token', asyncHandler(async (req, res) => {
   if (!l) return page(res, 404, loc, ar ? 'الرابط غير صحيح' : 'This link is not valid', '');
   if (l.optedOutAt) return page(res, 200, loc, ar ? 'أوقفنا الرسائل' : 'Messages stopped', `<p style="color:#52525b">${ar ? 'لن تصلك رسائل أخرى منا عن هذا الطلب.' : 'You will not get more messages from us about this request.'}</p>`);
   page(res, 200, loc, ar ? 'إيقاف الرسائل' : 'Stop the messages',
-    `<p style="color:#52525b;line-height:1.7">${ar ? `لن تصلك رسائل أخرى عن طلب ${esc(l.brand)}.` : `You will not get more messages about ${esc(l.brand)}'s request.`}</p>
+    `<p style="color:#52525b;line-height:1.7">${ar ? `لن تصلك رسائل أخرى عن طلب ${esc(l.brand || l.name)}.` : `You will not get more messages about ${esc(l.brand || l.name)}'s request.`}</p>
 <form method="post"><button style="background:#e11d2e;color:#fff;border:0;border-radius:12px;padding:12px 24px;font-size:15px;font-weight:700;cursor:pointer">${ar ? 'أوقف الرسائل' : 'Stop the messages'}</button></form>`);
 }));
 
@@ -77,6 +78,14 @@ leadMessagesRouter.get('/pay/:token', asyncHandler(async (req, res) => {
     if (charge && (await recordPaid(order.id, 'deposit', `nomod:${linkId}:${charge}`, null, req.ip ?? null))) return paidPage();
     return page(res, 200, loc, ar ? 'نتأكد من الدفعة' : 'Checking your payment',
       `<p style="color:#52525b;line-height:1.7">${ar ? 'لو أتممت الدفع، ستصلك رسالة التأكيد خلال دقائق.' : 'If you completed the payment, the confirmation will reach you within minutes.'}</p>`);
+  }
+  if (order.expiresAt && order.expiresAt < new Date()) {
+    return page(res, 410, loc, ar ? 'انتهت مدة هذا العرض' : 'This offer has expired', `<p style="color:#52525b">${ar ? 'تواصل مع مدير حسابك وسيرسل لك عرضًا جديدًا.' : 'Contact your account manager for a new offer.'}</p>`);
+  }
+  const full = await fullInOrder(order);
+  if (full.length) {
+    await addToWaiting(l.clientId, full.map((f) => f.id), l.id);
+    return page(res, 200, loc, ar ? 'جدولنا ممتلئ الآن' : 'We are fully booked now', `<p style="color:#52525b;line-height:1.7">${ar ? 'سجّلنا اسمك، ونحجز لك أول موعد متاح.' : 'Your name is on the list, and we will give you the first free time.'}</p>`);
   }
   const dep = money(splitTotal(order.total).deposit, loc);
   if (req.query.failed === '1') {

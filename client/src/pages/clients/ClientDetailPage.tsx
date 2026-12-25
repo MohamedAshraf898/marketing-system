@@ -13,7 +13,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/Feedback';
 import { StatCard } from '@/components/ui/StatCard';
-import { StatusBadge } from '@/components/ui/Badge';
+import { Badge, StatusBadge } from '@/components/ui/Badge';
 import { ProgressBar } from '@/components/ui/Progress';
 import { Tabs } from '@/components/ui/Tabs';
 import { CompanyMark } from '@/components/shared/Media';
@@ -187,6 +187,7 @@ export function ClientDetailPage() {
             <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="text-[22px] font-semibold tracking-tight text-zinc-900 sm:text-2xl">{c.companyName}</h1>
               <StatusBadge group="clientStatus" value={c.status} />
+              {c.messagesOnly && <Badge tone="red" dot={false}>{t('leads.messagesOnly')}</Badge>}
             </div>
             <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-zinc-500">
               <span>{c.name}</span>

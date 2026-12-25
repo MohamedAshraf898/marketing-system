@@ -17,11 +17,13 @@ import { StatCard } from '@/components/ui/StatCard';
 import { cx } from '@/components/ui/cx';
 import { CompanyMark } from '@/components/shared/Media';
 import { useTeamMembers } from '@/components/shared/options';
+import { PaymentBadge, usePaymentNote } from '@/components/panels/PaymentStatus';
 import { useOnboardingTitle } from '@/components/panels/onboardingTitle';
 
 function OnboardingCard({ row }: { row: OnboardingDashboardRow }) {
   const { t, fmt } = useI18n();
   const title = useOnboardingTitle();
+  const payNote = usePaymentNote();
   const pct = row.progress.percent;
   return (
     <Link to={`/clients/${row.id}`} className="block focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-100 rounded-2xl">
@@ -45,6 +47,8 @@ function OnboardingCard({ row }: { row: OnboardingDashboardRow }) {
               <div className={cx('h-full rounded-full transition-[width] duration-300', pct === 100 ? 'bg-emerald-500' : 'bg-brand-500')} style={{ width: `${Math.min(100, pct)}%` }} />
             </div>
           </div>
+
+          <p className="flex flex-wrap items-center gap-2 text-xs text-zinc-500"><PaymentBadge p={row} />{payNote(row)}</p>
 
           <div className="border-t border-line pt-3">
             <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-zinc-400">{t('crm.dash.next')}</p>

@@ -21,6 +21,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { Tabs } from '@/components/ui/Tabs';
 import { useToast } from '@/components/ui/Toast';
+import { belowMinimum, LineOptionsFields, optionsBody, type LineOptions } from '@/pages/catalog/lineOptions';
 import { unitPrice, type ServiceItem } from '@/pages/catalog/MenuPage';
 
 const STAGES = ['NEW', 'BOOKED', 'MET', 'INVOICED', 'WON', 'NO_REPLY', 'NOT_FIT', 'DEFERRED'] as const;
@@ -31,6 +32,8 @@ export interface LeadRow {
   score: number; temperature: 'HOT' | 'WARM' | 'COLD'; stage: Stage; stageChangedAt: string; createdAt: string;
   link: string | null; sales: string | null; adSpend: string | null; problem: string | null; startWhen: string | null; message: string | null;
   goal: string | null; decision: string | null; incomplete: boolean;
+  priority: number | null; emirate: string | null; callOk: boolean | null; callOkAt: string | null; projectStage: string | null; offering: string | null;
+  activity: string | null; ready: string | null; saidSelling: boolean; noShows: number; canNoShow: boolean;
   source: string | null; accountManager: { id: string; name: string } | null; requestId: string | null; clientId: string;
   bookedAt: string | null; meetingAt: string | null; repliedAt: string | null; lastReply: string | null; optedOutAt: string | null;
   followUpStoppedAt: string | null; stopReason: string | null; followUpActive: boolean;
@@ -39,7 +42,8 @@ export interface LeadRow {
 }
 interface Offer {
   orderId: string; number: number; status: string; total: number; deposit: number; hasPayLink: boolean; depositPaidAt: string | null;
-  items: { serviceId: string; name: string; nameAr: string | null; qty: number; price: number }[];
+  items: { serviceId: string; name: string; nameAr: string | null; qty: number; price: number; adSpend: number | null; outside: boolean; salesShare: number | null }[];
+  expiresAt: string | null;
   invoice: { id: string; number: string; status: string } | null;
 }
 interface Funnel { days: number; leads: number; booked: number; met: number; offered: number; paid: number; paidTotal: number; per100: { booked: number; met: number; offered: number; paid: number } }
@@ -176,12 +180,19 @@ function OfferSection({ row, nomod, onSent }: { row: LeadRow; nomod: boolean; on
   const { t, fmt, locale } = useI18n();
   const [editing, setEditing] = useState(!row.offer && row.canOffer);
   const [qty, setQty] = useState<Record<string, number>>(() => Object.fromEntries((row.offer?.items ?? []).map((i) => [i.serviceId, i.qty])));
+  const [opts, setOpts] = useState<Record<string, LineOptions>>(() => Object.fromEntries((row.offer?.items ?? []).map((i) => [i.serviceId, { adSpend: i.adSpend != null ? String(i.adSpend) : '', outside: i.outside, price: '', salesShare: i.salesShare != null ? String(i.salesShare) : '' }])));
+  const [days, setDays] = useState('7');
+  const validDays = Math.max(1, Math.min(60, Math.floor(Number(days) || 7)));
+  const toast = useToast();
+  const priceOf = (m: ServiceItem) => unitPrice(m, optionsBody(m, opts[m.id]));
   const menu = useApi<{ items: ServiceItem[] }>(editing ? '/service-items' : null);
   const name = (i: { name: string; nameAr: string | null }) => (locale === 'ar' && i.nameAr) || i.name;
   const picked = (menu.data?.items ?? []).filter((m) => (qty[m.id] ?? 0) > 0);
-  const total = Math.round(picked.reduce((s, m) => s + unitPrice(m) * qty[m.id]!, 0) * 100) / 100;
+  const total = Math.round(picked.reduce((s, m) => s + priceOf(m) * qty[m.id]!, 0) * 100) / 100;
   const deposit = Math.round((total / 2) * 100) / 100;
-  const send = useAction(() => api.post(`/leads/${row.id}/offer`, { items: picked.map((m) => ({ serviceId: m.id, qty: qty[m.id]! })) }), { success: t('leads.offer.sent'), onSuccess: onSent });
+  const send = useAction(() => api.post<{ waitlisted?: { name: string; nameAr: string | null }[] }>(`/leads/${row.id}/offer`, { validDays, items: picked.map((m) => ({ serviceId: m.id, qty: qty[m.id]!, ...optionsBody(m, opts[m.id]) })) }), {
+    onSuccess: (r) => { toast.success(r.waitlisted ? t('svc.waitlisted', { names: r.waitlisted.map(name).join('، ') }) : t('leads.offer.sent')); onSent(); },
+  });
   const portal = useAction(() => api.post(`/leads/${row.id}/portal-link`, {}), { success: t('leads.offer.portalSent') });
   const set = (id: string, n: number) => setQty((q) => ({ ...q, [id]: Math.max(0, Math.min(100, n)) }));
   const o = row.offer;
@@ -209,6 +220,7 @@ function OfferSection({ row, nomod, onSent }: { row: LeadRow; nomod: boolean; on
                 : o.status === 'CANCELLED' ? <span>{t('leads.offer.cancelled')}</span>
                 : !o.hasPayLink ? <span className="text-amber-700">{t('leads.offer.noLink')}</span>
                 : <span>{t('leads.offer.waiting', { when: fmt.dateTime(row.offerSentAt!) })}</span>}
+              {!row.paidAt && o.expiresAt && o.status !== 'CANCELLED' && <span className={new Date(o.expiresAt) < new Date() ? 'font-medium text-rose-600' : ''}>{t(new Date(o.expiresAt) < new Date() ? 'svc.expiredOn' : 'svc.validUntil', { when: fmt.date(o.expiresAt) })}</span>}
             </p>
           </div>
         </div>
@@ -222,10 +234,11 @@ function OfferSection({ row, nomod, onSent }: { row: LeadRow; nomod: boolean; on
               {(menu.data?.items ?? []).filter((m) => m.active).map((m) => {
                 const n = qty[m.id] ?? 0;
                 return (
-                  <li key={m.id} className="flex items-center gap-3 px-3 py-2 text-sm">
+                  <li key={m.id} className="px-3 py-2 text-sm"><div className="flex items-center gap-3">
                     <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
                       <input type="checkbox" className="size-4 accent-brand-600" checked={n > 0} onChange={(e) => set(m.id, e.target.checked ? 1 : 0)} />
                       <span className="min-w-0 truncate text-zinc-800">{name(m)}</span>
+                      {m.fullAt && <Badge tone="red" dot={false}>{t('svc.full')}</Badge>}
                     </label>
                     {n > 0 && (
                       <span className="flex items-center gap-1">
@@ -234,17 +247,22 @@ function OfferSection({ row, nomod, onSent }: { row: LeadRow; nomod: boolean; on
                         <button type="button" aria-label="+" onClick={() => set(m.id, n + 1)} className="rounded-md p-1 text-zinc-500 hover:bg-zinc-100"><Plus className="size-3.5" /></button>
                       </span>
                     )}
-                    <span className="w-24 text-end tabular-nums text-zinc-600">{fmt.money(unitPrice(m) * Math.max(1, n))}</span>
+                    <span className="w-24 text-end tabular-nums text-zinc-600">{fmt.money(priceOf(m) * Math.max(1, n))}</span></div>
+                    {n > 0 && <div className="mt-2"><LineOptionsFields item={m} staff value={opts[m.id] ?? {}} onChange={(v) => setOpts((c) => ({ ...c, [m.id]: v }))} /></div>}
                   </li>
                 );
               })}
             </ul>
           )}
+          {picked.some((m) => m.fullAt) && <p className="border-t border-line bg-amber-50 px-3 py-2 text-xs text-amber-800">{t('leads.offer.full')}</p>}
+          <label className="flex items-center justify-between gap-3 border-t border-line px-3 py-2 text-sm text-zinc-600">{t('leads.offer.validDays')}
+            <Input type="number" min={1} max={60} className="w-20" value={days} onChange={(e) => setDays(e.target.value)} />
+          </label>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-3 py-2.5">
             <p className="text-sm text-zinc-600">{t('leads.offer.total')}: <b className="tabular-nums text-zinc-900">{fmt.money(total)}</b> · {t('leads.offer.deposit')}: <b className="tabular-nums text-brand-700">{fmt.money(deposit)}</b></p>
             <div className="flex gap-2">
               {o && <Button variant="secondary" size="sm" onClick={() => setEditing(false)}>{t('common.cancel')}</Button>}
-              <Button size="sm" loading={send.isPending} disabled={!picked.length || total <= 0} onClick={() => send.mutate(undefined)}><Send className="size-3.5 rtl:-scale-x-100" />{o ? t('leads.offer.resend') : t('leads.offer.send')}</Button>
+              <Button size="sm" loading={send.isPending} disabled={!picked.length || total <= 0 || picked.some((m) => belowMinimum(m, opts[m.id]))} onClick={() => send.mutate(undefined)}><Send className="size-3.5 rtl:-scale-x-100" />{picked.some((m) => m.fullAt) ? t('svc.joinWaiting') : o ? t('leads.offer.resend') : t('leads.offer.send')}</Button>
             </div>
           </div>
           {!nomod && <p className="border-t border-line px-3 py-2 text-xs text-amber-700">{t('leads.offer.nomodMissing')}</p>}
@@ -261,6 +279,12 @@ function OfferSection({ row, nomod, onSent }: { row: LeadRow; nomod: boolean; on
   );
 }
 
+/** 1 a running store with a link, 2 a product not on sale yet, 3 a services business, 4 only an idea; 0 a service order. */
+function PriorityBadge({ n }: { n: number }) {
+  const { label } = useI18n();
+  return <Badge tone={n <= 1 ? 'red' : n === 2 ? 'amber' : n === 3 ? 'blue' : 'neutral'} dot={false}>{label('leadPriority', String(n))}</Badge>;
+}
+
 function LeadModal({ row, nomod, managers, onClose }: { row: LeadRow; nomod: boolean; managers: Person[]; onClose: () => void }) {
   const { t, label, fmt } = useI18n();
   const [stage, setStage] = useState<Stage>(row.stage);
@@ -274,6 +298,7 @@ function LeadModal({ row, nomod, managers, onClose }: { row: LeadRow; nomod: boo
   const save = useAction(() => api.patch(`/leads/${row.id}`, { ...(stageChanged ? { stage } : {}), ...(amChanged ? { accountManagerId: amId } : {}) }), { success: t('leads.saved'), onSuccess: onClose });
   const replied = useAction(() => api.post(`/leads/${row.id}/replied`, { text: reply.trim() || undefined }), { success: t('leads.saved'), onSuccess: onClose });
   const stop = useAction(() => api.post(`/leads/${row.id}/stop`, {}), { success: t('leads.stoppedOk'), onSuccess: onClose });
+  const noShow = useAction(() => api.post(`/leads/${row.id}/no-show`, {}), { success: t('leads.saved'), onSuccess: onClose });
   const answers = [
     row.sales && label('leadSales', row.sales), row.adSpend && label('leadAds', row.adSpend),
     ...(row.problem?.split(',').map((p) => label('leadProblem', p)) ?? []), row.startWhen && label('leadStart', row.startWhen),
@@ -283,7 +308,7 @@ function LeadModal({ row, nomod, managers, onClose }: { row: LeadRow; nomod: boo
     <div className="grid grid-cols-[7.5rem_1fr] gap-3 py-1.5 text-sm"><dt className="text-zinc-500">{k}</dt><dd className="min-w-0 break-words text-zinc-900">{v}</dd></div>
   );
   return (
-    <Modal open onClose={onClose} size="md" title={`${row.brand} · ${row.name}`}
+    <Modal open onClose={onClose} size="md" title={row.brand ? `${row.brand} · ${row.name}` : row.name}
       footer={<>
         <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
         <Button loading={save.isPending} disabled={!stageChanged && !amChanged} onClick={() => save.mutate(undefined)}>{t('common.save')}</Button>
@@ -292,12 +317,21 @@ function LeadModal({ row, nomod, managers, onClose }: { row: LeadRow; nomod: boo
         <dl className="divide-y divide-line rounded-xl border border-line px-4">
           {line('WhatsApp', <a href={`https://wa.me/${row.phone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" className="font-medium text-brand-700 hover:underline" dir="ltr">{row.phone}</a>)}
           {line('Email', <a href={`mailto:${row.email}`} className="text-brand-700 hover:underline" dir="ltr">{row.email}</a>)}
+          {row.callOk != null && line(t('leads.call'), row.callOk ? <span>{t('leads.callOk')}{row.callOkAt ? ` · ${fmt.dateTime(row.callOkAt)}` : ''}</span> : <b className="font-semibold text-rose-700">{t('leads.messagesOnly')}</b>)}
+          {row.priority != null && line(t('leads.priority'), <PriorityBadge n={row.priority} />)}
+          {row.emirate && line(t('leads.emirate'), label('emirate', row.emirate))}
+          {row.projectStage && line(t('leads.project'), <>
+            {label('leadProject', row.projectStage)}{row.offering ? ` · ${label('leadOffering', row.offering)}` : ''}
+            {row.saidSelling && <span className="block text-amber-700">{t('leads.saidSelling')}</span>}
+            {row.activity && <span className="mt-1 block whitespace-pre-line text-zinc-700">{row.activity}</span>}
+            {row.ready && <span className="mt-1 block text-zinc-600">{t('leads.ready', { list: row.ready.split(',').map((x) => label('leadReady', x)).join('، ') })}</span>}
+          </>)}
           {line(t('leads.answers'), <>
             {row.industry && <span>{label('leadInd', row.industry)}</span>}
             {row.incomplete && <span className="block text-amber-700">{t('leads.incomplete')}</span>}
             {answers.length > 0 && <span className="block text-zinc-600">{answers.join(' · ')}</span>}
             {row.link && <span className="block truncate" dir="ltr">{row.link}</span>}
-            {row.goal && <span className="mt-1 block whitespace-pre-line text-zinc-700">{t('leads.goal', { goal: row.goal })}</span>}
+            {row.goal && <span className="mt-1 block whitespace-pre-line text-zinc-700">{t(row.projectStage ? 'leads.need' : 'leads.goal', { goal: row.goal })}</span>}
             {row.message && <span className="mt-1 block whitespace-pre-line text-zinc-700">{row.message}</span>}
           </>)}
           {row.source && line(t('leads.from', { source: '' }).replace(/[:：]\s*$/, ''), <span dir="ltr">{row.source}</span>)}
@@ -335,6 +369,7 @@ function LeadModal({ row, nomod, managers, onClose }: { row: LeadRow; nomod: boo
         ) : (
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" size="sm" onClick={() => setReplyOpen(true)}>{t('leads.markReplied')}</Button>
+            {row.canNoShow && <Button variant="secondary" size="sm" loading={noShow.isPending} onClick={() => noShow.mutate(undefined)}>{t(row.noShows ? 'leads.noShowAgain' : 'leads.noShow')}</Button>}
             {row.followUpActive && <Button variant="secondary" size="sm" loading={stop.isPending} onClick={() => stop.mutate(undefined)}>{t('leads.stop')}</Button>}
             {row.requestId && <Link to={`/requests/${row.requestId}`} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-brand-700 hover:bg-brand-50"><ExternalLink className="size-3.5" />{t('leads.openRequest')}</Link>}
           </div>
@@ -375,11 +410,13 @@ export function LeadsPage() {
                     <button type="button" onClick={() => setOpenId(r.id)} className="flex w-full items-start gap-3 px-5 py-4 text-start transition hover:bg-zinc-50 sm:px-6">
                       <div className="min-w-0 flex-1">
                         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-zinc-900">
-                          <span className="font-semibold">{r.brand}</span>
-                          <span className="text-zinc-500">{r.name}</span>
+                          {r.brand && <span className="font-semibold">{r.brand}</span>}
+                          <span className={r.brand ? 'text-zinc-500' : 'font-semibold'}>{r.name}</span>
+                          {r.callOk === false && <Badge tone="red" dot={false}>{t('leads.messagesOnly')}</Badge>}
                           <span className="text-xs text-zinc-400">· {fmt.dateTime(r.createdAt)}</span>
                         </p>
                         <p className="mt-1 text-xs text-zinc-500">
+                          {r.emirate ? `${label('emirate', r.emirate)} · ` : ''}
                           {r.industry ? `${label('leadInd', r.industry)} · ` : ''}
                           {r.source ? `${t('leads.from', { source: r.source })} · ` : ''}
                           {r.accountManager ? t('leads.am', { name: r.accountManager.name }) : t('leads.noAm')}
@@ -394,8 +431,10 @@ export function LeadsPage() {
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-1.5">
                         <StatusBadge group="leadStage" value={r.stage} />
+                        {r.priority != null && <PriorityBadge n={r.priority} />}
                         {r.incomplete && <Badge tone="amber" dot={false}>{t('leads.incomplete')}</Badge>}
-                        <Badge tone={r.temperature === 'HOT' ? 'red' : r.temperature === 'WARM' ? 'amber' : 'blue'} dot={false}>{label('leadTemp', r.temperature)} · {t('leads.score', { score: r.score })}</Badge>
+                        {r.noShows > 0 && <Badge tone="neutral" dot={false}>{t('leads.noShows', { n: r.noShows })}</Badge>}
+                        {!r.projectStage && <Badge tone={r.temperature === 'HOT' ? 'red' : r.temperature === 'WARM' ? 'amber' : 'blue'} dot={false}>{label('leadTemp', r.temperature)} · {t('leads.score', { score: r.score })}</Badge>}
                       </div>
                     </button>
                   </li>

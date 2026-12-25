@@ -1,10 +1,11 @@
 // leadsRouter -> /api/leads   the website leads (client machine) for the people who follow them up
-//   GET   /               the list (newest first, by stage), each with its messages and what goes out next,
+//   GET   /               the list (by priority, then newest first; by stage), each with its messages and what goes out next,
 //                         the numbers by stage, and which message settings are still missing
 //   PATCH /:id            { stage?, accountManagerId? }: moving a lead off NEW stops its follow-ups; the account manager who
 //                         took the lead (they are told, and get the client too while it is still a LEAD)
 //   POST  /:id/replied    { text? }: they answered by email or phone; stops the follow-ups (WhatsApp replies come by themselves)
 //   POST  /:id/stop       stop the follow-ups without a reply
+//   POST  /:id/no-show    they did not come to the meeting: a new booking link once, DEFERRED the second time
 //   POST  /:id/offer      { items:[{serviceId,qty}] }: after the meeting: order + 50% invoice + Nomod link, sent by email/WhatsApp
 //   POST  /:id/portal-link  paid lead: a fresh "choose your password" link (the first one lasts 7 days)
 //   GET   /audience         the weekly Meta audience of leads who never replied: settings, last upload, people now
@@ -23,10 +24,12 @@ import { ctxOf } from '../lib/context';
 import { whatsappConfigured } from '../integrations/whatsapp';
 import { nomodEnabled } from '../integrations/nomod';
 import { notify } from '../services/notifications';
-import { DEFER_AFTER, FOLLOW_UPS, emailConfigured, markReplied, stopFollowUps } from '../services/leadMachine';
+import { DEFER_AFTER, FOLLOW_UPS, emailConfigured, markNoShow, markReplied, stopFollowUps } from '../services/leadMachine';
 import { createOffer, OFFER_STAGES, resendPortalLink } from '../services/leadOffer';
 import { audienceStatus, runLeadAudience } from '../services/leadAudience';
-import { splitTotal } from '../services/orderPricing';
+import { splitTotal, type Line } from '../services/orderPricing';
+import { addToWaiting, fullAmong } from '../services/serviceWaiting';
+import { orderLineSchema } from './catalog';
 import { temperature } from './leads';
 
 export const leadsRouter = Router();
@@ -87,7 +90,7 @@ leadsRouter.get('/', asyncHandler(async (req, res) => {
   const days = FUNNEL_DAYS.find((d) => String(d) === req.query.days) ?? 90;
   const [rows, total, byStage, fun] = await Promise.all([
     prisma.lead.findMany({
-      where, orderBy: { createdAt: 'desc' }, skip: p.skip, take: p.take,
+      where, orderBy: [{ priority: { sort: 'asc', nulls: 'last' } }, { createdAt: 'desc' }], skip: p.skip, take: p.take,
       include: { messages: { orderBy: { createdAt: 'asc' }, select: { step: true, channel: true, status: true, reason: true, createdAt: true } } },
     }),
     prisma.lead.count({ where }),
@@ -97,7 +100,7 @@ leadsRouter.get('/', asyncHandler(async (req, res) => {
   const orderIds = rows.map((r) => r.orderId).filter((x): x is string => !!x);
   const invoiceIds = rows.map((r) => r.invoiceId).filter((x): x is string => !!x);
   const [orders, invoices] = await Promise.all([
-    prisma.serviceOrder.findMany({ where: { id: { in: orderIds } }, select: { id: true, number: true, items: true, total: true, status: true, depositLink: true, depositPaidAt: true } }),
+    prisma.serviceOrder.findMany({ where: { id: { in: orderIds } }, select: { id: true, number: true, items: true, total: true, status: true, depositLink: true, depositPaidAt: true, expiresAt: true } }),
     prisma.invoice.findMany({ where: { id: { in: invoiceIds } }, select: { id: true, invoiceNumber: true, status: true } }),
   ]);
   const orderById = new Map(orders.map((o) => [o.id, o]));
@@ -105,11 +108,12 @@ leadsRouter.get('/', asyncHandler(async (req, res) => {
   const offerOfRow = (orderId: string | null, invoiceId: string | null) => {
     const o = orderId ? orderById.get(orderId) : undefined;
     if (!o) return null;
-    let items: { serviceId: string; name: string; nameAr: string | null; qty: number; price: number }[] = [];
+    let items: Line[] = [];
     try { items = JSON.parse(o.items); } catch { /* keep empty */ }
     const inv = invoiceId ? invoiceById.get(invoiceId) : undefined;
     return { orderId: o.id, number: o.number, status: o.status, total: o.total, deposit: splitTotal(o.total).deposit, hasPayLink: !!o.depositLink, depositPaidAt: o.depositPaidAt,
-      items: items.map((i) => ({ serviceId: i.serviceId, name: i.name, nameAr: i.nameAr, qty: i.qty, price: i.price })),
+      items: items.map((i) => ({ serviceId: i.serviceId, name: i.name, nameAr: i.nameAr, qty: i.qty, price: i.price, adSpend: i.adSpend ?? null, outside: !!i.outside, salesShare: i.salesShare ?? null })),
+      expiresAt: o.expiresAt,
       invoice: inv ? { id: inv.id, number: inv.invoiceNumber, status: inv.status } : null };
   };
   const ams = await prisma.user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.accountManagerId).filter((x): x is string => !!x))] } }, select: { id: true, name: true } });
@@ -128,6 +132,8 @@ leadsRouter.get('/', asyncHandler(async (req, res) => {
         id: l.id, name: l.name, brand: l.brand, email: l.email, phone: l.phone, industry: l.industry, locale: l.locale,
         score: l.score, temperature: temperature(l.score), stage: l.stage, stageChangedAt: l.stageChangedAt, createdAt: l.createdAt,
         link: l.link, sales: l.sales, adSpend: l.adSpend, problem: l.problem, startWhen: l.startWhen, goal: l.goal, decision: l.decision, message: l.message,
+        priority: l.priority, emirate: l.emirate, callOk: l.callOk, callOkAt: l.callOkAt, projectStage: l.projectStage, offering: l.offering, activity: l.activity, ready: l.ready, saidSelling: l.saidSelling, noShows: l.noShows,
+        canNoShow: l.stage === 'BOOKED' && (!l.meetingAt || l.meetingAt.getTime() < now),
         // stopped after screen 1 of the diagnosis (a service order has no more screens)
         incomplete: !l.step2At && l.needs.includes('DIAGNOSE'),
         source: [l.utmSource, l.utmCampaign, l.utmContent].filter(Boolean).join(' / ') || null,
@@ -183,9 +189,10 @@ leadsRouter.patch('/:id', asyncHandler(async (req, res) => {
     await prisma.$transaction([
       prisma.lead.update({ where: { id: lead.id }, data: { accountManagerId } }),
       prisma.client.updateMany({ where: { id: lead.clientId, status: 'LEAD' }, data: { accountManagerId } }),
+      ...(lead.requestId ? [prisma.request.updateMany({ where: { id: lead.requestId }, data: { assignedToId: accountManagerId } })] : []),
     ]);
     await audit(ctxOf(req), 'LEAD_ASSIGNED', 'client', lead.clientId, { leadId: lead.id, from: lead.accountManagerId, to: accountManagerId }, { clientId: lead.clientId });
-    if (lead.requestId) await notify([accountManagerId], { type: 'LEAD_ASSIGNED', entity: 'request', entityId: lead.requestId, data: { brand: lead.brand, by: req.user!.name } }, req.user!.id);
+    if (lead.requestId) await notify([accountManagerId], { type: 'LEAD_ASSIGNED', entity: 'request', entityId: lead.requestId, data: { brand: lead.brand || lead.name, by: req.user!.name } }, req.user!.id);
   }
   if (stage && stage !== lead.stage) {
     const now = new Date();
@@ -205,6 +212,14 @@ leadsRouter.post('/:id/replied', asyncHandler(async (req, res) => {
   res.json({ ok: true });
 }));
 
+leadsRouter.post('/:id/no-show', asyncHandler(async (req, res) => {
+  const lead = await findLead(req);
+  if (lead.stage !== 'BOOKED' || (lead.meetingAt && lead.meetingAt > new Date())) throw Errors.conflict('INVALID_STATE', 'There is no past meeting on this lead.');
+  const l = await markNoShow(lead);
+  await audit(ctxOf(req), 'LEAD_NO_SHOW', 'client', lead.clientId, { leadId: lead.id, times: l.noShows }, { clientId: lead.clientId });
+  res.json({ ok: true, noShows: l.noShows, stage: l.stage });
+}));
+
 leadsRouter.post('/:id/stop', asyncHandler(async (req, res) => {
   const lead = await findLead(req);
   await stopFollowUps(lead.id, 'STAFF');
@@ -212,14 +227,22 @@ leadsRouter.post('/:id/stop', asyncHandler(async (req, res) => {
 }));
 
 const offerSchema = z.object({
-  items: z.array(z.object({ serviceId: z.string().min(1).max(64), qty: z.number().int().min(1).max(100) }).strict()).min(1).max(30),
+  items: z.array(orderLineSchema).min(1).max(30),
+  validDays: z.number().int().min(1).max(60).optional(),
 }).strict();
 
 leadsRouter.post('/:id/offer', asyncHandler(async (req, res) => {
   const lead = await findLead(req);
-  const { items } = parse(offerSchema, req.body);
+  const { items, validDays } = parse(offerSchema, req.body);
   const ctx = ctxOf(req);
-  const r = await createOffer(ctx.user, lead, items);
+  // a full service: no offer and no payment link, the lead goes on its waiting list
+  const full = await fullAmong(items.map((i) => i.serviceId));
+  if (full.length) {
+    await addToWaiting(lead.clientId, full.map((f) => f.id), lead.id);
+    await audit(ctx, 'LEAD_WAITLISTED', 'client', lead.clientId, { leadId: lead.id, services: full.map((f) => f.name) }, { clientId: lead.clientId });
+    return void res.json({ waitlisted: full });
+  }
+  const r = await createOffer(ctx.user, lead, items, new Date(), validDays);
   await audit(ctx, 'LEAD_OFFER_SENT', 'service_order', r.order.id, { leadId: lead.id, number: r.order.number, total: r.order.total, invoice: r.invoice.invoiceNumber }, { clientId: lead.clientId });
   res.status(201).json({ ok: true, order: { id: r.order.id, number: r.order.number, total: r.order.total, hasPayLink: !!r.order.depositLink }, invoice: { id: r.invoice.id, number: r.invoice.invoiceNumber } });
 }));

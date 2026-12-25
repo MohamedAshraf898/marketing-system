@@ -79,8 +79,10 @@ export const WEBSITE_USER_EMAIL = 'website-form@system.ogoperation.local';
 export async function websiteUser(): Promise<string> {
   const found = await prisma.user.findUnique({ where: { email: WEBSITE_USER_EMAIL }, select: { id: true } });
   if (found) return found.id;
-  const created = await prisma.user.create({
-    data: {
+  // upsert: two first visitors at the same moment
+  const created = await prisma.user.upsert({
+    where: { email: WEBSITE_USER_EMAIL }, update: {},
+    create: {
       name: 'Website form', email: WEBSITE_USER_EMAIL, role: 'TEAM', status: 'INACTIVE', trackAttendance: false,
       passwordHash: await hashPassword(crypto.randomBytes(32).toString('base64url') + 'Aa1!'),
     },

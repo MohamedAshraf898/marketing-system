@@ -19,7 +19,8 @@ import { apiUrl, emailConfigured, sendStep, stopFollowUps } from './leadMachine'
 import type { OfferLine } from './leadCopy';
 import { notify } from './notifications';
 import { createDefaultChecklist, syncOnboardingStatus } from './onboarding';
-import { splitTotal, unitPrice } from './orderPricing';
+import { buildLines, OFFER_DAYS, parseLines, splitTotal, type LineInput } from './orderPricing';
+import { fullInOrder } from './serviceWaiting';
 import { round2 } from './projects';
 
 const HOUR = 3600_000;
@@ -27,21 +28,17 @@ const DAY = 24 * HOUR;
 export const REMIND_AFTER = 1 * DAY;
 const REMIND_UNTIL = 14 * DAY; // an offer older than this gets no reminder (the account manager follows it up)
 export const SET_PASSWORD_TTL = 7 * DAY;
-const INVOICE_DUE = 3 * DAY;
 
 export const payUrl = (l: Pick<Lead, 'token'>) => `${apiUrl()}/api/m/pay/${encodeURIComponent(l.token)}`;
 export const tokenHash = (token: string) => crypto.createHmac('sha256', config.sessionSecret).update(`user-token:${token}`).digest('hex');
 
-interface Line { serviceId: string; name: string; nameAr: string | null; price: number; qty: number; workType: string | null; templateId: string | null }
-const parseLines = (raw: string): Line[] => { try { const v: unknown = JSON.parse(raw); return Array.isArray(v) ? (v as Line[]) : []; } catch { return []; } };
-
 /** What the messages show: the order's lines in the lead's language, the total, the deposit and our pay link. */
-export function offerOf(lead: Pick<Lead, 'token' | 'locale'>, order: Pick<ServiceOrder, 'items' | 'total' | 'depositLink'>) {
+export function offerOf(lead: Pick<Lead, 'token' | 'locale'>, order: Pick<ServiceOrder, 'items' | 'total' | 'depositLink' | 'expiresAt'>) {
   const lines: OfferLine[] = parseLines(order.items).map((l) => ({
     name: `${(lead.locale === 'ar' && l.nameAr) || l.name}${l.qty > 1 ? ` × ${l.qty}` : ''}`,
-    amount: round2(l.price * l.qty),
+    amount: round2(l.price * l.qty), days: l.deliveryDays ?? null, share: l.salesShare ?? null,
   }));
-  return { lines, total: order.total, deposit: splitTotal(order.total).deposit, payUrl: order.depositLink ? payUrl(lead) : null };
+  return { lines, total: order.total, deposit: splitTotal(order.total).deposit, expiresAt: order.expiresAt, payUrl: order.depositLink ? payUrl(lead) : null };
 }
 
 /** Staff the lead's news goes to: its account manager, the administrators and the operations managers. */
@@ -56,23 +53,13 @@ export const OFFER_STAGES = ['NEW', 'BOOKED', 'MET', 'INVOICED', 'NO_REPLY', 'DE
  * Builds and sends the offer. A newer offer replaces an unpaid one (its order and invoice are cancelled, and its
  * messages can go again). Returns the lead and the order.
  */
-export async function createOffer(actor: { id: string }, lead: Lead, items: { serviceId: string; qty: number }[], now = new Date()) {
+export async function createOffer(actor: { id: string }, lead: Lead, items: LineInput[], now = new Date(), validDays = OFFER_DAYS) {
   if (lead.paidAt || !(OFFER_STAGES as readonly string[]).includes(lead.stage)) throw Errors.conflict('INVALID_STATE', 'This lead cannot get an offer now.');
-  const ids = [...new Set(items.map((i) => i.serviceId))];
-  const menu = await prisma.serviceItem.findMany({ where: { id: { in: ids }, active: true } });
-  const byId = new Map(menu.map((m) => [m.id, m]));
-  const qty = new Map<string, number>();
-  for (const i of items) {
-    if (!byId.has(i.serviceId)) throw Errors.validation({ items: 'unknown_service' });
-    qty.set(i.serviceId, Math.min(100, (qty.get(i.serviceId) ?? 0) + i.qty));
-  }
-  const lines: Line[] = ids.map((id) => {
-    const m = byId.get(id)!;
-    return { serviceId: m.id, name: m.name, nameAr: m.nameAr, price: unitPrice(m), qty: qty.get(id)!, workType: m.workType, templateId: m.templateId };
-  });
-  const total = round2(lines.reduce((s, l) => s + l.price * l.qty, 0));
-  if (total <= 0) throw Errors.validation({ items: 'zero_total' });
+  const menu = await prisma.serviceItem.findMany({ where: { id: { in: items.map((i) => i.serviceId) }, active: true } });
+  const { lines, total } = buildLines(menu, items);
+  if (menu.some((m) => m.fullAt)) throw Errors.conflict('SERVICE_FULL', 'A service in this offer is full.');
   const { deposit } = splitTotal(total);
+  const expiresAt = new Date(now.getTime() + validDays * DAY);
 
   // an earlier unpaid offer is replaced
   if (lead.orderId) {
@@ -86,12 +73,12 @@ export async function createOffer(actor: { id: string }, lead: Lead, items: { se
   }
 
   const order = await prisma.serviceOrder.create({
-    data: { clientId: lead.clientId, createdById: actor.id, items: JSON.stringify(lines), total, notes: `Website lead offer: ${lead.brand}`, status: 'AWAITING_DEPOSIT' },
+    data: { clientId: lead.clientId, createdById: actor.id, items: JSON.stringify(lines), total, notes: `Website lead offer: ${lead.brand || lead.name}`, status: 'AWAITING_DEPOSIT', expiresAt },
   });
   const invoice = await createWithNumber('invoice', (invoiceNumber) =>
     prisma.invoice.create({
       data: {
-        clientId: lead.clientId, invoiceNumber, issueDate: now, dueDate: new Date(now.getTime() + INVOICE_DUE),
+        clientId: lead.clientId, invoiceNumber, issueDate: now, dueDate: expiresAt,
         amount: deposit, tax: 0, total: deposit, status: 'SENT', visibleToClient: true, createdById: actor.id,
         description: `First payment (50%) - order #${order.number}`, notes: `Website lead ${lead.id}`,
       },
@@ -102,10 +89,10 @@ export async function createOffer(actor: { id: string }, lead: Lead, items: { se
   if (nomodEnabled()) {
     try {
       const link = await createPaymentLink({
-        title: `${lead.brand} - #${order.number}`,
+        title: `${lead.brand || lead.name} - #${order.number}`,
         itemName: `Order #${order.number} - first payment (50%)`,
         amount: deposit,
-        note: lead.brand,
+        note: lead.brand || lead.name,
         successUrl: `${payUrl(lead)}?done=1`,
         failureUrl: `${payUrl(lead)}?failed=1`,
       });
@@ -133,7 +120,7 @@ export async function runOfferReminders(now = new Date()): Promise<number> {
   if (h < 10 || h >= 21 || (!emailConfigured() && !whatsappConfigured())) return 0;
   const leads = await prisma.lead.findMany({
     where: {
-      stage: 'INVOICED', paidAt: null, optedOutAt: null, orderId: { not: null },
+      stage: 'INVOICED', paidAt: null, optedOutAt: null, client: { paymentStatus: 'UNPAID' }, orderId: { not: null },
       offerSentAt: { lte: new Date(now.getTime() - REMIND_AFTER), gte: new Date(now.getTime() - REMIND_UNTIL) },
       messages: { none: { step: 'INVOICE_REMINDER' } },
     },
@@ -142,7 +129,7 @@ export async function runOfferReminders(now = new Date()): Promise<number> {
   let sent = 0;
   for (const l of leads) {
     const order = await prisma.serviceOrder.findUnique({ where: { id: l.orderId! } });
-    if (!order || order.status !== 'AWAITING_DEPOSIT') continue;
+    if (!order || order.status !== 'AWAITING_DEPOSIT' || (order.expiresAt && order.expiresAt < now) || (await fullInOrder(order)).length) continue;
     await sendStep(l, 'INVOICE_REMINDER', now, { offer: offerOf(l, order) });
     sent++;
   }
@@ -207,7 +194,7 @@ export async function onDepositPaid(orderId: string, now = new Date()): Promise<
     if (userId) await prisma.lead.update({ where: { id: lead.id }, data: { portalUserId: userId } });
     const portalUrl = userId ? await issueSetPasswordLink(userId, now) : null;
 
-    await notify(await leadStaff(lead), { type: 'LEAD_PAID', entity: 'client', entityId: lead.clientId, data: { brand: lead.brand } }, '');
+    await notify(await leadStaff(lead), { type: 'LEAD_PAID', entity: 'client', entityId: lead.clientId, data: { brand: lead.brand || lead.name } }, '');
     await sendStep({ ...lead, paidAt: now }, 'PORTAL', now, { portalUrl });
   } catch (err) {
     console.error('[leads] after-payment step failed', (err as Error)?.message ?? 'error');

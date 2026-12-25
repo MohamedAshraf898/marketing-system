@@ -27,13 +27,13 @@ const TONE: Record<Status, Tone> = { AWAITING_DEPOSIT: 'amber', DEPOSIT_PAID: 'b
 
 export interface ServiceOrderRow {
   id: string; number: number; clientId: string; client: { id: string; companyName: string };
-  items: Array<{ serviceId: string; name: string; nameAr: string | null; price: number; qty: number }>;
+  items: Array<{ serviceId: string; name: string; nameAr: string | null; price: number; qty: number; deliveryDays: number | null; adSpend: number | null; outside: boolean; salesShare: number | null }>;
   total: number; deposit: number; balance: number; notes: string | null; status: Status;
   depositPaidAt: string | null; depositRef: string | null; depositLink: string | null;
   balancePaidAt: string | null; balanceRef: string | null; balanceLink: string | null;
   createdBy: { id: string; name: string } | null; confirmedBy: { id: string; name: string } | null; confirmedAt: string | null;
   tasks: Array<{ id: string; title: string; status: string }>;
-  createdAt: string; paymentMode: 'nomod' | 'manual';
+  expiresAt: string | null; createdAt: string; paymentMode: 'nomod' | 'manual';
   permissions: { canPayDeposit: boolean; canPayBalance: boolean; canMarkDepositPaid: boolean; canMarkBalancePaid: boolean; canConfirm: boolean; canCancel: boolean };
 }
 interface ListResponse { items: ServiceOrderRow[]; meta: Meta; awaitingConfirmation: number | null; canManage: boolean; paymentMode: 'nomod' | 'manual' }
@@ -78,6 +78,16 @@ function MarkPaidModal({ o, part, onClose }: { o: ServiceOrderRow; part: Part; o
   );
 }
 
+/** What the price was worked out from, and the delivery time. */
+function LineNote({ l }: { l: ServiceOrderRow['items'][number] }) {
+  const { t, fmt } = useI18n();
+  const parts = [
+    l.outside && t('svc.note.outside'), l.adSpend != null && t('svc.note.adSpend', { amount: fmt.money(l.adSpend) }),
+    l.salesShare != null && t('svc.note.salesShare', { pct: fmt.number(l.salesShare) }), l.deliveryDays && t('svc.deliveryDays', { n: fmt.number(l.deliveryDays) }),
+  ].filter(Boolean);
+  return parts.length ? <span className="block text-xs text-zinc-500">{parts.join(' · ')}</span> : null;
+}
+
 function OrderCard({ o, highlight, staff }: { o: ServiceOrderRow; highlight: boolean; staff: boolean }) {
   const { t, fmt, label } = useI18n();
   const nameOf = useItemName();
@@ -98,6 +108,7 @@ function OrderCard({ o, highlight, staff }: { o: ServiceOrderRow; highlight: boo
             <Badge tone={TONE[o.status]}>{label('serviceOrderStatus', o.status)}</Badge>
           </p>
           <p className="mt-0.5 text-xs text-zinc-500">{t('svc.placedBy', { name: o.createdBy?.name ?? '—', when: fmt.dateTime(o.createdAt) })}</p>
+          {o.expiresAt && o.status === 'AWAITING_DEPOSIT' && <p className={new Date(o.expiresAt) < new Date() ? 'text-xs font-medium text-rose-600' : 'text-xs text-zinc-500'}>{t(new Date(o.expiresAt) < new Date() ? 'svc.expiredOn' : 'svc.validUntil', { when: fmt.date(o.expiresAt) })}</p>}
           {o.confirmedBy && o.confirmedAt && <p className="text-xs text-zinc-500">{t('svc.confirmedBy', { name: o.confirmedBy.name, when: fmt.dateTime(o.confirmedAt) })}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
@@ -108,7 +119,7 @@ function OrderCard({ o, highlight, staff }: { o: ServiceOrderRow; highlight: boo
       <ul className="mt-3 space-y-1 text-sm">
         {o.items.map((l) => (
           <li key={l.serviceId} className="flex justify-between gap-2">
-            <span className="truncate text-zinc-800">{nameOf(l)}</span>
+            <span className="min-w-0 text-zinc-800">{nameOf(l)}<LineNote l={l} /></span>
             <span className="shrink-0 text-zinc-600">{t('svc.lineTotal', { qty: l.qty, price: fmt.money(l.price) })} = {fmt.money(l.price * l.qty)}</span>
           </li>
         ))}

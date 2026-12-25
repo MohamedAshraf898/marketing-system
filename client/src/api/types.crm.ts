@@ -20,9 +20,11 @@ export interface OnboardingItemRow {
 
 export interface OnboardingProgress { total: number; done: number; percent: number; overdue: number }
 
-export interface OnboardingResponse { items: OnboardingItemRow[]; progress: OnboardingProgress; onboardingStatus: OnboardingStatus; meta: { total: number } }
+/** UNPAID, HALF or FULL, with how (LINK, BANK, OTHER) and when. */
+export interface PaymentInfo { paymentStatus: string; paymentMethod: string | null; paymentAt: string | null }
+export interface OnboardingResponse { payment: PaymentInfo; items: OnboardingItemRow[]; progress: OnboardingProgress; onboardingStatus: OnboardingStatus; meta: { total: number } }
 
-export interface OnboardingDashboardRow {
+export interface OnboardingDashboardRow extends PaymentInfo {
   id: string; companyName: string; name: string; status: Client['status']; onboardingStatus: OnboardingStatus; hasLogo: boolean;
   accountManager: { id: string; name: string } | null;
   progress: OnboardingProgress;
@@ -55,6 +57,7 @@ export interface ClientListItem extends Client { primaryContact?: { name: string
 
 export interface ClientDetail extends Client {
   summary: ClientSummary;
+  messagesOnly?: boolean; // from the website form: no calls
   primaryContact?: { id: string; name: string; jobTitle: string | null; email: string | null; phone: string | null } | null; // staff
   onboarding?: OnboardingProgress; // staff with full access
   access?: { fullAccess: boolean }; // staff

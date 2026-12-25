@@ -173,6 +173,9 @@ requestsRouter.patch(
     const otherFields = Object.keys(body).filter((k) => k !== 'status');
     if (otherFields.length) await audit(ctx, 'REQUEST_UPDATED', 'request', existing.id, { fields: otherFields, title: existing.title }, { clientId: existing.clientId });
     if (staffBody.assignedToId && staffBody.assignedToId !== existing.assignedToId) {
+      // a website lead shows the same person on both pages (once it is a client, the client's page decides)
+      const am = await prisma.user.count({ where: { id: staffBody.assignedToId, jobRoles: { has: 'ACCOUNT_MANAGER' } } });
+      if (am) await prisma.lead.updateMany({ where: { requestId: existing.id, paidAt: null }, data: { accountManagerId: staffBody.assignedToId } });
       await notify([staffBody.assignedToId], { type: 'REQUEST_ASSIGNED', entity: 'request', entityId: existing.id, data: { title: existing.title } }, ctx.user.id);
     }
     res.json({ item: updated });

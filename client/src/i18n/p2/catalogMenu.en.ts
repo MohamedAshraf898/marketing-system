@@ -120,4 +120,13 @@ export const catalogMenuEn = {
   'request.servicePrice': "Price",
   'request.serviceDelivery': "Delivery",
   'request.serviceHint': "Pick a service from the menu to see its price and delivery time",
+  'svc.tab.availability': 'Availability', 'svc.available': 'Available', 'svc.full': 'Full', 'svc.waitingList': 'Waiting list', 'svc.waitingDone': 'Got a time',
+  'svc.availabilityHint': 'When a service is full, no payment link is made, clients go on its waiting list, and sales, ads and management are told.',
+  'svc.fullNote': 'We are fully booked now. Leave your name and we will give you the first free time.', 'svc.joinWaiting': 'Join the waiting list', 'svc.waitlisted': 'Added to the waiting list: {names}',
+  'svc.from': 'From {price}', 'svc.over': '{pct}% of what is above {amount}', 'svc.outside': 'Outside Abu Dhabi +{amount}', 'svc.plusShare': '+ a share of sales',
+  'svc.opt.adSpend': 'Monthly ad spend', 'svc.opt.outside': 'Outside Abu Dhabi (+{amount})', 'svc.opt.price': 'Project price', 'svc.opt.salesShare': 'Share of sales (%)',
+  'svc.note.outside': 'Outside Abu Dhabi', 'svc.note.adSpend': 'Ad spend {amount}', 'svc.note.salesShare': '{pct}% of sales',
+  'svc.spendIncludedLabel': 'The price covers ad spend up to', 'svc.overPercentLabel': 'Percentage of what is above (%)', 'svc.outsideFeeLabel': 'Extra outside Abu Dhabi', 'svc.priceFromLabel': 'The final price depends on the project', 'svc.salesShareLabel': "Has a share of the client's sales",
+  'svc.validUntil': 'Open until {when}', 'svc.expiredOn': 'Expired on {when}',
+  'error.OFFER_EXPIRED': 'This offer has expired. Ask for a new one.', 'error.SERVICE_FULL': 'This service is full now. You are on its waiting list and get the first free time.', 'validation.below_min_spend': "The ad spend is below this service's minimum.",
 } as const;

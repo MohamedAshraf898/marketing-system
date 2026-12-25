@@ -26,6 +26,8 @@ Example value for the review: `?t=example&lang=ar`. When the landing page moves 
 | 8 | `og_invoice` | Utility | the offer after the diagnosis meeting (50% payment link) |
 | 9 | `og_invoice_reminder` | Utility | 24 hours later, still unpaid |
 | 10 | `og_portal` | Utility | the first payment arrived (portal + registration form) |
+| 11 | `og_meeting_reminder` | Utility | a day and an hour before the meeting |
+| 12 | `og_no_show` | Utility | the account manager marked that the lead did not come (once) |
 
 Payment button (`og_invoice`, `og_invoice_reminder`): type **Visit website**, URL type **Dynamic**:
 
@@ -190,6 +192,7 @@ We sent your portal link and the registration form to {{3}}. Your account manage
 | `WHATSAPP_PHONE_ID` | the number's Phone number ID (WhatsApp → API setup) | WhatsApp |
 | `WHATSAPP_APP_SECRET` (secret) | the Meta app's secret (replies are signed with it) | WhatsApp replies |
 | `WHATSAPP_VERIFY_TOKEN` (secret) | any long random text, typed again in the app's webhook settings | WhatsApp replies |
+| `LEAD_MEETING_REMINDERS` | `off` when Zoho Bookings sends its own reminders (else the client gets both) | meeting reminders |
 | `LEAD_VIDEO_URL` | Omar's 30-second video | welcome email |
 | `LEAD_STORIES` | JSON: `[{"industries":["BEAUTY"],"problems":["ADS_NOT_SELLING"],"ar":"…","en":"…"}]` (filters optional) | day 3 |
 | `LEAD_OBJECTION_VIDEO_URL` | Omar's one-minute video | day 7 |
@@ -203,3 +206,10 @@ Webhook (Meta app → WhatsApp → Configuration): callback URL `https://system.
 verify token = `WHATSAPP_VERIFY_TOKEN`, subscribe to **messages**.
 
 A step without what it needs is skipped and shown on the Website leads page; it is never sent half done.
+
+### 11. `og_meeting_reminder`
+Variables: `{{1}}` first name · `{{2}}` when (day and time, UAE). No button. Text: the MEETING_DAY text in `server/src/services/leadCopy.ts`.
+Needs the meeting time, which Zoho sends (docs/zoho-bookings.md).
+
+### 12. `og_no_show`
+Variable: `{{1}}` first name. Button: the booking page (Dynamic), like `og_welcome`. Text: NO_SHOW in `server/src/services/leadCopy.ts`.
