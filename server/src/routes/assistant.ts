@@ -31,8 +31,8 @@ const lastSchema = z.object({
 const id = z.string().max(40).nullable();
 const staffLastSchema = z.object({ topic: z.enum(TOPICS), q: lastSchema, clientId: id, personId: id, by: z.enum(['person', 'client']).nullable(), due: period.nullable(), pending: z.boolean().optional() }).strict();
 const question = z.string().trim().min(1).max(500);
-const askSchema = z.object({ question, last: lastSchema.nullish() }).strict();
-const staffAskSchema = z.object({ question, last: staffLastSchema.nullish() }).strict();
+const askSchema = z.object({ question, last: lastSchema.nullish(), full: z.boolean().optional() }).strict();
+const staffAskSchema = z.object({ question, last: staffLastSchema.nullish(), full: z.boolean().optional() }).strict();
 
 const limiter = rateLimit({
   windowMs: 60_000, limit: config.isTest ? 1000 : 30, standardHeaders: true, legacyHeaders: false,
@@ -53,7 +53,7 @@ assistantRouter.post('/', limiter, asyncHandler(async (req, res) => {
   if (scope.role !== 'CLIENT') {
     if (!mayAsk(req.user!)) throw Errors.forbidden();
     const ask = parse(staffAskSchema, req.body);
-    return void res.json(await staffAnswer(ask.question, req.user!, scope, ask.last));
+    return void res.json(await staffAnswer(ask.question, req.user!, scope, ask.last, ask.full));
   }
   if (!scope.clientId) throw Errors.forbidden();
   const body = parse(askSchema, req.body);
@@ -61,8 +61,8 @@ assistantRouter.post('/', limiter, asyncHandler(async (req, res) => {
   const query = understand(body.question, today, body.last);
   // a sum, today's date, what a word means: no record needed
   const known = fact(body.question, query.language);
-  const reply = known ? { understood: true, language: query.language, text: known.text, suggestions: starters(query.language).slice(0, 3) } : await answer(query, scope, scope.clientId, today);
+  const reply = known ? { understood: true, language: query.language, text: known.text, suggestions: starters(query.language).slice(0, 3) } : await answer(query, scope, scope.clientId, today, body.full);
   // questions it did not understand are kept, to teach it those words
-  if (!reply.understood) await prisma.assistantMiss.create({ data: { clientId: scope.clientId, question: body.question, language: reply.language } });
+  if (!reply.understood && !body.full) await prisma.assistantMiss.create({ data: { clientId: scope.clientId, question: body.question, language: reply.language } });
   res.json({ reply, query });
 }));

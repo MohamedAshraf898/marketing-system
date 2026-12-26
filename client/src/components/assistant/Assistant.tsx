@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, RotateCcw, SendHorizontal, Sparkles, X } from 'lucide-react';
+import { ChevronLeft, FileDown, RotateCcw, SendHorizontal, Sparkles, X } from 'lucide-react';
 import { api } from '@/api/client';
 import { useI18n } from '@/i18n';
+import { assistantAr } from '@/i18n/p2/assistant.ar';
+import { assistantEn } from '@/i18n/p2/assistant.en';
 import { errorText } from '@/i18n/errors';
 import { Spinner } from '@/components/ui/Feedback';
 import { cx } from '@/components/ui/cx';
+import { answerPdf, pdfName, saveFile } from './pdf';
 
 interface Reply {
   understood: boolean;
@@ -16,7 +19,7 @@ interface Reply {
   link?: { to: string; label: string };
   suggestions: string[];
 }
-type Item = { id: number; from: 'me'; text: string } | { id: number; from: 'assistant'; reply: Reply } | { id: number; from: 'error'; text: string };
+type Item = { id: number; from: 'me'; text: string } | { id: number; from: 'assistant'; reply: Reply; question: string; before: unknown } | { id: number; from: 'error'; text: string };
 
 /** Opens the box from elsewhere: window.dispatchEvent(new Event(OPEN_ASSISTANT)). */
 export const OPEN_ASSISTANT = 'og:assistant';
@@ -59,6 +62,21 @@ export function Assistant({ hideButtonOnPhone, staff }: { hideButtonOnPhone?: bo
   const add = (item: Omit<Extract<Item, { from: 'me' }>, 'id'> | Omit<Extract<Item, { from: 'assistant' }>, 'id'> | Omit<Extract<Item, { from: 'error' }>, 'id'>) =>
     setItems((l) => [...l, { ...item, id: nextId.current++ } as Item]);
 
+  /** The button under an answer. The whole list goes into the file, so the question is asked again without the short limit. */
+  const savePdf = async (question: string, before: unknown) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const { reply } = await api.post<{ reply: Reply }>('/assistant', { question, last: before, full: true });
+      const ar = reply.language === 'ar';
+      saveFile(await answerPdf({ language: reply.language, title: question, text: reply.text, table: reply.table, note: (ar ? assistantAr : assistantEn)[staff ? 'assistant.staff.note' : 'assistant.note'], date: new Intl.DateTimeFormat(ar ? 'ar-AE-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date()) }), pdfName(question, new Date().toLocaleDateString('en-CA')));
+    } catch (err) {
+      add({ from: 'error', text: errorText(t, err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const ask = async (question: string) => {
     const q = question.trim();
     if (!q || busy) return;
@@ -66,9 +84,10 @@ export function Assistant({ hideButtonOnPhone, staff }: { hideButtonOnPhone?: bo
     add({ from: 'me', text: q });
     setBusy(true);
     try {
-      const res = await api.post<{ reply: Reply; query: unknown }>('/assistant', { question: q, last: last.current });
+      const before = last.current;
+      const res = await api.post<{ reply: Reply; query: unknown }>('/assistant', { question: q, last: before });
       if (res.reply.understood) last.current = res.query;
-      add({ from: 'assistant', reply: res.reply });
+      add({ from: 'assistant', reply: res.reply, question: q, before });
     } catch (err) {
       add({ from: 'error', text: errorText(t, err) });
       setText((cur) => cur || q);
@@ -116,7 +135,7 @@ export function Assistant({ hideButtonOnPhone, staff }: { hideButtonOnPhone?: bo
                 <p key={m.id} className="w-fit max-w-[85%] rounded-2xl bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700">{m.text}</p>
               ) : (
                 <div key={m.id} className="space-y-2.5">
-                  <Answer reply={m.reply} onLink={() => setOpen(false)} />
+                  <Answer reply={m.reply} onLink={() => setOpen(false)} onPdf={m.reply.understood && (m.reply.table || m.reply.link) ? () => void savePdf(m.question, m.before) : undefined} disabled={busy} />
                   {i === items.length - 1 && <Suggestions list={m.reply.suggestions} onPick={ask} disabled={busy} />}
                 </div>
               ))}
@@ -156,7 +175,8 @@ function Suggestions({ list, onPick, disabled }: { list: string[]; onPick: (q: s
 }
 
 /** The answer follows the question's language, which may differ from the page's. */
-function Answer({ reply, onLink }: { reply: Reply; onLink: () => void }) {
+function Answer({ reply, onLink, onPdf, disabled }: { reply: Reply; onLink: () => void; onPdf?: () => void; disabled: boolean }) {
+  const { t } = useI18n();
   return (
     <div dir={reply.language === 'ar' ? 'rtl' : 'ltr'} className="w-full space-y-2.5 rounded-2xl border border-line bg-white px-3.5 py-3 text-sm leading-relaxed text-zinc-800">
       {reply.text.map((p, i) => <p key={i} className={cx(i === 0 && 'font-medium text-zinc-900')}>{p}</p>)}
@@ -170,7 +190,12 @@ function Answer({ reply, onLink }: { reply: Reply; onLink: () => void }) {
           </table>
         </div>
       )}
-      {reply.link && <Link to={reply.link.to} onClick={onLink} className="inline-flex min-h-9 items-center gap-1 text-[13px] font-semibold text-brand-700 hover:underline">{reply.link.label}<ChevronLeft className="size-4 ltr:rotate-180" /></Link>}
+      {(reply.link || onPdf) && (
+        <div className="flex flex-wrap items-center gap-x-5">
+          {reply.link && <Link to={reply.link.to} onClick={onLink} className="inline-flex min-h-9 items-center gap-1 text-[13px] font-semibold text-brand-700 hover:underline">{reply.link.label}<ChevronLeft className="size-4 ltr:rotate-180" /></Link>}
+          {onPdf && <button onClick={onPdf} disabled={disabled} className="inline-flex min-h-9 items-center gap-1.5 text-[13px] font-semibold text-brand-700 hover:underline disabled:opacity-50"><FileDown className="size-4" />{t('assistant.pdf')}</button>}
+        </div>
+      )}
     </div>
   );
 }

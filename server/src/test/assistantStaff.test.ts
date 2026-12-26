@@ -1,9 +1,12 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { prisma } from '../db';
 import { fromFranco, soundsLike } from '../services/assistant/franco';
 import { calculate, fact } from '../services/assistant/knowledge';
 import { STAFF_EXAMPLES } from '../services/assistant/staffExamples';
 import { understandStaff } from '../services/assistant/staffUnderstand';
+import { understand } from '../services/assistant/understand';
 import { buildWorld, loginAs, type Agent, type World } from './helpers';
 
 // OG Agent for the team: what it understands (no database), then who may learn what.
@@ -13,8 +16,17 @@ const PEOPLE = ['Sara Hassan', 'عمر خالد', 'Laila Mansour', 'Hana Samir',
 const CLIENTS = [{ id: 'L', name: 'Lumen Coffee Roasters', more: 'Nadia Farouk' }, { id: 'A', name: 'شركة الأفق', more: 'منى السيد' }];
 const read = (s: string, last?: Parameters<typeof understandStaff>[4]) => understandStaff(s, T, PEOPLE, CLIENTS, last);
 
+describe('the thousand questions (test/questions)', () => {
+  // one line per meaning; teaching new sentences must not lose the old ones
+  it.each([['client', (s: string) => understand(s, T).kind as string], ['staff', (s: string) => read(s).topic as string]] as const)('%s', (name, meaning) => {
+    const all = readFileSync(join(__dirname, 'questions', `${name}.txt`), 'utf8').split('\n').filter(Boolean)
+      .flatMap((l) => l.slice(l.indexOf(': ') + 2).split('|').map((s) => [s, l.slice(0, l.indexOf(': ')).replace('mine', 'tasks')]));
+    const wrong = all.filter(([s, k]) => meaning(s) !== k);
+    expect(wrong.length / all.length, wrong.map((x) => x.join(' ≠ ')).join('\n')).toBeLessThan(0.025);
+  });
+});
+
 describe('understanding the team', () => {
-  // none of these sentences is in staffExamples.ts
   it.each([
     ["meen met2a5ar fel taskat", 'tasks'], ["meen gheyab elnaharda", 'attendance'], ["fe leads gdeda", 'leads'], ["kam 3ameel 3andena", 'clients'],
     ["meen lesa madafa3sh", 'invoices'], ["sarafna kam 3al e3lanat elshahr da", 'figures'], ["warini fawateer lumen", 'invoices'], ["sara 3andaha eh bokra", 'tasks'],
@@ -165,6 +177,18 @@ describe('answers to the team', () => {
     const r = await ask(am, 'والمتأخر؟', query);
     expect(all(r)).not.toMatch(/Beta|SECRET|7,654/);
     expect((await am.post('/api/assistant').send({ question: 'x', last: { ...query, extra: 1 } })).status).toBe(400);
+  });
+
+  it('puts the whole list in a saved file, within the same permissions', async () => {
+    await prisma.task.createMany({ data: Array.from({ length: 14 }, (_, i) => ({ title: `Extra ${i}`, clientId: w.clientB.id, createdById: w.admin.id })) });
+    const save = async (a: Agent, question: string) => (await a.post('/api/assistant').send({ question, full: true })).body;
+    expect((await ask(admin, 'كل التاسكات المفتوحة')).reply.table!.rows).toHaveLength(10);
+    const { reply } = await save(admin, 'كل التاسكات المفتوحة');
+    expect(reply.table.rows.length).toBeGreaterThan(14);
+    expect(reply.text.join(' ')).not.toContain('هذه أول');
+    expect(JSON.stringify(await save(am, 'كل التاسكات المفتوحة'))).not.toMatch(/Extra|Beta|SECRET/);
+    expect((await save(ops, 'مين لسه مدفعش')).reply.text[0]).toContain(REFUSED);
+    await prisma.task.deleteMany({ where: { title: { startsWith: 'Extra ' } } });
   });
 
   it('only reads: it says so when asked to change something', async () => {

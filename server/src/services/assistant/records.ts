@@ -8,7 +8,7 @@ import { loadProjectStats, progressOf, sortMilestonesForNext } from '../projects
 import { nearlySame, normalize, stem, WORD_CONCEPTS, type Kind, type Query } from './understand';
 
 export interface Out { text: string[]; table?: { head: string[]; rows: string[][] }; link?: { to: string; label: string } }
-export interface RecordCtx {
+export interface RecordCtx { most: (n: number) => number;
   scope: Scope; clientId: string; today: string; q: Query;
   L: (ar: string, en: string) => string;
   date: (d: Date | null | undefined, year?: boolean) => string;
@@ -102,7 +102,7 @@ export async function findByName(c: RecordCtx, strong = false): Promise<Out | nu
   if (!hits.length) return null;
   if (hits.length === 1) return hits[0].show();
   if (hits.length > 12) return null;
-  return { text: [L(`وجدت ${hits.length} نتائج مطابقة:`, `I found ${hits.length} matches:`)], table: { head: [L('الاسم', 'Name'), L('النوع', 'Type'), L('الحالة', 'Status'), L('التاريخ', 'Date')], rows: hits.slice(0, 8).map((h) => [h.name, ...h.row()]) } };
+  return { text: [L(`وجدت ${hits.length} نتائج مطابقة:`, `I found ${hits.length} matches:`)], table: { head: [L('الاسم', 'Name'), L('النوع', 'Type'), L('الحالة', 'Status'), L('التاريخ', 'Date')], rows: hits.slice(0, c.most(8)).map((h) => [h.name, ...h.row()]) } };
 }
 
 const dueLine = (c: RecordCtx, due: Date | null) => !due ? c.L('لم يُحدَّد موعد التسليم بعد. يستطيع مدير حسابك تأكيده لك.', 'No delivery date is set yet. Your account manager can confirm it.')
@@ -116,7 +116,7 @@ async function oneProject(c: RecordCtx, p: { id: string; name: string; status: P
     text: [L(`مشروع «${p.name}»: ${label(c, 'project', p.status)}، ونسبة الإنجاز ${progressOf(stats.get(p.id)!, p.status)}%.`, `Project "${p.name}": ${label(c, 'project', p.status).toLowerCase()}, ${progressOf(stats.get(p.id)!, p.status)}% done.`),
       p.status === 'COMPLETED' ? L(`اكتمل في ${c.date(p.completedAt)}.`, `Completed on ${c.date(p.completedAt)}.`) : dueLine(c, p.dueDate),
       ...(next ? [L(`المرحلة التالية: ${next.title}${next.dueDate ? ` (${c.date(next.dueDate)})` : ''}.`, `Next stage: ${next.title}${next.dueDate ? ` (${c.date(next.dueDate)})` : ''}.`)] : [])],
-    ...(milestones.length > 1 ? { table: { head: [L('المرحلة', 'Stage'), L('الموعد', 'Due'), L('الحالة', 'Status')], rows: milestones.slice(0, 8).map((m) => [m.title, m.dueDate ? c.date(m.dueDate, false) : '—', m.completedAt ? L('تمت', 'Done') : L('لم تكتمل', 'Not done')]) } } : {}),
+    ...(milestones.length > 1 ? { table: { head: [L('المرحلة', 'Stage'), L('الموعد', 'Due'), L('الحالة', 'Status')], rows: milestones.slice(0, c.most(8)).map((m) => [m.title, m.dueDate ? c.date(m.dueDate, false) : '—', m.completedAt ? L('تمت', 'Done') : L('لم تكتمل', 'Not done')]) } } : {}),
     link: { to: `/projects/${p.id}`, label: L('افتح المشروع', 'Open the project') },
   };
 }
@@ -148,7 +148,7 @@ export async function requestsAnswer(c: RecordCtx): Promise<Out> {
   if (undated && q.when) text.push(L(`بدون موعد محدد: ${undated}. يستطيع مدير حسابك تأكيد الموعد.`, `No date set yet: ${undated}. Your account manager can confirm it.`));
   const waiting = rows.filter((r) => r.waiting).length;
   if (waiting) text.push(L(`بانتظار خطوة منك: ${waiting}.`, `Waiting for you: ${waiting}.`));
-  return { text, table: { head: [L('الطلب', 'Item'), L('الحالة', 'Status'), done ? L('اكتمل في', 'Done on') : L('الموعد', 'Due')], rows: rows.slice(0, 12).map((r) => [r.name, r.status, r.due ? c.date(r.due, false) : noDate(c)]) }, link: (late.length || undated) && q.when ? chatLink(c) : link };
+  return { text, table: { head: [L('الطلب', 'Item'), L('الحالة', 'Status'), done ? L('اكتمل في', 'Done on') : L('الموعد', 'Due')], rows: rows.slice(0, c.most(12)).map((r) => [r.name, r.status, r.due ? c.date(r.due, false) : noDate(c)]) }, link: (late.length || undated) && q.when ? chatLink(c) : link };
 }
 
 export async function tasksAnswer(c: RecordCtx): Promise<Out> {
@@ -164,7 +164,7 @@ export async function tasksAnswer(c: RecordCtx): Promise<Out> {
   const text = q.state === 'late' ? [late.length ? L(`المهام المتأخرة: ${late.length}.`, `Late tasks: ${late.length}.`) : L('لا توجد مهام متأخرة.', 'No tasks are late.')]
     : q.state === 'done' ? [L(`المهام المنجزة: ${done.length}.`, `Finished tasks: ${done.length}.`)]
       : [L(`المهام المفتوحة: ${open.length}، والمنجزة: ${done.length}${late.length ? `، والمتأخرة: ${late.length}` : ''}.`, `Open: ${open.length}, finished: ${done.length}${late.length ? `, late: ${late.length}` : ''}.`), ...(next ? [L(`أقرب موعد: «${next.title}» في ${c.date(next.dueDate)}.`, `The next one: "${next.title}" on ${c.date(next.dueDate)}.`)] : [])];
-  return { text, ...(list.length ? { table: { head: [L('المهمة', 'Task'), L('الحالة', 'Status'), q.state === 'done' ? L('أُنجزت في', 'Done on') : L('الموعد', 'Due')], rows: list.slice(0, 10).map((t) => [t.title, label(c, 'task', t.status), (q.state === 'done' ? t.completedAt : t.dueDate) ? c.date(q.state === 'done' ? t.completedAt : t.dueDate, false) : noDate(c)]) } } : {}), link };
+  return { text, ...(list.length ? { table: { head: [L('المهمة', 'Task'), L('الحالة', 'Status'), q.state === 'done' ? L('أُنجزت في', 'Done on') : L('الموعد', 'Due')], rows: list.slice(0, c.most(10)).map((t) => [t.title, label(c, 'task', t.status), (q.state === 'done' ? t.completedAt : t.dueDate) ? c.date(q.state === 'done' ? t.completedAt : t.dueDate, false) : noDate(c)]) } } : {}), link };
 }
 
 export async function projectsAnswer(c: RecordCtx): Promise<Out> {
@@ -176,7 +176,7 @@ export async function projectsAnswer(c: RecordCtx): Promise<Out> {
   if (open.length === 1) return oneProject(c, open[0]);
   const shown = open.length ? open : list;
   const stats = await loadProjectStats(shown.map((p) => p.id));
-  return { text: [open.length ? L(`مشاريعك الجارية: ${open.length}.`, `Projects under way: ${open.length}.`) : L('كل مشاريعك مكتملة.', 'All your projects are finished.')], table: { head: [L('المشروع', 'Project'), L('الإنجاز', 'Done'), L('الحالة', 'Status'), L('التسليم', 'Due')], rows: shown.slice(0, 8).map((p) => [p.name, `${progressOf(stats.get(p.id)!, p.status)}%`, label(c, 'project', p.status), p.dueDate ? c.date(p.dueDate, false) : noDate(c)]) }, link };
+  return { text: [open.length ? L(`مشاريعك الجارية: ${open.length}.`, `Projects under way: ${open.length}.`) : L('كل مشاريعك مكتملة.', 'All your projects are finished.')], table: { head: [L('المشروع', 'Project'), L('الإنجاز', 'Done'), L('الحالة', 'Status'), L('التسليم', 'Due')], rows: shown.slice(0, c.most(8)).map((p) => [p.name, `${progressOf(stats.get(p.id)!, p.status)}%`, label(c, 'project', p.status), p.dueDate ? c.date(p.dueDate, false) : noDate(c)]) }, link };
 }
 
 export async function campaignsAnswer(c: RecordCtx): Promise<Out> {
@@ -231,7 +231,7 @@ export async function commentsAnswer(c: RecordCtx): Promise<Out> {
   const link = { to: '/deliverables', label: L('كل الأعمال', 'All deliverables') };
   const text = [changing.length ? L(`قيد التعديل بناءً على ملاحظاتك: ${changing.map((d) => d.name).slice(0, 4).join('، ')}.`, `Being changed after your notes: ${changing.map((d) => d.name).slice(0, 4).join(', ')}.`) : L('لا توجد تعديلات مفتوحة الآن.', 'No changes are open right now.')];
   if (!rows.length) return { text: [...text, L('لا توجد تعليقات مسجلة.', 'There are no comments.')], link };
-  return { text: [...text, L('آخر التعليقات:', 'Latest comments:')], table: { head: [L('على', 'On'), L('التعليق', 'Comment'), L('من', 'From'), L('التاريخ', 'Date')], rows: rows.slice(0, 6).map((r) => [r.on, cut(r.text, 80), r.mine ? L('أنت', 'You') : L('الفريق', 'Team'), c.date(r.at, false)]) }, link };
+  return { text: [...text, L('آخر التعليقات:', 'Latest comments:')], table: { head: [L('على', 'On'), L('التعليق', 'Comment'), L('من', 'From'), L('التاريخ', 'Date')], rows: rows.slice(0, c.most(6)).map((r) => [r.on, cut(r.text, 80), r.mine ? L('أنت', 'You') : L('الفريق', 'Team'), c.date(r.at, false)]) }, link };
 }
 
 export async function filesAnswer(c: RecordCtx): Promise<Out> {
@@ -242,7 +242,7 @@ export async function filesAnswer(c: RecordCtx): Promise<Out> {
   const hits = matchNames(q.about, all.map((f) => ({ ...f, ...named(`${f.fileName.replace(/[._-]+/g, ' ')} ${f.deliverable?.name ?? ''}`) })));
   const list = hits.length ? hits : all;
   if (!list.length) return { text: [L('لا توجد ملفات مشتركة معك حتى الآن.', 'No files are shared with you yet.')], link };
-  return { text: [hits.length ? L(`الملفات المطابقة: ${hits.length}.`, `Matching files: ${hits.length}.`) : L('أحدث الملفات في حسابك:', 'The latest files in your account:')], table: { head: [L('الملف', 'File'), L('التاريخ', 'Date')], rows: list.slice(0, 8).map((f) => [f.fileName, c.date(f.createdAt)]) }, link };
+  return { text: [hits.length ? L(`الملفات المطابقة: ${hits.length}.`, `Matching files: ${hits.length}.`) : L('أحدث الملفات في حسابك:', 'The latest files in your account:')], table: { head: [L('الملف', 'File'), L('التاريخ', 'Date')], rows: list.slice(0, c.most(8)).map((f) => [f.fileName, c.date(f.createdAt)]) }, link };
 }
 
 export async function postsAnswer(c: RecordCtx): Promise<Out> {
@@ -256,7 +256,7 @@ export async function postsAnswer(c: RecordCtx): Promise<Out> {
   const name = (p: (typeof posts)[number]) => cut(p.caption || L('منشور بدون نص', 'Post without text'), 50);
   return { text: [L(`${latest ? 'آخر منشور' : q.worst ? 'أقل منشور تفاعلًا' : 'أكثر منشور تفاعلًا'}: «${name(top)}» في ${c.date(top.postedAt)}.`, `${latest ? 'Latest post' : q.worst ? 'Weakest post' : 'Best post'}: "${name(top)}" on ${c.date(top.postedAt)}.`),
     L(`التفاعل ${top.engagement.toLocaleString('en-US')}، والوصول ${top.reach.toLocaleString('en-US')}، والإعجابات ${top.likes.toLocaleString('en-US')}، والتعليقات ${top.comments.toLocaleString('en-US')}.`, `Engagement ${top.engagement.toLocaleString('en-US')}, reach ${top.reach.toLocaleString('en-US')}, likes ${top.likes.toLocaleString('en-US')}, comments ${top.comments.toLocaleString('en-US')}.`)],
-    table: { head: [L('المنشور', 'Post'), L('التفاعل', 'Engagement'), L('الوصول', 'Reach'), L('التاريخ', 'Date')], rows: list.slice(0, 5).map((p) => [name(p), p.engagement.toLocaleString('en-US'), p.reach.toLocaleString('en-US'), c.date(p.postedAt, false)]) }, link };
+    table: { head: [L('المنشور', 'Post'), L('التفاعل', 'Engagement'), L('الوصول', 'Reach'), L('التاريخ', 'Date')], rows: list.slice(0, c.most(5)).map((p) => [name(p), p.engagement.toLocaleString('en-US'), p.reach.toLocaleString('en-US'), c.date(p.postedAt, false)]) }, link };
 }
 
 export async function newsAnswer(c: RecordCtx): Promise<Out> {

@@ -25,7 +25,7 @@ import { nearlySame, type Period } from './understand';
 
 type AuthUser = NonNullable<Express.Request['user']>;
 const TZ = 'Asia/Dubai';
-const ROWS = 10;
+const SHORT = 10, FULL = 200;
 const NONE = '__none__';
 
 /** Who may use the team's assistant. */
@@ -67,7 +67,7 @@ const plus = (d: string, n: number) => dayKey(new Date(Date.parse(`${d}T00:00:00
 
 export interface StaffLast extends Last { pending?: boolean }
 
-export async function staffAnswer(question: string, user: AuthUser, scope: Scope, last?: StaffLast | null): Promise<{ reply: Reply; query: StaffLast }> {
+export async function staffAnswer(question: string, user: AuthUser, scope: Scope, last?: StaffLast | null, full = false): Promise<{ reply: Reply; query: StaffLast }> {
   const today = storeDay(new Date(), TZ);
   const [people, clients] = await Promise.all([
     prisma.user.findMany({ where: { role: { in: ['ADMIN', 'TEAM'] }, status: 'ACTIVE', email: { not: WEBSITE_USER_EMAIL } }, select: { id: true, name: true, jobRole: true, jobRoles: true, jobTitle: true, role: true }, orderBy: { name: 'asc' } }),
@@ -77,6 +77,7 @@ export async function staffAnswer(question: string, user: AuthUser, scope: Scope
   // an id sent back by the page only counts when this person may see it
   const before = last;
   if (last && before && ((before.clientId && !clients.some((c) => c.id === before.clientId)) || (before.personId && before.personId !== 'me' && !people.some((p) => p.id === before.personId)))) last = { ...last, clientId: null, personId: null };
+  const ROWS = full ? FULL : SHORT; // a saved file holds the whole list
   let u: StaffQuery = understandStaff(question, today, people, everyClient, last);
   // "which one do you mean?" was just answered with a name
   if (last?.pending && (u.clientId || u.personId) && question.trim().split(/\s+/).length <= 8) u = { ...u, topic: last.topic !== 'unknown' ? last.topic : u.clientId ? 'client' : 'tasks', q: { ...last.q, language: u.q.language }, by: null, due: last.due };

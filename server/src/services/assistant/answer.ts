@@ -168,7 +168,8 @@ const SUGGEST: Record<Lang, Record<'due' | 'spend' | 'platform' | 'compare' | 'a
 type SuggestKey = keyof (typeof SUGGEST)['ar'];
 export const starters = (lang: Lang): string[] => (['due', 'spend', 'platform', 'compare', 'approvals', 'invoices', 'work'] as SuggestKey[]).map((k) => SUGGEST[lang][k]);
 
-export async function answer(q: Query, scope: Scope, clientId: string, today: string): Promise<Reply> {
+export async function answer(q: Query, scope: Scope, clientId: string, today: string, full = false): Promise<Reply> {
+  const most = (n: number) => (full ? 200 : n); // a saved file holds the whole list
   const lang = q.language;
   const L = (ar: string, en: string) => (lang === 'ar' ? ar : en);
   const [store, link] = await Promise.all([
@@ -187,7 +188,7 @@ export async function answer(q: Query, scope: Scope, clientId: string, today: st
   const noData = () => reply([L(`لا توجد بيانات مسجلة${on} ${inWhen}.`, `There is no data${on} ${inWhen}.`)], { suggestions: next('compare', 'platform'), link: chat });
 
   const rc: RecordCtx = {
-    scope, clientId, today, q, L, money: (n) => money(n, lang, 'AED'),
+    scope, clientId, today, q, L, most, money: (n) => money(n, lang, 'AED'),
     date: (d, year = true) => (d ? dateText(dayKey(d), lang, year) : '—'),
     type: (t) => TYPE[lang][t] ?? t, platform: (p) => PLATFORM[lang][p as keyof (typeof PLATFORM)['ar']] ?? p,
   };
@@ -229,14 +230,14 @@ export async function answer(q: Query, scope: Scope, clientId: string, today: st
       const hits = all.filter((s) => { const n = named(`${s.name} ${s.nameAr ?? ''}`).words; return words.some((w) => n.some((x) => x === w)); });
       const price = (s: (typeof all)[number]) => (s.priceType === 'PERCENT_OF_SPEND' ? L(`${num(s.price, 1)}% من الصرف`, `${num(s.price, 1)}% of ad spend`) : `${s.priceFrom ? L('من ', 'From ') : ''}${money(s.price, lang, 'AED')}${s.priceType === 'MONTHLY' ? L(' شهريًا', ' a month') : ''}`);
       return reply([hits.length ? L('الخدمات القريبة من سؤالك:', 'Services close to what you asked for:') : L(`لدينا ${all.length} خدمات في القائمة:`, `There are ${all.length} services on the menu:`)], {
-        table: { head: [L('الخدمة', 'Service'), L('السعر', 'Price'), L('التسليم', 'Delivery')], rows: (hits.length ? hits : all).slice(0, 10).map((s) => [lang === 'ar' ? s.nameAr || s.name : s.name, price(s), s.deliveryDays ? L(`${s.deliveryDays} أيام`, `${s.deliveryDays} days`) : '—']) }, link,
+        table: { head: [L('الخدمة', 'Service'), L('السعر', 'Price'), L('التسليم', 'Delivery')], rows: (hits.length ? hits : all).slice(0, most(10)).map((s) => [lang === 'ar' ? s.nameAr || s.name : s.name, price(s), s.deliveryDays ? L(`${s.deliveryDays} أيام`, `${s.deliveryDays} days`) : '—']) }, link,
       });
     }
     case 'approvals': {
       const items = await prisma.deliverable.findMany({ where: { AND: [deliverableWhere(scope), { status: 'PENDING_APPROVAL' }] }, orderBy: { submittedAt: 'desc' }, select: { name: true, type: true, submittedAt: true } });
       if (!items.length) return reply([L('لا يوجد شيء بانتظار موافقتك الآن.', 'Nothing is waiting for your approval right now.')], { suggestions: next('work', 'spend') });
       return reply([L(`عدد الأعمال بانتظار موافقتك: ${items.length}.`, `Waiting for your approval: ${items.length}.`)], {
-        table: { head: [L('العمل', 'Item'), L('النوع', 'Type'), L('أُرسل في', 'Sent')], rows: items.slice(0, 8).map((i) => [i.name, TYPE[lang][i.type] ?? i.type, i.submittedAt ? dateText(dayKey(i.submittedAt), lang, false) : '—']) },
+        table: { head: [L('العمل', 'Item'), L('النوع', 'Type'), L('أُرسل في', 'Sent')], rows: items.slice(0, most(8)).map((i) => [i.name, TYPE[lang][i.type] ?? i.type, i.submittedAt ? dateText(dayKey(i.submittedAt), lang, false) : '—']) },
         link: { to: '/approvals', label: L('افتح الموافقات', 'Open approvals') },
       });
     }
@@ -248,7 +249,7 @@ export async function answer(q: Query, scope: Scope, clientId: string, today: st
       if (q.state === 'last' && !q.periodGiven && items.length) return reply([L(`آخر ما سلّمناه: «${items[0].name}» في ${dateText(dayKey(items[0].submittedAt!), lang)}.`, `The latest delivery: "${items[0].name}" on ${dateText(dayKey(items[0].submittedAt!), lang)}.`)], { link, suggestions: next('approvals', 'work') });
       if (!items.length) return reply([L(`لم نسلّم أعمالًا ${q.periodGiven ? 'في ' : ''}${w} بعد.`, `Nothing was delivered ${q.periodGiven ? 'in ' : ''}${w} yet.`)], { suggestions: next('approvals', 'spend'), link });
       return reply([L(`عدد الأعمال المسلّمة ${q.periodGiven ? 'في ' : ''}${w}: ${items.length}.`, `Delivered ${q.periodGiven ? 'in ' : ''}${w}: ${items.length}.`)], {
-        table: { head: [L('العمل', 'Item'), L('النوع', 'Type'), L('التاريخ', 'Date')], rows: items.slice(0, 8).map((i) => [i.name, TYPE[lang][i.type] ?? i.type, dateText(dayKey(i.submittedAt!), lang, false)]) }, link,
+        table: { head: [L('العمل', 'Item'), L('النوع', 'Type'), L('التاريخ', 'Date')], rows: items.slice(0, most(8)).map((i) => [i.name, TYPE[lang][i.type] ?? i.type, dateText(dayKey(i.submittedAt!), lang, false)]) }, link,
       });
     }
     case 'upcoming': {
@@ -281,13 +282,13 @@ export async function answer(q: Query, scope: Scope, clientId: string, today: st
       if (q.state === 'done') {
         const paid = await prisma.invoice.findMany({ where: { AND: [invoiceWhere(scope), { status: 'PAID' }, q.periodGiven ? { paidAt: within(q.period) } : {}] }, orderBy: { paidAt: 'desc' }, select: { invoiceNumber: true, total: true, paidAt: true } });
         if (!paid.length) return reply([L('لا توجد فواتير مدفوعة مسجلة.', 'There are no paid invoices recorded.')], { link });
-        return reply([L(`دفعت ${money(paid.reduce((n, i) => n + i.total, 0), lang, 'AED')} في ${paid.length} من الفواتير${items.length ? `، والمتبقي ${items.length} غير مدفوعة` : ''}.`, `You paid ${money(paid.reduce((n, i) => n + i.total, 0), lang, 'AED')} across ${paid.length} invoices${items.length ? `; ${items.length} still unpaid` : ''}.`)], { table: { head: [L('الفاتورة', 'Invoice'), L('المبلغ', 'Amount'), L('دُفعت في', 'Paid on')], rows: paid.slice(0, 8).map((i) => [i.invoiceNumber, money(i.total, lang, 'AED'), i.paidAt ? dateText(dayKey(i.paidAt), lang) : '—']) }, link });
+        return reply([L(`دفعت ${money(paid.reduce((n, i) => n + i.total, 0), lang, 'AED')} في ${paid.length} من الفواتير${items.length ? `، والمتبقي ${items.length} غير مدفوعة` : ''}.`, `You paid ${money(paid.reduce((n, i) => n + i.total, 0), lang, 'AED')} across ${paid.length} invoices${items.length ? `; ${items.length} still unpaid` : ''}.`)], { table: { head: [L('الفاتورة', 'Invoice'), L('المبلغ', 'Amount'), L('دُفعت في', 'Paid on')], rows: paid.slice(0, most(8)).map((i) => [i.invoiceNumber, money(i.total, lang, 'AED'), i.paidAt ? dateText(dayKey(i.paidAt), lang) : '—']) }, link });
       }
       if (!items.length) return reply([L('لا توجد عليك فواتير غير مدفوعة.', 'You have no unpaid invoices.')], { link });
       const late = items.filter((i) => dayKey(i.dueDate) < today).length;
       return reply([L(`المطلوب سداده ${money(items.reduce((n, i) => n + i.total, 0), lang, 'AED')}، وعدد الفواتير ${items.length}.`, `You have ${money(items.reduce((n, i) => n + i.total, 0), lang, 'AED')} to pay across ${items.length} invoice${items.length > 1 ? 's' : ''}.`),
         ...(late ? [L(`عدد الفواتير التي تجاوزت موعد الاستحقاق: ${late}.`, `Past the due date: ${late}.`)] : [])], {
-        table: { head: [L('الفاتورة', 'Invoice'), L('المبلغ', 'Amount'), L('الاستحقاق', 'Due')], rows: items.slice(0, 8).map((i) => [i.invoiceNumber, money(i.total, lang, 'AED'), dateText(dayKey(i.dueDate), lang)]) }, link,
+        table: { head: [L('الفاتورة', 'Invoice'), L('المبلغ', 'Amount'), L('الاستحقاق', 'Due')], rows: items.slice(0, most(8)).map((i) => [i.invoiceNumber, money(i.total, lang, 'AED'), dateText(dayKey(i.dueDate), lang)]) }, link,
       });
     }
     case 'contract': {
