@@ -52,6 +52,7 @@ export const leadsAr = {
   'leadReady.PRODUCT': 'المنتج', 'leadReady.BRAND': 'الاسم والشعار', 'leadReady.INSTAGRAM': 'حساب انستقرام', 'leadReady.NOTHING': 'لا شيء بعد',
   'emirate.ABU_DHABI': 'أبوظبي', 'emirate.DUBAI': 'دبي', 'emirate.SHARJAH': 'الشارقة', 'emirate.AJMAN': 'عجمان', 'emirate.UAQ': 'أم القيوين', 'emirate.RAK': 'رأس الخيمة', 'emirate.FUJAIRAH': 'الفجيرة',
   'leadStep.MEETING_DAY': 'تذكير الجلسة (قبلها بيوم)', 'leadStep.MEETING_HOUR': 'تذكير الجلسة (قبلها بساعة)', 'leadStep.NO_SHOW': 'ماحضرش · موعد تاني',
+  'leadStop.NEWER_REQUEST': 'بعت طلب أحدث، والمتابعة عليه', 'leadStop.OTHER_REQUEST': 'حجز أو رد على طلب تاني',
   'leadStop.NOT_READY': 'مش جاهز دلوقتي', 'leadStop.NO_SHOW': 'ماحضرش الجلسة', 'leadStart.NOT_READY': 'مش جاهز دلوقتي',
   'pay.title': 'حالة الدفع', 'pay.change': 'غيّر الحالة', 'pay.status': 'الحالة', 'pay.method': 'طريقة الدفع', 'pay.date': 'التاريخ', 'pay.saved': 'اتحفظت حالة الدفع',
   'pay.hint': 'الدفع من اللينك بيغيّر الحالة لوحده. غيّرها هنا لو العميل حوّل بنكي: تذكير الدفع هيقف، والطلب المفتوح هيتسجل مدفوع.',

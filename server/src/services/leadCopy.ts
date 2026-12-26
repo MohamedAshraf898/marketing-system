@@ -12,6 +12,7 @@
 
 export type Step = 'WELCOME' | 'F1' | 'F2' | 'F3' | 'F4' | 'F5' | 'BOOKED' | 'MEETING_DAY' | 'MEETING_HOUR' | 'NO_SHOW' | 'INVOICE' | 'INVOICE_REMINDER' | 'PORTAL';
 export type OfferLine = { name: string; amount: number; days?: number | null; share?: number | null };
+export type OrderedService = { name: string; nameAr: string | null; price: number; priceType: string; priceFrom: boolean };
 export type Story = { industries?: string[]; problems?: string[]; ar: string; en: string };
 
 export interface CopyInput {
@@ -26,6 +27,7 @@ export interface CopyInput {
   slotsLeft?: number | null;
   meetingAt?: Date | null;
   offer?: { lines: OfferLine[]; total: number; deposit: number; payUrl: string | null; expiresAt?: Date | null } | null; // payUrl: our /api/m/pay/:token redirect (null: no Nomod link)
+  order?: OrderedService[] | null; // the services they picked (a service order); empty for a free diagnosis
   portalUrl?: string | null; // the one-time "choose your password" link (email only)
   email?: string;
 }
@@ -41,6 +43,13 @@ export interface Copy {
 
 const ar = (l: string) => l === 'ar';
 export const money = (n: number, l: string) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${ar(l) ? 'درهم' : 'AED'}`;
+/** A picked service with its menu price, as the lead saw it: "• Photo shoot: 750 AED". */
+const orderedLine = (s: OrderedService, l: string) => {
+  const A = ar(l);
+  const price = s.priceType === 'PERCENT_OF_SPEND' ? (A ? `${s.price}% من ميزانية الإعلانات` : `${s.price}% of the ad spend`)
+    : `${s.priceFrom ? (A ? 'من ' : 'from ') : ''}${money(s.price, l)}${s.priceType === 'MONTHLY' ? (A ? ' في الشهر' : ' a month') : ''}`;
+  return `• ${(A && s.nameAr) || s.name}: ${price}`;
+};
 const sign = (l: string) => (ar(l) ? 'عمر، أوبريشن جين' : 'Omar, Operation Gen');
 const whenText = (d: Date, l: string) =>
   new Intl.DateTimeFormat(ar(l) ? 'ar-AE' : 'en-GB', { timeZone: 'Asia/Dubai', weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }).format(d);
@@ -49,19 +58,26 @@ const dayText = (d: Date, l: string) => new Intl.DateTimeFormat(ar(l) ? 'ar-AE' 
 export const waText = (s: string) => s.replace(/[\r\n\t]+/g, ' ').replace(/ {4,}/g, '   ').trim().slice(0, 900);
 
 /** The booking link's suffix after the landing page address: the WhatsApp button's {{1}}. */
-export const bookSuffix = (token: string, locale: string) => `?t=${encodeURIComponent(token)}&lang=${locale === 'ar' ? 'ar' : 'en'}`;
+export const bookSuffix = (token: string, locale: string, order = false) => `?t=${encodeURIComponent(token)}&lang=${locale === 'ar' ? 'ar' : 'en'}${order ? '&for=order' : ''}`;
 
 /** What a step says, or the reason it has nothing to say yet (the step is then recorded as skipped). */
 export function copyFor(step: Step, i: CopyInput, token: string): Copy | { skip: string } {
   const A = ar(i.locale);
-  const book = { url: i.bookUrl, label: A ? 'احجز موعد التشخيص' : 'Book the diagnosis' };
+  // a service order gets a consultation meeting, everyone else the free diagnosis (the same words as the thank-you page)
+  const order = !!i.order?.length;
+  const book = { url: i.bookUrl, label: order ? (A ? 'احجز اجتماع الاستشارة' : 'Book the consultation') : A ? 'احجز موعد التشخيص' : 'Book the diagnosis' };
+  const session = order ? (A ? 'اجتماع الاستشارة' : 'consultation meeting') : A ? 'جلسة التشخيص المجاني' : 'free diagnosis session';
   const foot = [sign(i.locale)];
-  const suffix = bookSuffix(token, i.locale);
+  const suffix = bookSuffix(token, i.locale, order);
   switch (step) {
     case 'WELCOME':
       return {
         subject: A ? `وصل طلبك يا ${i.firstName}، الخطوة التالية بالداخل` : `We got your request, ${i.firstName}. Your next step is inside`,
-        lines: A
+        lines: order
+          ? (A
+            ? [`أهلًا ${i.firstName}،`, `طلب ${i.brand} وصلنا، ونراجعه الآن. الخدمات التي اخترتها:`, ...i.order!.map((s) => orderedLine(s, i.locale)), 'الخطوة التالية: احجز اجتماع الاستشارة، لنتأكد أن الخدمة تناسب ما تحتاجه. بعده نؤكد لك السعر وموعد التسليم بالإيميل.']
+            : [`Hi ${i.firstName},`, `${i.brand}'s order reached us and we are reviewing it now. The services you picked:`, ...i.order!.map((s) => orderedLine(s, i.locale)), 'Next step: book a consultation meeting, so we can make sure the service fits what you need. After it we confirm the price and the delivery date by email.'])
+          : A
           ? [`أهلًا ${i.firstName}،`, `طلب ${i.brand} وصلنا، ونراجعه الآن.`, 'الخطوة التالية: احجز موعد التشخيص. في الاجتماع نوضّح لك أين المشكلة، وكيف حللنا مشكلة تشبهها.']
           : [`Hi ${i.firstName},`, `${i.brand}'s request reached us and we are reviewing it now.`, 'Next step: book your diagnosis meeting. In it we show you where the problem is, and how we solved one like it.'],
         video: i.videoUrl ? { url: i.videoUrl, label: A ? '▶ رسالة من عمر · 30 ثانية' : '▶ A message from Omar · 30 seconds' } : undefined,
@@ -168,10 +184,10 @@ export function copyFor(step: Step, i: CopyInput, token: string): Copy | { skip:
       const when = whenText(i.meetingAt, i.locale);
       const day = step === 'MEETING_DAY';
       return {
-        subject: day ? (A ? 'تذكير: جلسة التشخيص المجاني غدًا' : 'Reminder: your free diagnosis session is tomorrow') : (A ? 'جلسة التشخيص المجاني تبدأ قريبًا' : 'Your free diagnosis session starts soon'),
+        subject: day ? (A ? `تذكير: ${session} غدًا` : `Reminder: your ${session} is tomorrow`) : (A ? `${session} ${order ? 'يبدأ' : 'تبدأ'} قريبًا` : `Your ${session} starts soon`),
         lines: A
-          ? [`أهلًا ${i.firstName}،`, `نذكّرك بجلسة التشخيص المجاني: ${when} (بتوقيت الإمارات).`, 'رابط الدخول في رسالة تأكيد الحجز.']
-          : [`Hi ${i.firstName},`, `A reminder of your free diagnosis session: ${when} (UAE time).`, 'The link to join is in your booking confirmation.'],
+          ? [`أهلًا ${i.firstName}،`, `نذكّرك ب${session}: ${when} (بتوقيت الإمارات).`, 'رابط الدخول في رسالة تأكيد الحجز.']
+          : [`Hi ${i.firstName},`, `A reminder of your ${session}: ${when} (UAE time).`, 'The link to join is in your booking confirmation.'],
         foot,
         wa: { template: 'og_meeting_reminder', params: [i.firstName, when] },
       };
@@ -180,8 +196,8 @@ export function copyFor(step: Step, i: CopyInput, token: string): Copy | { skip:
       return {
         subject: A ? 'لم نلتقِ في الجلسة، اختر موعدًا آخر' : 'We missed you. Pick another time',
         lines: A
-          ? [`أهلًا ${i.firstName}،`, 'انتظرناك في جلسة التشخيص المجاني ولم نلتقِ. لا مشكلة، اختر موعدًا آخر يناسبك.']
-          : [`Hi ${i.firstName},`, 'We waited for you in the free diagnosis session. No problem, pick another time that suits you.'],
+          ? [`أهلًا ${i.firstName}،`, `انتظرناك في ${session} ولم نلتقِ. لا مشكلة، اختر موعدًا آخر يناسبك.`]
+          : [`Hi ${i.firstName},`, `We waited for you in the ${session}. No problem, pick another time that suits you.`],
         button: { url: i.bookUrl, label: A ? 'اختر موعدًا آخر' : 'Pick another time' },
         foot,
         wa: { template: 'og_no_show', params: [i.firstName], button: suffix },
@@ -189,7 +205,7 @@ export function copyFor(step: Step, i: CopyInput, token: string): Copy | { skip:
     case 'BOOKED': {
       const when = i.meetingAt ? whenText(i.meetingAt, i.locale) : null;
       return {
-        subject: A ? 'تم حجز موعد التشخيص' : 'Your diagnosis meeting is booked',
+        subject: order ? (A ? 'تم حجز اجتماع الاستشارة' : 'Your consultation meeting is booked') : A ? 'تم حجز موعد التشخيص' : 'Your diagnosis meeting is booked',
         lines: A
           ? [`أهلًا ${i.firstName}،`, when ? `موعدك: ${when} (بتوقيت الإمارات).` : 'وصلنا حجزك.', 'جهّز رابط حسابك أو موقعك، ونراك في الاجتماع.']
           : [`Hi ${i.firstName},`, when ? `Your meeting: ${when} (UAE time).` : 'We have your booking.', 'Have your account or site link ready. See you in the meeting.'],

@@ -75,6 +75,57 @@ describe('client machine: messages', () => {
     expect((await msgs(lead.id)).map((m) => [m.step, m.channel, m.status])).toEqual([['WELCOME', 'EMAIL', 'SENT'], ['WELCOME', 'WHATSAPP', 'SENT']]);
   });
 
+  it('names the picked services and prices in the email of a service order, and the diagnosis only for a diagnosis', async () => {
+    const ads = (await prisma.serviceItem.create({ data: { name: 'Ads management', nameAr: 'إدارة إعلانات', price: 1000, priceType: 'MONTHLY', active: true } })).id;
+    const order = await newLead({ needs: [svc, ads] });
+    const mail = emails()[0].body as { html: string; text: string };
+    expect(mail.text).toContain('• Photo session: 750 درهم');
+    expect(mail.text).toContain('• إدارة إعلانات: 1,000 درهم في الشهر');
+    expect(mail.text).toContain('اجتماع الاستشارة');
+    expect(mail.text).not.toContain('التشخيص');
+    expect(mail.text).toContain(`t=${order.token}&lang=ar&for=order`);
+    calls = [];
+    await newLead({ needs: [svc, ads], locale: 'en' });
+    expect((emails()[0].body as { text: string }).text).toContain('• Ads management: 1,000 AED a month');
+    calls = [];
+    await newLead({ needs: ['DIAGNOSE'] });
+    const diag = (emails()[0].body as { text: string }).text;
+    expect(diag).toContain('احجز موعد التشخيص');
+    expect(diag).not.toContain('for=order');
+    expect(diag).not.toContain('•');
+  });
+
+  it('follows up one person once: only their newest request', async () => {
+    const first = await newLead({ needs: ['DIAGNOSE'] });
+    const second = await newLead({ email: first.email.toUpperCase(), phone: '+971 50 333 9001' }); // same email, another phone
+    const third = await newLead({ phone: first.phone, email: 'other@brand.example.org' }); // same phone, another email
+    await age(first.id, 27 * HOUR);
+    await age(second.id, 26 * HOUR);
+    await age(third.id, 25 * HOUR);
+    calls = [];
+    await runLeadFollowUps(NOON_UAE);
+    const f1 = async (id: string) => (await msgs(id)).filter((m) => m.step === 'F1').length;
+    expect([await f1(first.id), await f1(second.id), await f1(third.id)]).toEqual([0, 2, 2]); // second and third share nothing
+    expect((await prisma.lead.findUniqueOrThrow({ where: { id: first.id } })).stopReason).toBe('NEWER_REQUEST');
+  });
+
+  it('stops when they booked on their other request, but not for a booking made before this one', async () => {
+    const old = await newLead();
+    const fresh = await newLead({ email: old.email, phone: old.phone });
+    await age(old.id, 5 * DAY);
+    await age(fresh.id, 25 * HOUR);
+    await prisma.lead.update({ where: { id: old.id }, data: { bookedAt: new Date(NOON_UAE.getTime() - 4 * DAY) } });
+    await runLeadFollowUps(NOON_UAE);
+    expect((await msgs(fresh.id)).filter((m) => m.step === 'F1')).toHaveLength(2);
+    await prisma.lead.update({ where: { id: old.id }, data: { bookedAt: new Date(NOON_UAE.getTime() + HOUR) } });
+    await age(fresh.id, 30 * DAY + HOUR);
+    await age(old.id, 31 * DAY);
+    calls = [];
+    await runLeadFollowUps(NOON_UAE);
+    expect((await msgs(fresh.id)).filter((m) => m.step === 'F5')).toHaveLength(0);
+    expect((await prisma.lead.findUniqueOrThrow({ where: { id: fresh.id } })).stopReason).toBe('OTHER_REQUEST');
+  });
+
   it('records the welcome as skipped when no channel is set up, and sends nothing', async () => {
     for (const k of Object.keys(ENV)) delete process.env[k];
     const lead = await newLead();
