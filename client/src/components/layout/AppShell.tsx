@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { MoreHorizontal, X, Menu } from 'lucide-react';
+import { MoreHorizontal, X, Menu, Sparkles } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
 import { useI18n } from '@/i18n';
 import { cx } from '@/components/ui/cx';
@@ -13,7 +13,7 @@ import { BOTTOM, JOB_BOTTOM, jobRolesOf, navSections, type NavItem } from './nav
 import { TimerWidget } from './TimerWidget';
 import { NotificationBell } from './NotificationBell';
 import { UserMenu } from './UserMenu';
-import { Assistant } from '@/components/assistant/Assistant';
+import { Assistant, OPEN_ASSISTANT } from '@/components/assistant/Assistant';
 import { ChatUnreadBadge } from '@/components/chat/Chat';
 import { TeamChatUnreadBadge } from '@/components/teamChat/TeamChat';
 
@@ -129,7 +129,7 @@ export function AppShell() {
             <IconButton label={t('shell.openMenu')} className="lg:hidden" onClick={() => setDrawer(true)}>
               <Menu className="size-5" />
             </IconButton>
-            <div className="flex shrink-0 items-center gap-2.5 lg:hidden">
+            <div className={cx('flex shrink-0 items-center gap-2.5 lg:hidden', user.role === 'CLIENT' && loc.pathname === '/chat' && 'max-[359px]:hidden')}>
               <LogoMark className="size-8" />
               {/* the name is hidden on narrow phones so the top bar fits (it used to push every page 18px wider than the screen) */}
               <span className="hidden min-[420px]:inline"><Wordmark /></span>
@@ -138,6 +138,12 @@ export function AppShell() {
               <GlobalSearch />
               <TimerWidget />
             </div>
+            {/* the phone chat has its text box where the assistant's button would be, so there it opens from the top bar */}
+            {user.role === 'CLIENT' && loc.pathname === '/chat' && (
+              <IconButton label={t('assistant.open')} className="bg-brand-50 !text-brand-600 lg:hidden" onClick={() => window.dispatchEvent(new Event(OPEN_ASSISTANT))}>
+                <Sparkles className="size-5" />
+              </IconButton>
+            )}
             <LanguageSwitcher />
             <NotificationBell />
             <UserMenu />
