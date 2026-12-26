@@ -20,7 +20,7 @@ export const publicRouter = Router();
 const WEBSITE_ORIGINS = new Set([
   'https://ogoperation.com',
   'https://www.ogoperation.com',
-  'https://mohamedashraf898.github.io', // the landing page (New-Era)
+  'https://mohamedashraf898.github.io', // its GitHub address, which now redirects to the domain
   ...(process.env.WEBSITE_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
   ...(config.isProd ? [] : ['http://localhost:5500', 'http://127.0.0.1:5500', 'http://localhost:4173', 'http://localhost:8794']),
 ]);

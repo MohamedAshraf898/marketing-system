@@ -26,7 +26,7 @@ export const FOLLOW_UPS: { step: Step; after: number }[] = [
 ];
 export const DEFER_AFTER = 33 * DAY;
 
-const landingUrl = () => (env.LANDING_URL?.trim() || 'https://mohamedashraf898.github.io/New-Era').replace(/\/+$/, '');
+const landingUrl = () => (env.LANDING_URL?.trim() || 'https://ogoperation.com').replace(/\/+$/, '');
 export const apiUrl = () => (env.APP_URL?.trim() || 'https://system.ogoperation.com').replace(/\/+$/, '');
 export const bookUrl = (l: Pick<Lead, 'token' | 'locale'>) => `${landingUrl()}/thanks.html${bookSuffix(l.token, l.locale)}`;
 export const stopUrl = (l: Pick<Lead, 'token'>) => `${apiUrl()}/api/m/stop/${encodeURIComponent(l.token)}`;
