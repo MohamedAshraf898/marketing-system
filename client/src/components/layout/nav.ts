@@ -149,6 +149,8 @@ export function navSections(role: Role, can: (perm: string) => boolean, jobRoles
     const defaults = new Set<string>(defaultPermissionsFor(jobRoles));
     const granted = (permissions ?? []).filter((p) => !defaults.has(p));
     const extra = ALL_STAFF_ITEMS.filter((i) => (i.perm && granted.includes(i.perm)) || (i.anyPerm && i.anyPerm.some((p) => granted.includes(p))));
+    // web developers connect the stores they build: Shopify is part of their daily work
+    if (jobRoles.includes('WEB_DEVELOPER') && !extra.includes(shopify)) extra.unshift(shopify);
     sections = [...EXECUTOR_MENU, ...(extra.length ? [{ title: 'nav.section.more' as TKey, items: extra }] : [])];
   } else sections =
     role === 'CLIENT'
