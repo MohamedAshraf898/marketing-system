@@ -116,6 +116,15 @@ describe('three-path form', () => {
     expect((await prisma.request.findUniqueOrThrow({ where: { id: no.requestId! } })).description).toContain('مراسلة بس');
   });
 
+  it('the emirate can be left out; one we already know stays', async () => {
+    const phone = '0509991122';
+    const none = (await send(PATHS.store, { emirate: undefined })).lead;
+    expect(none.emirate).toBeNull();
+    await send(PATHS.store, { phone, emirate: 'SHARJAH' });
+    expect((await send(PATHS.store, { phone, emirate: undefined })).lead.emirate).toBe('SHARJAH');
+    expect((await post('/lead', step1({ emirate: 'MARS' }))).status).toBe(400);
+  });
+
   it('the same phone twice is one lead, updated; a deferred one comes back when ready', async () => {
     const phone = '0509998877';
     const one = await send({ ...PATHS.idea, startWhen: 'NOT_READY' }, { phone });
