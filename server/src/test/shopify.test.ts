@@ -1,3 +1,4 @@
+import { defaultPermissionsFor } from '../../../shared/src/permissions';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { prisma } from '../db';
 import { normalizeShopDomain, setShopifyFetch } from '../integrations/shopify/admin';
@@ -79,6 +80,11 @@ describe('shopify', () => {
     expect((await teamA.put(`/api/shopify/stores/${w.clientA.id}`).send({ shopDomain: 'alpha', accessToken: TOKEN })).status).toBe(403);
     expect((await alice.put(`/api/shopify/stores/${w.clientA.id}`).send({ shopDomain: 'alpha', accessToken: TOKEN })).status).toBe(403);
     expect((await alice.get('/api/shopify/stores')).status).toBe(403);
+  });
+
+  it('web developers and operations may see and connect the stores they work on', () => {
+    for (const j of ['WEB_DEVELOPER', 'OPERATIONS_MANAGER'] as const) expect(defaultPermissionsFor(j)).toEqual(expect.arrayContaining(['shopify.view', 'shopify.manage']));
+    expect(defaultPermissionsFor('DESIGNER')).not.toContain('shopify.view');
   });
 
   it('rejects wrong credentials and stores nothing', async () => {

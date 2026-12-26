@@ -34,3 +34,45 @@ greeting: مساء النور|هلا|صباح الورد|hey|good afternoon|ahla
 thanks: شكرا يا باشا|الف شكر|يعطيك العافية|thx|shokran|great thanks
 help: ايه اللي تقدر تعمله|بتفهم في ايه|كيف استخدمك|what questions can i ask|how can you help|te2dar te3mel eh|انت بوت ولا انسان
 unknown: مين كسب الدوري|سعر الدولار كام|اكتبلي ايميل للعميل|الجو عامل ايه|احسن موبايل اشتريه|احكيلي حكاية|tell me a story|what is the capital of spain|weather in dubai|who won yesterday match|e7kely nokta|ترجم الكلمة دي|عمرك كام|وصفة كبسة
+report: اعملي ريبورت عن كلاود هوم|عايز تقرير بكل اللي خلصناه لكلاود هوم الشهر اللي فات|give me a report for Cloud Home last month|طلع تقرير لومن الأسبوع ده|ايه اللي خلص في كلاود هوم الشهر ده|what did we finish for Cloud Home this month|3ayez report cloudhome elshahr da|وش اللي سويناه للأفق هالشهر|ملخص شغل كلاود هوم الشهر ده
+tasks: سارة متأخرة في ايه|مين مخلصش شغله|what's Sara got tomorrow|taskat sara elmet2a5ara|ايه التاسكات الواقفة|وش عند عمر اليوم|cloudhome tasks
+workload: مين أقل واحد عليه شغل|أدي التاسك دي لمين|who can take a new task
+attendance: مين لسه مجاش|sara gat elnaharda|who's in today|وصلت ليلى ولا لأ
+leave: عمر راجع من الإجازة امتى|who's off next week|مين طالب إجازة
+invoices: مين لازم نحصل منه فلوس|has Lumen paid|لومن سددت ولا لا|elafk 3aleh kam
+contracts: عقود محتاجة تتجدد|which contracts run out soon|عقد كلاود هوم لحد امتى
+clients: مين ماسك كلاود هوم|how many clients does Sara have|عملاء من غير أكونت مانجر
+client: كلمني عن كلاود هوم|إيميل كلاود هوم|cloud home|ايه أخبار لومن
+figures: لومن باعت بكام امبارح|أداء كلاود هوم الشهر ده|which client is doing worst|compare Lumen this month to last month|roas cloudhome
+leads: ليدز من غير مسؤول|كام واحد ملى الفورم النهارده|who took the last lead
+meetings: عندي ميتنجات ايه بكرة|any calls booked for tomorrow
+expenses: دفعنا كام مرتبات الشهر ده|what did we spend on tools
+profit: الشركة كسبت كام الشهر ده|how much profit did the agency make
+requests: لومن عايزة ايه|what did Cloud Home ask us for|طلبات جديدة من العملاء
+approvals: ايه اللي واقف عند العميل|what's stuck with clients for approval
+content: هننزل ايه بكرة|what's going out tomorrow
+messages: مين مستني رد مننا|حد من العملاء كتب
+time: سارة اشتغلت كام ساعة امبارح|hours on Cloud Home this month
+briefing: ايه أهم حاجة النهارده|صباح الشغل ايه المستعجل
+unknown: مين كسب الماتش|tell me a joke|احجزلي فندق
+report: عايز اعرف كل اللي اتعمل لبينونة الشهر ده|ريبورت مور|تقرير شهر نوفمبر لتوق|report baynounah last week|انجزنا ايه مع كلاود هوم الاسبوع ده|what have we done for MOOR|اعمللي تقرير عن توق جروب|لخصلي شغل بينونة الشهر اللي فات
+tasks: جودة وراها ايه|فين التاسكات المتأخرة|tasks of youmna this week|مين اللي مأخر الشغل|مهام كلاود هوم المفتوحة|what's overdue for baynounah|المطلوب مني النهارده
+workload: مين فاضي ياخد تاسك|is youmna busy|الضغط على مين
+attendance: مين اتأخر النهارده|who didn't check in|يمنى جت امتى
+leave: في حد اجازة بكرة|how many vacation days do I have left
+invoices: فاتورة بينونة اتدفعت|who still owes us money|كام فلوس متأخرة عند العملاء
+contracts: عقد مور بيخلص امتى|clients whose contract ends in January
+clients: عملاء يمنى|who is responsible for Touq|كام عميل شغال معانا
+client: ايه وضع بينونة|توق جروب|رقم تليفون مور|tell me everything about cloudhome
+figures: مبيعات توق الشهر ده|بينونة صرفت كام على ميتا|أحسن عميل في الروس|baynounah roas last month|ليه مبيعات مور نزلت
+leads: كام ليد جديد النهارده|leads from the website this week|مين ماسك الليدز
+meetings: ميتنج بكرة مع مين|next booked call
+expenses: مصاريف الشهر ده كام|biggest expense this month
+profit: صافي ربحنا الشهر اللي فات|are we making money
+requests: طلبات بينونة المفتوحة|any new client requests
+approvals: تصاميم مستنية رد العميل|which clients haven't approved yet
+content: جدول بوستات بينونة|posts for MOOR next week
+messages: رسايل بينونة|which client messaged us today
+time: جودة سجلت كام ساعة|how much time did we spend on Touq
+briefing: ملخص اليوم|what should I look at first today
+unknown: مين رئيس امريكا|احكيلي نكتة|what's the weather

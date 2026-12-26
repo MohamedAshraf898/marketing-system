@@ -7,6 +7,7 @@ import { calculate, fact } from '../services/assistant/knowledge';
 import { STAFF_EXAMPLES } from '../services/assistant/staffExamples';
 import { understandStaff } from '../services/assistant/staffUnderstand';
 import { understand } from '../services/assistant/understand';
+import { makeQuestions } from './questions/make';
 import { buildWorld, loginAs, type Agent, type World } from './helpers';
 
 // OG Agent for the team: what it understands (no database), then who may learn what.
@@ -18,11 +19,40 @@ const read = (s: string, last?: Parameters<typeof understandStaff>[4]) => unders
 
 describe('the thousand questions (test/questions)', () => {
   // one line per meaning; teaching new sentences must not lose the old ones
-  it.each([['client', (s: string) => understand(s, T).kind as string], ['staff', (s: string) => read(s).topic as string]] as const)('%s', (name, meaning) => {
+  it.each([['client', (s: string) => understand(s, T).kind as string], ['staff', (s: string) => understandStaff(s, T, [...PEOPLE, ...['Goda', 'Youmna'].map((n) => ({ id: n, name: n }))], [...CLIENTS, ...['Cloud Home', 'baynounah', 'MOOR', 'Touq Group'].map((n) => ({ id: n, name: n }))]).topic as string]] as const)('%s', (name, meaning) => {
     const all = readFileSync(join(__dirname, 'questions', `${name}.txt`), 'utf8').split('\n').filter(Boolean)
       .flatMap((l) => l.slice(l.indexOf(': ') + 2).split('|').map((s) => [s, l.slice(0, l.indexOf(': ')).replace('mine', 'tasks')]));
     const wrong = all.filter(([s, k]) => meaning(s) !== k);
     expect(wrong.length / all.length, wrong.map((x) => x.join(' ≠ ')).join('\n')).toBeLessThan(0.025);
+  });
+});
+
+describe('the ten thousand questions (test/questions/patterns.txt)', () => {
+  // written out of patterns: Arabic dialects, English and Franco, half a client's and half the team's
+  const people = ['Sara Hassan', 'عمر خالد', 'Laila Mansour', 'Hana Samir', 'Youssef Nabil'].map((name) => ({ id: name, name }));
+  it.each(['client', 'staff'] as const)('%s', (side) => {
+    const all = makeQuestions(5000).filter((q) => q.side === side);
+    expect(all).toHaveLength(5000);
+    expect(new Set(all.map((q) => q.text)).size).toBe(5000);
+    const wrong = all.map((q) => {
+      if (side === 'staff') return [q.text, q.meaning, understandStaff(q.text, T, people, CLIENTS).topic];
+      const r = understand(q.text, T), [kind, detail] = q.meaning.split(':');
+      return [q.text, q.meaning, r.kind === kind && (!detail || (kind === 'rank' ? r.dimension === detail : r.metrics.includes(detail as never))) ? q.meaning : r.kind];
+    }).filter(([, want, got]) => want !== got);
+    expect(wrong.length / all.length, wrong.slice(0, 40).map((x) => x.join(' ≠ ')).join('\n')).toBeLessThan(0.01);
+  });
+});
+
+describe('which client is meant', () => {
+  const clients = [{ id: 'P', name: 'Pochinki Salon', more: 'علي', old: true }, { id: 'H', name: 'Cloud Home', more: 'test' }, { id: 'M', name: 'MOOR', more: 'OMAR' }, { id: 'S', name: 'Saeed Almemari' }, { id: 'X', name: 'Mazzah', more: 'غير موثّق', old: true }];
+  const people = [{ id: 'O', name: 'Omar Ghonim' }, { id: 'R', name: 'Sara Hassan' }];
+  it.each([
+    ['اي اللي تم علي cloudhome الشهر دا', 'report', 'H'], ['اعملي ريبورت عن اللي تم في كلاود هوم الشهر دا', 'report', 'H'], ['e3mely report 3an cloud home elshahr da', 'report', 'H'],
+    ['what was done for Cloud Home last month', 'report', 'H'], ['cloudhome', 'client', 'H'], ['مشاريع مور', 'projects', 'M'], ['تاسكات سعيد', 'tasks', 'S'],
+    ['ايه اللي علي النهارده', 'tasks', null], ['تاسكات غير مكتملة', 'tasks', null], ['سعر الذهب كام', 'unknown', null], ['تقرير الحضور الشهر ده', 'attendance', null],
+  ])('%s', (question, topic, client) => {
+    const r = understandStaff(question, T, people, clients);
+    expect([r.topic, r.clientId]).toEqual([topic, client]);
   });
 });
 
@@ -169,6 +199,23 @@ describe('answers to the team', () => {
     expect((await ask(ops, 'مين حاضر النهارده')).reply.text[0]).not.toContain(REFUSED);
     for (const s of ['مين لسه مدفعش', 'مصاريف الشهر ده', 'صافي ربح الوكالة', 'العقود اللي هتخلص قريب', 'مرتب Yara كام']) expect((await ask(ops, s)).reply.text[0], s).toContain(REFUSED);
     expect((await ask(ops, 'في شكاوى')).reply.text[0]).toBe('الشكاوى التي سجّلتها: 0.');
+  });
+
+  it('reports what was done for a client, and only to those who see that client', async () => {
+    await prisma.task.createMany({ data: [
+      { clientId: w.clientA.id, projectId: w.projA.id, title: 'Alpha banner finished', status: 'DONE', completedAt: new Date(), assignedToId: w.teamA.id },
+      { clientId: w.clientB.id, projectId: w.projB.id, title: 'BETASECRET finished', status: 'DONE', completedAt: new Date() },
+    ] });
+    const r = await ask(admin, 'اعملي ريبورت عن اللي تم في Alpha الشهر ده');
+    expect(r.query.topic).toBe('report');
+    expect(r.reply.text.join(' ')).toContain('مهام منجزة 1');
+    expect(all(r)).toContain('Alpha banner finished');
+    expect(all(r)).not.toContain('BETASECRET');
+    const everyone = await ask(admin, 'اعملي ريبورت عن الشغل اللي تم الشهر ده');
+    expect(everyone.reply.table?.rows.map((x) => x[0])).toEqual(expect.arrayContaining(['Alpha Co', 'Beta Co']));
+    expect((await ask(am, 'اعملي ريبورت عن اللي تم في Beta الشهر ده')).reply.text[0]).toContain('لم أجد «beta»');
+    for (const s of ['اعملي ريبورت عن Beta الشهر ده', 'اعملي ريبورت عن الشغل اللي تم الشهر ده']) expect(all(await ask(am, s)), s).not.toMatch(/SECRET|Beta Co/);
+    expect((await ask(admin, 'اعمل تاسك جديدة لـ Yara')).reply.text[0]).toContain('أقرأ البيانات');
   });
 
   it('does not trust the names the page sends back', async () => {

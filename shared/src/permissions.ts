@@ -61,7 +61,7 @@ export const JOB_ROLE_PERMISSIONS: Record<JobRole, Permission[]> = {
     ...BASE, 'clients.edit', 'contacts.manage', 'notes.internal', 'onboarding.manage',
     'projects.create', 'projects.edit', 'tasks.assign', 'tasks.edit_all', 'tasks.view_team', 'tasks.manage_spaces', 'tasks.templates', 'tasks.automations',
     'campaigns.view', 'content.view', 'deliverables.approve', 'reports.view', 'reports.export', 'files.delete',
-    'time.view_all', 'workload.view', 'attendance.view_all', 'attendance.manage', 'leave.approve', 'performance.view', 'meta.view', 'shopify.view',
+    'time.view_all', 'workload.view', 'attendance.view_all', 'attendance.manage', 'leave.approve', 'performance.view', 'meta.view', 'shopify.view', 'shopify.manage',
   ],
   ACCOUNT_MANAGER: [
     ...BASE, 'clients.create', 'clients.edit', 'contacts.manage', 'notes.internal', 'onboarding.manage',
@@ -69,7 +69,7 @@ export const JOB_ROLE_PERMISSIONS: Record<JobRole, Permission[]> = {
     'campaigns.view', 'campaigns.create', 'campaigns.edit', 'content.view', 'content.manage', 'deliverables.create', 'deliverables.approve',
     'reports.view', 'reports.create', 'reports.export', 'files.delete', 'workload.view', 'invoices.view', 'contracts.view', 'meta.view', 'meta.manage', 'budgets.manage', 'shopify.view', 'shopify.manage',
   ],
-  WEB_DEVELOPER: [...BASE, 'deliverables.create'],
+  WEB_DEVELOPER: [...BASE, 'deliverables.create', 'shopify.view', 'shopify.manage'],
   DESIGNER: [...BASE, 'content.view', 'deliverables.create'],
   VIDEO_EDITOR: [...BASE, 'content.view', 'deliverables.create'],
   // runs the paid ads: campaigns, Meta results and ad budgets for the clients they are assigned to

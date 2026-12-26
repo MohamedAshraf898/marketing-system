@@ -20,7 +20,7 @@ import { pastDueWhere } from '../taskDue';
 import { answer, dateText, money, num, periodText, PLATFORM, TYPE, within, type Reply } from './answer';
 import { fact, PLACES, where } from './knowledge';
 import { LABEL, matchNames, named } from './records';
-import { understandStaff, whoIn, type Entity, type Last, type StaffQuery, type Topic } from './staffUnderstand';
+import { strangerIn, understandStaff, whoIn, type Entity, type Last, type StaffQuery, type Topic } from './staffUnderstand';
 import { nearlySame, type Period } from './understand';
 
 type AuthUser = NonNullable<Express.Request['user']>;
@@ -73,7 +73,7 @@ export async function staffAnswer(question: string, user: AuthUser, scope: Scope
     prisma.user.findMany({ where: { role: { in: ['ADMIN', 'TEAM'] }, status: 'ACTIVE', email: { not: WEBSITE_USER_EMAIL } }, select: { id: true, name: true, jobRole: true, jobRoles: true, jobTitle: true, role: true }, orderBy: { name: 'asc' } }),
     prisma.client.findMany({ where: scope.role === 'ADMIN' ? {} : { id: { in: scope.fullClientIds } }, select: { id: true, companyName: true, name: true, status: true, accountManagerId: true } }),
   ]);
-  const everyClient: Entity[] = clients.map((c) => ({ id: c.id, name: c.companyName, more: c.name }));
+  const everyClient: Entity[] = clients.map((c) => ({ id: c.id, name: c.companyName, more: c.name, old: ['ARCHIVED', 'CHURNED'].includes(c.status) }));
   // an id sent back by the page only counts when this person may see it
   const before = last;
   if (last && before && ((before.clientId && !clients.some((c) => c.id === before.clientId)) || (before.personId && before.personId !== 'me' && !people.some((p) => p.id === before.personId)))) last = { ...last, clientId: null, personId: null };
@@ -123,8 +123,8 @@ export async function staffAnswer(question: string, user: AuthUser, scope: Scope
     if ((place.admin && !admin) || (place.perm && !has(place.perm))) return say(refuse());
     return say(reply([L(`تجدها في صفحة «${place.ar}».`, `You will find it on the "${place.en}" page.`)], to(place.to, `افتح ${place.ar}`, `Open ${place.en}`)));
   }
-  // "make a task for Sara": it reads, it never changes anything
-  if (/^(ممكن |لو سمحت |please |can you )?(اعمل|اعملي|اعمللي|انشي|اضف|ضيف|ضيفي|احذف|امسح|عدل|غير|ابعت|ابعتي|ارسل|سجل|سجلي|اعتمد|وافق|create|add|make|delete|remove|send|update|change|assign|approve) /.test(u.text) && !/ (ايه|ايش|شو|وش|what)( |$)/.test(text)) {
+  // "make a task for Sara": it reads, it never changes anything (a report is only reading)
+  if (u.topic !== 'report' && !/ (ال)?(ريبورت|تقرير|ملخص|report|summary) /.test(text) && /^(ممكن |لو سمحت |please |can you )?(اعمل|اعملي|اعمللي|انشي|اضف|ضيف|ضيفي|احذف|امسح|عدل|غير|ابعت|ابعتي|ارسل|سجل|سجلي|اعتمد|وافق|create|add|make|delete|remove|send|update|change|assign|approve) /.test(u.text) && !/ (ايه|ايش|شو|وش|what)( |$)/.test(text)) {
     const at = PLACES.find((p) => p.re.test(u.text) && (!p.perm || has(p.perm)) && (!p.admin || admin));
     return say(reply([L(`أنا أقرأ البيانات وأجيب فقط، ولا أضيف أو أغيّر أو أرسل شيئًا.${at ? ` يمكنك عملها من صفحة «${at.ar}».` : ''}`, `I only read the data and answer. I do not add, change or send anything.${at ? ` You can do it on the "${at.en}" page.` : ''}`)], at ? to(at.to, `افتح ${at.ar}`, `Open ${at.en}`) : {}));
   }
@@ -170,6 +170,7 @@ export async function staffAnswer(question: string, user: AuthUser, scope: Scope
       case 'files': return files();
       case 'news': return news();
       case 'work': return work();
+      case 'report': return report();
       case 'onboarding': return onboarding();
       case 'services': return { ...(await answer({ ...q, kind: 'services' }, scope, NONE, today)), suggestions: suggest() };
       default: return (await byName()) ?? { ...reply([L('لم أفهم السؤال جيدًا، ولا أريد أن أعطيك معلومة خاطئة. أجيب من بيانات السيستم فقط، فجرّب أحد هذه الأسئلة أو اكتب اسم العميل أو المهمة.', 'I did not quite get that, and I do not want to tell you something wrong. I only answer from the system data: try one of these, or type the name of a client or a task.')], { suggestions: starters }), understood: false };
@@ -409,6 +410,40 @@ export async function staffAnswer(question: string, user: AuthUser, scope: Scope
     return reply([latest ? L('آخر ما أُرسل للعملاء:', 'The latest sent to clients:') : L(`ما أُرسل للعملاء${forWho} ${q.periodGiven ? inWhen : 'هذا الأسبوع'}: ${rows.length}.`, `Sent to clients${forWho} ${q.periodGiven ? inWhen : 'this week'}: ${rows.length}.`), rest(rows.length)], { ...(u.by === 'client' ? table([L('العميل', 'Client'), L('العدد', 'Count')], groupByClient(rows)) : table([L('العمل', 'Item'), L('العميل', 'Client'), L('النوع', 'Type'), L('أُرسل', 'Sent'), L('الحالة', 'Status')], rows.map((r) => [cut(r.name, 50), r.client.companyName, TYPE[lang][r.type] ?? r.type, date(r.submittedAt), label('deliverable', r.status)]))), ...to('/deliverables', 'افتح الأعمال', 'Open deliverables') });
   }
 
+  /** What was done in a period: for one client the list itself, for everyone a line for each client. */
+  async function report(): Promise<Reply> {
+    // a client this person does not see (or a misspelt name): say so instead of reporting on everyone
+    const stranger = !u.clientId && !u.between.length ? strangerIn(u.text) : null;
+    if (stranger) return reply([L(`لم أجد «${stranger}» بين العملاء المتاحين لك. تأكد من الاسم، أو اطلب التقرير بدون اسم ليشمل كل عملائك.`, `I did not find "${stranger}" among the clients you can see. Check the name, or ask without a name to cover all your clients.`)], { suggestions: clients.filter((c) => c.status === 'ACTIVE').slice(0, 4).map((c) => L(`تقرير ${c.companyName} هذا الشهر`, `${c.companyName} report this month`)) });
+    const p: Period = q.periodGiven ? q.period : { from: `${today.slice(0, 8)}01`, to: today };
+    const title = q.periodGiven ? inWhen : L('هذا الشهر', 'this month');
+    const whose = { client: { select: { companyName: true } } } as const;
+    const open: Prisma.TaskWhereInput = { AND: [taskWhere(scope), own, { archivedAt: null, status: { in: ACTIVE_TASK_STATUSES } }] };
+    const [tk, de, co, rq, openTasks, late, ads] = await Promise.all([
+      has('tasks.view') ? prisma.task.findMany({ where: { AND: [taskWhere(scope), own, { archivedAt: null, status: 'DONE', completedAt: within(p) }] }, orderBy: { completedAt: 'desc' }, take: 3000, select: { title: true, completedAt: true, assignedTo: { select: { name: true } }, ...whose } }) : [],
+      prisma.deliverable.findMany({ where: { AND: [deliverableWhere(scope), own, { submittedAt: within(p) }] }, orderBy: { submittedAt: 'desc' }, take: 1000, select: { name: true, submittedAt: true, createdBy: { select: { name: true } }, ...whose } }),
+      has('content.view') ? prisma.contentItem.findMany({ where: { AND: [contentWhere(scope), own, { status: 'PUBLISHED', publishDate: { gte: parseDateOnly(p.from), lte: endOfDayUtc(p.to) } }] }, orderBy: { publishDate: 'desc' }, take: 1000, select: { title: true, publishDate: true, ...whose } }) : [],
+      prisma.request.findMany({ where: { AND: [requestWhere(scope), own, { status: 'COMPLETED', completedAt: within(p) }] }, orderBy: { completedAt: 'desc' }, take: 1000, select: { title: true, completedAt: true, assignedTo: { select: { name: true } }, ...whose } }),
+      has('tasks.view') ? prisma.task.count({ where: open }) : 0, has('tasks.view') ? prisma.task.count({ where: { AND: [open, pastDueWhere()] } }) : 0,
+      u.clientId && has('reports.view') ? prisma.report.aggregate({ where: { AND: [reportWhere(scope), own, { date: within(p) }] }, _sum: { spend: true, conversionValue: true, conversions: true } }) : null,
+    ]);
+    const done = [
+      ...de.map((x) => ({ type: L('عمل أُرسل', 'Sent work'), name: x.name, at: x.submittedAt, by: x.createdBy?.name, of: x.client.companyName, k: 1 })), ...tk.map((x) => ({ type: L('مهمة', 'Task'), name: x.title, at: x.completedAt, by: x.assignedTo?.name, of: x.client?.companyName ?? L('بدون عميل', 'No client'), k: 0 })),
+      ...co.map((x) => ({ type: L('منشور', 'Post'), name: x.title, at: x.publishDate, by: undefined, of: x.client.companyName, k: 2 })), ...rq.map((x) => ({ type: L('طلب', 'Request'), name: x.title, at: x.completedAt, by: x.assignedTo?.name, of: x.client.companyName, k: 3 })),
+    ].sort((a, b) => +(b.at ?? 0) - +(a.at ?? 0));
+    const counts = [has('tasks.view') && L(`مهام منجزة ${tk.length}`, `${tk.length} tasks finished`), L(`أعمال أُرسلت للعميل ${de.length}`, `${de.length} items sent to the client`), has('content.view') && L(`منشورات نُشرت ${co.length}`, `${co.length} posts published`), L(`طلبات اكتملت ${rq.length}`, `${rq.length} requests completed`)].filter(Boolean).join(L('، ', ', '));
+    const text = [L(`تقرير ما تم${forWho} ${title}:`, `Work done${forWho} ${title}:`), `${counts}.`];
+    if (ads?._sum.spend) {
+      const cur = (await prisma.metaLink.findUnique({ where: { clientId: u.clientId! }, select: { currency: true } }))?.currency || 'AED';
+      text.push(L(`الإعلانات: صرف ${money(ads._sum.spend, lang, cur)}، ونتائج ${num(ads._sum.conversions ?? 0)}${ads._sum.conversionValue ? `، ومبيعات ${money(ads._sum.conversionValue, lang, cur)}` : ''}.`, `Ads: ${money(ads._sum.spend, lang, cur)} spent, ${num(ads._sum.conversions ?? 0)} results${ads._sum.conversionValue ? ` and ${money(ads._sum.conversionValue, lang, cur)} in sales` : ''}.`));
+    }
+    if (has('tasks.view')) text.push(L(`المتبقي الآن: مهام مفتوحة ${openTasks}، المتأخر منها ${late}.`, `Still open: ${openTasks} tasks, ${late} of them overdue.`));
+    if (u.clientId) return reply([...text, rest(done.length)], { ...table([L('البند', 'Item'), L('النوع', 'Type'), L('التاريخ', 'Date'), L('المسؤول', 'By')], done.map((x) => [cut(x.name, 60), x.type, date(x.at), x.by ?? '—'])), ...to(`/clients/${u.clientId}`, 'افتح صفحة العميل', 'Open the client'), suggestions: suggest(L(`المهام المتأخرة لـ${client}`, `Overdue tasks for ${client}`), has('reports.view') && L(`أداء ${client} هذا الشهر`, `${client} results this month`)) });
+    const g = new Map<string, number[]>();
+    for (const x of done) { const n = g.get(x.of) ?? [0, 0, 0, 0]; n[x.k]++; g.set(x.of, n); }
+    const rows = [...g].sort((a, b) => sum(b[1], (x) => x) - sum(a[1], (x) => x));
+    return reply([...text, rest(rows.length)], table([L('العميل', 'Client'), L('مهام', 'Tasks'), L('أعمال', 'Sent'), L('منشورات', 'Posts'), L('طلبات', 'Requests')], rows.map(([name, n]) => [name, ...n.map(String)])));
+  }
   async function orders(): Promise<Reply> {
     const w: Prisma.ServiceOrderWhereInput = admin ? {} : { clientId: { in: scope.visibleClientIds } };
     const paid = /عربون|deposit|دفع|paid|تاكيد|confirm/.test(text);

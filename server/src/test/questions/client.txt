@@ -25,3 +25,38 @@ greeting: مساء الورد|هاي|اهلين|صباح النور|السلام
 thanks: الف شكر|شكرا لكم|كتر خيرك|ممتاز شكرا|thank you so much|perfect thanks|shokran awy|teslam
 help: تقدر تعمل ايه|اسألك عن ايه|ازاي استخدمك|ايش تعرف|انت بوت|what do you do|how does this work|enta bte3raf eh|momken tsa3dny|وش تسوي
 unknown: مين كسب الماتش امبارح|احسن مطعم في دبي|سعر الذهب اليوم|ترجملي الجملة دي|اكتبلي قصة|كم سعر ايفون|درجة الحرارة كام|مين رئيس امريكا|احكيلي نكتة|عندك كام سنة|طريقة عمل الكيكة|who is the president|what is the weather|write me a poem|translate this to french|recipe for pasta|bitcoin price|meen kesb el match|e7kely nokta|ايه عاصمة فرنسا|كيف اروح المطار|مواعيد الصلاة|افضل سيارة عائلية|solve this equation for me|play some music
+metric: الفلوس اللي اتحرقت على سناب الشهر ده كام|دخلنا قد إيه من المتجر الأسبوع اللي فات|how much money came in from the store last week|كم وصلنا طلب من التطبيق أمس|saraft kam 3ala tiktok elosbo3 elly fat|what's my average order value|كام واحد زار الموقع امبارح|متوسط قيمة الطلب كم
+rank: مين أكتر منصة كسبتنا|which city buys the most|أكتر محافظة بتطلب مننا|a2wa e3lan 3andena eh|top 5 products this month|وش أكثر منتج ينطلب
+overview: طمني على الإعلانات|الدنيا ماشية ازاي عندي|how's business|عطني نبذة عن النتايج|elde3aya 3amla eh
+why: الأوردرات واقفة ليه|ليه مفيش طلبات اليومين دول|what happened to our sales|وش اللي خلى المبيعات تنزل
+advice: ايه رأيك أوقف إعلانات سناب|وين أحط ميزانيتي|where should I put my budget|a7ot feloos aktar fe meta wala google|تنصح أسوي خصم
+target: فاضل كام على هدف الشهر|will we make our number this month|كم نسبة تحقيق الهدف
+approvals: في حاجة عايزاني أوافق عليها|هل في تصميم بانتظاري|anything I should sign off on|3ayzeen mowafa2ty 3ala eh
+upcoming: ايه اللي نازل بكرة على انستجرام|when is the next post|البوست الجاي امتى
+requests: اللي طلبته منكم عملتوا فيه ايه|did you start on my request|وين التصميم اللي طلبته|el design elly talabto feen
+invoices: فاضل عليا فلوس ليكم|when do I pay next|وش المبلغ المطلوب مني|ab3at elfloos emta
+contract: امتى العقد هيخلص|كم شهر باقي في العقد|how many months left on my contract
+manager: رقم اللي ماسك حسابي|حد يرد عليا لو سمحتوا|I need to speak to a human|مين بيتابع حسابي
+files: عايز اللوجو بجودة عالية|send me the logo in high quality|وين ألقى ملفاتي
+work: ايه الشغل اللي اتعمل ليا الشهر ده|show me what you've worked on|ايه اللي تم في حسابي الشهر ده|shaghalto fe eh elosbo3 da
+profit: طلعلي المكسب بعد الإعلانات|am I losing money
+campaigns: عندي كام حملة دلوقتي|are my ads running right now
+unknown: مين هداف الدوري|what's the capital of Italy|احجزلي طيارة|اعملي واجب الرياضيات
+services: عندكم تصوير منتجات بكام|do you do TikTok videos and how much
+metric: مصروف ميتا وصل لكام|كام مشاهدة للإعلانات النهارده|how many people saw my ads|تكلفة الأوردر الواحد|3adad el orders elnaharda|كم ربح كل ريال أصرفه|what did tiktok cost me this month|معدل التحويل كام
+rank: إيه أكتر حاجة بتتباع|which ad should I be proud of|أفضل يوم للمبيعات|وين أحسن نتايج ميتا ولا سناب|aktar montag byetbe3|the campaign with the lowest results
+overview: عامل إيه الشهر ده مقارنة باللي فات|وريني أرقامي|show me everything about my ads this week|natayeg elosbo3 da eh|شلون الأداء هالأسبوع
+why: ليه الصرف عالي ومفيش مبيعات|why am I getting less orders|leh el orders 2alela|شو سبب ارتفاع التكلفة
+advice: محتاج نصيحة أزود المبيعات|what would you do in my place|ناقصني إيه عشان أكبر|أوقف سناب ولا أكمل
+approvals: عندي حاجة أراجعها|فيه شي لازم أوافق عليه|designs that need my ok
+upcoming: خطة الأسبوع الجاي إيه|what's planned for next week|هتنزلوا كام بوست الشهر الجاي
+requests: عايز أعرف طلبي اتأخر ليه|is my banner ready|طلب التصميم حقي وين وصل
+invoices: ليكم عندي كام|send me the last bill|متى موعد الدفع|elfatora wesletny wala la2
+contract: عايز أعرف تفاصيل عقدي|when can I renew|العقد فاضل عليه قد ايه
+manager: مين الأكونت بتاعي|عندي شكوى|I want to complain
+files: ممكن ملف التصميم المفتوح|where are my photos
+work: خلصتوا كام فيديو الشهر ده|عايز ريبورت باللي اتعمل|what has the team done lately
+messages: حد بعتلي حاجة|did my manager text me
+campaigns: الحملة بتاعتي لسه ماشية|which ads are on now
+unknown: اسم رئيس فرنسا ايه|كام سعر الدهب|عايز اكل بيتزا
+services: عايز اعمل متجر جديد هيكلفني كام|what else can you do for my brand and prices

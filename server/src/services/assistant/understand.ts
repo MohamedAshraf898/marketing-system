@@ -115,13 +115,13 @@ const WORDS: Partial<Record<Concept, string>> = {
   best: 'افضل احسن اقوي اعلي اكثر اكتر انجح ازين احلي اول best top highest strongest most better winning',
   worst: 'اسوا اسوء اضعف اقل اوحش اخس worst lowest weakest least worse bad',
   compare: 'قارن قارنلي مقارنه مقابل بالمقارنه زادت زاد ارتفع ارتفعت تحسن تحسنت اتحسنت اتغير تغير فرق الفرق compare compared comparison versus vs change changed than growth improved',
-  why: 'ليش ليه لماذا لشو علاش سبب why reason',
+  why: 'ليش ليه لماذا لشو علاش علاه سبب why reason',
   advice: 'تنصحوني تنصحون تنصحونا نصايح اقتراحات اقتراحاتكم suggestions tips recommendations تنصحني تنصح نصيحه انصحني اقترح اقتراح ازود ازيد اوقف اعمل اسوي recommend advice advise suggest should improve',
   overview: 'ملخص اداء ادايي نتايج نتايجي ارقام ارقامي وضع وضعي وضعنا اخبار تقرير الاداء احصاييات ماشيه ماشي summary overview performance results report numbers stats doing',
   target: 'هدف الهدف تارجت تارقت target goal',
   work: 'تصميم تصاميم تصميمات فيديو فيديوهات ريلز اعمال شغل شغلكم اشتغلتوا اشتغلتو عملتوا عملتو سويتوا سويتو سلمتوا سلمتو انجزتوا انجزتم مخرجات design designs video videos deliverable deliverables delivered work',
   approvals: 'موافقه موافقتي موافقات اعتماد اعتمادي اوافق اعتمد approve approval approvals',
-  upcoming: 'قادم قادمه جاي جايه هينزل هتنزل بينزل راح مجدول مجدوله جدول upcoming scheduled schedule calendar',
+  upcoming: 'قادم قادمه جاي جايه هينزل هتنزل بينزل مجدول مجدوله جدول upcoming scheduled schedule calendar',
   requests: 'طلباتي طلبي طلبتها طلبته طلبتهم طلبناه طلبناها طلبت طلبنا request requests requested ordered asked',
   tasks: 'تاسك تاسكات تاسكاتي مهمه مهام مهمات مهامي task tasks',
   projects: 'مشروع مشاريع مشروعي مشاريعي مرحله مراحل project projects milestone milestones',
@@ -136,7 +136,7 @@ const WORDS: Partial<Record<Concept, string>> = {
   manager: 'زعلان متضايق مشكله مشكلتي شكوي اشتكي complaint problem angry مديري مدير مسوول المسوول مسؤول اكاونت تواصل اتواصل اكلم اتكلم اكلمه manager contact talk human',
   services: 'خدمات خدماتكم باقات باقه اسعاركم service services packages',
   greeting: 'هلا مرحبا اهلا هاي السلام سلام هلو صباح مساء hi hello hey salam morning',
-  thanks: 'شكرا مشكور تسلم تسلمي يسلمو يسلموا متشكر thanks thank thx',
+  thanks: 'شكرا مشكور تسلم تسلمي يسلمو يسلموا متشكر thanks thank thx teslam',
   help: 'تساعدني تقدر تعرف ساعدني help',
   ads: 'اعلان اعلانات اعلاناتي اعلاني اعلاناتنا دعايه ادز ممول ممولات ads ad advertising marketing',
   store: 'متجر متجري المتجر موقع الموقع موقعي ستور محل شوبيفاي store shop shopify website',
@@ -146,43 +146,49 @@ const WORDS: Partial<Record<Concept, string>> = {
 
 const PHRASES: Array<[Concept, RegExp]> = [
   ['m:aov', /متوسط (قيمه )?(ال)?(طلب|اوردر|سله|فاتوره)|average order|order value|basket/],
-  ['m:cpa', /(تكلفه|سعر|كلفه|بكام|بكم) (ال)?(نتيجه|تحويل|ليد|عميل|طلب|اوردر|شرا)|(يكلفني|بيكلفني|كلفني) (كل )?(ال)?(عميل|زبون|طلب|اوردر|ليد)|cost (per|for each|of a) |per (result|lead|purchase)/],
+  ['m:cpa', /(each|one|every|a) (lead|order|sale|customer) costs?|costs? (me|us) (per|a) |(تكلفه|سعر|كلفه|بكام|بكم) (ال)?(نتيجه|تحويل|ليد|عميل|طلب|اوردر|شرا)|(يكلفني|بيكلفني|كلفني) (كل )?(ال)?(عميل|زبون|طلب|اوردر|ليد)|cost (per|for each|of a) |per (result|lead|purchase)/],
+  ['m:clicks', /(كم|كام) زياره|زياره جتنا/],
   ['m:cpc', /(تكلفه|سعر) (ال)?(نقره|كليك|ضغطه)|cost per click/],
   ['m:reach', /(كام|كم) (واحد|شخص|حد) (شاف|وصل)|how many people (saw|seen)|people saw/],
   ['m:ctr', /(نسبه|معدل) (ال)?(نقر|نقرات|كليك|ضغط)|click ?through|click rate/],
+  ['m:followers', /(متابع|متابعين) (جديد|جداد|زاد)/],
   ['m:results', /(كام|كم) (واحد|شخص|حد) (اشتري|طلب)|(كم|كام|قديش) (عميل|زبون|زباين|عملا)|(عميل|زبون) جديد|عملا (جدد|جداد)|new customer/],
   ['m:roas', /كل (درهم|ريال|جنيه|دينار)|العايد|per dirham|every dirham|العوايد/],
   ['m:orders', /(طلبات|طلب) (ال)?(متجر|موقع|ستور|زباين|عملاء)|(كم|كام|قد ايش|عدد|شكد|اديش|قديش) (ال)?(طلب|طلبات)( |$)/],
   ['m:spend', /(اتصرف|انصرف|صرفنا|صرفتوا) (كام|كم|قد|علي)|(كام|كم|قد ايه|قد ايش) (اتصرف|انصرف)|كم (كلف|دفع)[^ ]* .*اعلان|دفع[^ ]* .*(اعلان|ميتا|سناب|جوجل|تيك)|(اعلان)[^ ]* .*(كلف|دفع)/],
   ['m:sales', /(متجر|موقع|ستور) (باع|جاب)|مبيعات[^ ]* في (شهر )?رمضان|دخل[^ ]* (كم|كام|قد)|(كم|كام) (دخل|جاب|كسب)|how much (did )?(i|we) (make|made|earn|sell)/],
-  ['d:day', /(افضل|احسن|اعلي|اكثر|اكتر|اسوا|اقل|اضعف|انهي|اي) يوم|(best|worst|top|which) day|يوميا|day by day/],
-  ['d:creative', /(افضل|احسن|اقوي|اعلي|اكثر|اكتر|اسوا|اضعف|انجح|انهي|اي|وش|ايش|كل) (ال)?اعلان( |$)|(best|worst|top|which|weakest) ads?( |$)/],
+  ['d:day', /(top|best|highest) (sales |orders? )?day|(افضل|احسن|اعلي|اكثر|اكتر|اسوا|اقل|اضعف|انهي|اي) يوم|(best|worst|top|which) day|يوميا|day by day/],
+  ['d:creative', /(what|which) ads? |(افضل|احسن|اقوي|اضعف|اسوا) (ال)?اعلان |(افضل|احسن|اقوي|اعلي|اكثر|اكتر|اسوا|اضعف|انجح|انهي|اي|وش|ايش|كل) (ال)?اعلان( |$)|(best|worst|top|which|weakest) ads?( |$)/],
   ['p:TIKTOK', /تيك ?توك|tik ?tok/],
   ['p:SNAPCHAT', /سناب ?شات/],
   ['compare', /(احسن|افضل|اقل|اكثر|اكتر|اعلي) من( |$)|(go|went|gone|going) (up|down)|(better|worse|more|less|higher|lower) than/],
   ['compare', /ولا (الشهر|الاسبوع|شهر|اللي|امس|السنه)|(^| )(زدنا|زدت|تحسنا|نزلنا|نزلت|نزل|قلت|تراجع[^ ]*)( |$)/],
   ['why', /(ايش|شو|شنو|وش|ايه) (ال)?سبب|how come/],
-  ['advice', /(ايه|ايش|وش|شو) (اللي |الي )?(نحسنه|نحسن|نطوره|نغيره)|(ال)?خطوه (ال)?(جايه|قادمه)|(هل )?نكمل (في|علي)|(ايش|شو|شنو|وش|ايه|ماذا) (اسوي|اعمل|افعل|لازم)|what (should|can) (i|we)|كيف (ازيد|احسن|ارفع|اطور)|ازاي (ازود|احسن|ارفع)|(كيف|ازاي|شلون|how (can|do) i) (ممكن )?(ا|ن|نقدر |اقدر )?(قلل|خفض|نزل|زيد|زود|حسن|رفع|طور|كبر|increase|improve|reduce|lower|grow|get more|sell more)|اسكر|اوقف (ال)?(حمله|اعلان)/],
-  ['overview', /(كيف|ازاي) (ماشيه|ماشي) (ال)?|(كيف|ازاي|شلون) (ماشيه |مشيت )?(ال)?حملات|(شو|ايش|وش) صار ب(ال)?(حمل|اعلان)|(ال)?شغل ماشي ازاي|كيف (ال)?(وضع|شغل|اداء|امور|اعلان|حمل|شهر|اسبوع)|(ايش|وش|شو|ايه|شنو|ايه) (اخبار|صار|وضع|الاخبار)|عامل[^ ]* ايه|عاملين ايه|ماشي[^ ]* ازاي|ازاي ماشي|how (am|are|is|was|did)|going on/],
+  ['advice', /(نعمل|اعمل|اسوي|نسوي|نعمله) (ايه|ايش|شو) (عشان|علشان|لحتي)|(ايش|وش|شو) (نسوي|اسوي|اعمل|نعمل) (عشان|علشان|لحتي)|how (do|can|should) (we|i) (sell|get more|increase|improve|grow)|(ازود|نزود|ارفع|نرفع|ازيد) .*ولا |(نصايح|افكار|اقتراحات)(كم|ك)|(ايه|ايش|وش|شو) (اللي |الي )?(نحسنه|نحسن|نطوره|نغيره)|(ال)?خطوه (ال)?(جايه|قادمه)|(هل )?نكمل (في|علي)|(ايش|شو|شنو|وش|ايه|ماذا) (اسوي|اعمل|افعل|لازم)|what (should|can) (i|we)|كيف (ازيد|احسن|ارفع|اطور)|ازاي (ازود|احسن|ارفع)|(كيف|ازاي|شلون|how (can|do) i) (ممكن )?(ا|ن|نقدر |اقدر )?(قلل|خفض|نزل|زيد|زود|حسن|رفع|طور|كبر|increase|improve|reduce|lower|grow|get more|sell more)|اسكر|اوقف (ال)?(حمله|اعلان)/],
+  ['overview', /(ال)?حملات (ماشيه ازاي|عامله ايه)|(وش|ايش|شو|ايه) اخبار (ال)?(حملات|اعلانات)|(كيف|شو) (ال)?(نتايج|وضعنا|وضع)|(كيف|ازاي) (ماشيه|ماشي) (ال)?|(كيف|ازاي|شلون) (ماشيه |مشيت )?(ال)?حملات|(شو|ايش|وش) صار ب(ال)?(حمل|اعلان)|(ال)?شغل ماشي ازاي|كيف (ال)?(وضع|شغل|اداء|امور|اعلان|حمل|شهر|اسبوع)|(ايش|وش|شو|ايه|شنو|ايه) (اخبار|صار|وضع|الاخبار)|عامل[^ ]* ايه|عاملين ايه|ماشي[^ ]* ازاي|ازاي ماشي|how (am|are|is|was|did)|going on/],
   ['approvals', /(للمراجعه|للاعتماد|للموافقه)( |$)|to (review|approve)( |$)|(محتاج|بانتظار|مستني|تنتظر|ينتظر|ناقص|تحتاج|يحتاج|منتظر)[^ ]* (ال)?(موافق|اعتماد|رد|ردي)[^ ]*|waiting (for|on) (me|my)|need[^ ]* my/],
-  ['upcoming', /(امتي|متي|امتا|when)( .*)? (ال)?(بوست|ريل|post|reel) (ال)?(جديد|جاي|قادم|new|next)|في (بوست|ريل) (اليوم|النهارده|بكره)|(هينزل|ينزل|بينزل|راح ينزل|بتنشروا|هتنشروا|تنشرون|تنشروا|منشور[^ ]* (ال)?(جاي|قادم))|next (post|week)|will (you )?(post|publish)|going live/],
-  ['work', /(وش|ايش|شو|شنو|ايه|ماذا) (سويتو|عملتو|اشتغلتو|انجزتو|سلمتو|قدمتو)|(عملتو|سويتو|اشتغلتو|سلمتو)[^ ]*|what (did|have) you (do|done|deliver|work|made)|you (did|done|do) for (me|us)/],
-  ['requests', /(مستني|منتظر|استني|waiting for)[^ ]* (ال|the |my )?(تصميم|فيديو|بانر|صور|شغل|design|video|banner)|when (will|do|can) i (get|receive|have)|is my (design|video|banner|request|order) (ready|done)|(طلب|طلبات) (عندي )?(مفتوح|متعطل|معلق)|(طلب|طلبات)[^ ]* (عندكم|معاكم|عندك|فين|وين|وصل|جاهز|متاخر)|(فين|وين|حاله) (ال)?طلب|my requests?|(طلب|طلبات|الحاجات|الحاجه|الاشيا|الشغل|شي)[^ ]* (اللي|الي|يلي) ?(انا )?(بعت|طلب|ارسل|طالب)[^ ]*|(اللي|يلي|الي) (انا )?(طلبت|طلبنا|طالب)[^ ]*|i (asked|requested|ordered)|طلب[^ ]* (من|م)(كم|نكم)|طلبت منكم/],
+  ['upcoming', /(خطه|جدول) (ال)?(محتوي|نشر|بوستات)|what are you (posting|publishing)|(content|posting) (plan|calendar|schedule)|(ال)?(ريل|بوست|منشور) (ال)?(جاي|جديد|قادم) (امتي|متي|هينزل|بينزل)|(امتي|متي|امتا|when)( .*)? (ال)?(بوست|ريل|post|reel) (ال)?(جديد|جاي|قادم|new|next)|في (بوست|ريل) (اليوم|النهارده|بكره)|(هينزل|ينزل|بينزل|راح ينزل|بتنشروا|هتنشروا|تنشرون|تنشروا|منشور[^ ]* (ال)?(جاي|قادم))|next (post|week)|will (you )?(post|publish)|going live/],
+  ['work', /(كم|كام) (تصميم|فيديو|ريل|بوست|بوستات) (عملت|سويت|سلمت)|(how many|number of) (designs?|videos?|reels?|posts?) (did you|you)( make| deliver)|(did )?the team (finish|do|deliver)|خلصتوا ايه|خلصتو ايه|(اللي|الي) (تم|اتعمل|اتنفذ)( |$)|(ايه|ايش|وش|شو|اي) (تم|اتعمل)|(وش|ايش|شو|شنو|ايه|ماذا) (سويتو|عملتو|اشتغلتو|انجزتو|سلمتو|قدمتو)|(عملتو|سويتو|اشتغلتو|سلمتو)[^ ]*|what (did|have) you (do|done|deliver|work|made)|you (did|done|do) for (me|us)/],
+  ['requests', /بعتلكم (طلب|حاجه)|طلبت (تصميم|بانر|فيديو|بوست)|(ال)?طلب (ديالي|تاعي|بتاعي)|طلباتي|(ال)?طلبات (بتاعتي|بتاعي)|(مستني|منتظر|استني|waiting for)[^ ]* (ال|the |my )?(تصميم|فيديو|بانر|صور|شغل|design|video|banner)|when (will|do|can) i (get|receive|have)|is my (design|video|banner|request|order) (ready|done)|(طلب|طلبات) (عندي )?(مفتوح|متعطل|معلق)|(طلب|طلبات)[^ ]* (عندكم|معاكم|عندك|فين|وين|وصل|جاهز|متاخر)|(فين|وين|حاله) (ال)?طلب|my requests?|(طلب|طلبات|الحاجات|الحاجه|الاشيا|الشغل|شي)[^ ]* (اللي|الي|يلي) ?(انا )?(بعت|طلب|ارسل|طالب)[^ ]*|(اللي|يلي|الي) (انا )?(طلبت|طلبنا|طالب)[^ ]*|i (asked|requested|ordered)|طلب[^ ]* (من|م)(كم|نكم)|طلبت منكم/],
   // "when" + "orders": never about the store
   ['requests', /(طلب|طلبات|طلبي|اوردر|order)[^ ]* .*(امتي|امتا|متي|ايمتي|ايمتا|when)( |$)|(امتي|امتا|متي|ايمتي|ايمتا|when)( |$).*(طلب|اوردر|order)/],
   ['profit', /(ربح|ارباح|مكسب)[^ ]* (ال)?(صافي|بعد)|(كم|كام|قديش)( [^ ]+){0,3} (ربح|ارباح|مكسب|مكسبي|ربحي)( |$)|صافي|بعد (كل )?(ال)?(مصاريف|تكاليف|مصروفات)|(بكسب|كسبان|رابح|ربحان) (ولا|او|or)|making money|after (all )?(costs|expenses)/],
-  ['campaigns', /حملات[^ ]* (اللي |الي )?(ماشيه|خلصت|انتهت|علي|حاليه|شغاله)|حملاتي (ال)?(حاليه|كلها)|(list|show)( me)? my campaigns|(حمل|حمله|حملات|اعلانات|campaign|ads)[^ ]* .*(شغال|واقف|متوقف|نشط|فعال|تنتهي|تخلص|بتخلص|هتخلص|بتنتهي|تبدا|هتبدا|بدات|running|live|active|paused|end|start)|(running|active|live|paused|current) (campaign|ads)|(شغال|واقف|متوقف|نشط|كم|كام|عدد)[^ ]* (ال)?(حمله|حملات)|(ميزانيه|budget)[^ ]* .*(حمل|campaign)/],
+  ['projects', /(موضوع|مشروع) (ال)?(موقع|متجر|هويه)/],
+  ['campaigns', /حملات (ال)?(ميتا|سناب|سنابشات|جوجل|تيكتوك|انستجرام) ?(ال)?(شغال|متوقف|حالي)?|(ايش|وش|شو|ايه) (ال)?حملات[^ ]* (ال)?(شغال|موقف|متوقف|واقف)|حملات[^ ]* (اللي |الي )?(ماشيه|خلصت|انتهت|علي|حاليه|شغاله)|حملاتي (ال)?(حاليه|كلها)|(list|show)( me)? my campaigns|(حمل|حمله|حملات|اعلانات|campaign|ads)[^ ]* .*(شغال|واقف|متوقف|نشط|فعال|تنتهي|تخلص|بتخلص|هتخلص|بتنتهي|تبدا|هتبدا|بدات|running|live|active|paused|end|start)|(running|active|live|paused|current) (campaign|ads)|(شغال|واقف|متوقف|نشط|كم|كام|عدد)[^ ]* (ال)?(حمله|حملات)|(ميزانيه|budget)[^ ]* .*(حمل|campaign)/],
   ['tasks', /(شغالين|بتشتغلو|تشتغلون|عم تشتغلو|تشتغلو)[^ ]* (على |ع |علي )?|working on|(في|فيه|شي|حاجه|ايه) ?(ال)?متاخر[^ ]*|overdue|running late/],
   ['news', /(did|have|what)( did)? i miss|^(ال)?(اشعارات|اشعاراتي|جديد)$|اخر (ال)?اخبار|(ايه|وش|ايش|شو|شنو|في|فيه|حاجه|شي)( في)? (ال)?(جديد|جديده)( |$)|what( is|s)? new|any updates|فاتني|since (i|my) (was|last)/],
   ['messages', /(قال|قالت|قلتو|كتبتو|كلمتو|رد|ردو|رديتو)[^ ]* (لي|لنا|عليا|علي|المدير|مدير)|(حد|احد|حدا) رد|قالي|قالولي|(anyone|manager|they|you) (reply|replied|say|said|write|wrote)|reply to me/],
+  ['messages', /(بعتلي|كتبلي|قالي|رد عليا|بعتولي) (ايه|ايش|شو)|(مدير حسابي|فريق) (بعت|كتب|قال)/],
   ['posts', /تفاعل (ال)?(انست|فيس|تيك|حساب|صفحه)|(ازاي|كيف) اداء (اخر )?(ريل|بوست)|(بوست|منشور|ريلز|ريل|post|reel|فيديو)[^ ]* .*(لايك|تفاعل|انتشر|اتشاف|انشاف|وصل|مشاهد|تعليقات|like|views|perform|reach|did|do)|(لايك|تفاعل|like|views)[^ ]* .*(بوست|منشور|ريل|post|reel)|(احسن|افضل|اكثر|اكتر|اعلي|اخر|best|top|last) (ال)?(بوست|منشور|ريلز|post|reel)/],
   ['invoices', /(علي|عليا|عليي|عليه|علينا) (فلوس|مبلغ|فاتوره|فواتير|دفعات|كام|كم|شي)|(كم|كام|ايش|ايه) (باقي )?(علي|عليا|علينا)( |$)(?!.*(تارجت|تارقت|هدف|اعلان|ميتا|سناب|جوجل|قوقل|تيك|حمل|snap|meta|google|tiktok|ads))|(باقي|متبقي)[^ ]* (علي|عليا|علينا)|لازم ادفع|ادفعلكم|دفع[^ ]* لكم|do i owe/],
   ['contract', /(ينتهي|بينتهي|يخلص|هيخلص|تجديد) .*(عقد|اشتراك)|(عقد|اشتراك)[^ ]* .*(ينتهي|يخلص|تجديد)/],
-  ['manager', /كلموني|كلمني (حد|احد)|(حد|احد) يكلمني|call me( |$)|(مين|من) مدير حسابي|(مدير|مسوول) (ال)?(حساب|اكاونت)|account manager|(رقم|اكلم|اتواصل|ابغي اكلم) .*(حد|احد|شخص|فريق|مدير)/],
+  ['contract', /(ينتهي|يخلص|يتجدد|يخلصش|باقي علي|بيخلص|اجدد|مده) (ال)?عقد|عقد(ي|نا)? .*(يخلص|ينتهي|يتجدد)/],
+  ['invoices', /what is my balance|do i owe|(balance|amount) due/],
+  ['manager', /عايز اكلم|محتاج حد|ابي اكلم|كلموني|كلمني (حد|احد)|(حد|احد) يكلمني|call me( |$)|(مين|من) مدير حسابي|(مدير|مسوول) (ال)?(حساب|اكاونت)|account manager|(رقم|اكلم|اتواصل|ابغي اكلم) .*(حد|احد|شخص|فريق|مدير)/],
   ['help', /(ايش|شو|شنو|وش|ايه|ماذا) (تقدر|بتعرف|تعرف|فيك|تسوي|بتعمل|ممكن تعمل)|تقدر تعمل ايه|بتعمل ايه|(مين|من) (انت|انتي)|what can you|who are you/],
-  ['greeting', /السلام عليكم|صباح الخير|مساء الخير|كيفك|كيف حالك|ازيك|شلونك|good (morning|evening)/],
+  ['greeting', /^(لاباس|كيداير|واش راك|كي داير)|السلام عليكم|صباح الخير|مساء الخير|كيفك|كيف حالك|ازيك|شلونك|good (morning|evening)/],
   ['thanks', /يعطيك العافيه|الله يعطيك|جزاك الله|يعطيكم/],
-  ['services', /(بكام|بكم) (ال)?(موقع|متجر|لوجو|هويه|اعلانات|خدمه)|(ايش|شو|وش|ايه|شنو) (ال)?خدمات|تكلفه (ال)?(خدمه|متجر|موقع|سيو|تصميم|تصوير)|(ايش|شو|وش|ايه) (تقدمون|بتقدموا|تسوون)|(هل )?(تسوون|بتعملوا) (فيديو|تصوير|موقع|مواقع|تصميم|سيو|موشن)|how much (is|for) (a |an )?(website|store|logo|video|shoot)|do you do ([a-z]+ )?(editing|design|video|seo|photography)|(اطلب|ابي|ابغي|عايز|بدي) خدمه|new service|do you (offer|do|make|provide|sell)|(كم|كام|قديش|اديش|شو|وش|ايه) (ال)?سعر(?! (ال)?(نقره|كليك|ضغطه|نتيجه|عميل|طلب|دولار|ذهب))|(هيكلفني|يكلفني|بيكلفني|بيكلف|يكلف) (كم|كام|قديش)|(بكم|بكام|كم سعر|سعر) (ال)?(تصوير|تصميم|فيديو|متجر|هويه|اداره)/],
+  ['services', /(يكلف|بكام|بكم|سعر|تكلفه|كم) .*(تصميم|تصوير|متجر|موقع|سوشيال|سيو|موشن|لوجو) .*عندكم|(how much is|cost for|price (of|for)) (a |an )?(new )?(website|product|logo|photo|seo|email|store|design|video|social)|(بكام|بكم) (ال)?(موقع|متجر|لوجو|هويه|اعلانات|خدمه)|(ايش|شو|وش|ايه|شنو) (ال)?خدمات|تكلفه (ال)?(خدمه|متجر|موقع|سيو|تصميم|تصوير)|(ايش|شو|وش|ايه) (تقدمون|بتقدموا|تسوون)|(هل )?(تسوون|بتعملوا) (فيديو|تصوير|موقع|مواقع|تصميم|سيو|موشن)|how much (is|for) (a |an )?(website|store|logo|video|shoot)|do you do ([a-z]+ )?(editing|design|video|seo|photography)|(اطلب|ابي|ابغي|عايز|بدي) خدمه|new service|do you (offer|do|make|provide|sell)|(كم|كام|قديش|اديش|شو|وش|ايه) (ال)?سعر(?! (ال)?(نقره|كليك|ضغطه|نتيجه|عميل|طلب|دولار|ذهب))|(هيكلفني|يكلفني|بيكلفني|بيكلف|يكلف) (كم|كام|قديش)|(بكم|بكام|كم سعر|سعر) (ال)?(تصوير|تصميم|فيديو|متجر|هويه|اداره)/],
 ];
 
 const WORD_LIST: Array<{ concept: Concept; word: string }> = Object.entries(WORDS).flatMap(([c, s]) => s!.split(' ').map((word) => ({ concept: c as Concept, word })));
@@ -310,13 +316,60 @@ const LISTS: Kind[] = ['requests', 'tasks', 'projects', 'campaigns', 'work', 'co
 export const NUMBER_KINDS: Kind[] = ['metric', 'rank', 'overview', 'why', 'advice', 'target'];
 const STOP = new Set('اللي الي يلي هل هو هي هم انا انت احنا نحن هذا هذه هذي هاي ده دي دا دول كان كانت يكون عن علي الي مع بين بعد قبل كل بعض اي فين وين امتي امتا متي ايمتي ليه ليش كيف ازاي شلون مين منو كام كم قديش شكد ايه ايش وش شو شنو ماذا حاجه حاجات شي اشيا عايز عاوز ابي ابغي بدي اريد قولي قول وريني عطني اعطني هات ممكن لو سمحت لسه خلاص بس كده كدا يعني طب طيب بتاع بتاعي بتاعتي بتاعنا حقي حقتي تبع تبعي عندي عندنا عندكم معاكم منكم لكم ليكم لي لنا فيه فيها الان الحين دلوقتي هلا اليوم امس بكره امبارح شهر الشهر اسبوع الاسبوع سنه السنه يوم الجاي الماضي the and for you your our are was were has have had did does will can could would what when where which who how why with from about this that these those there any all some please show tell give get got month week year day today yesterday last next status ready done late حاله جاهز جاهزه خلص خلصت هتخلص يخلص بيخلص هيخلص تخلص متاخر متاخره وصل وصلت هتجيلي هيجي تيجي هتيجي يجي صار حصل عمل عامل'.split(' '));
 
+const ADVICE = /(نعمل|اعمل|اسوي|نسوي) (ايه|ايش|شو) (عشان|علشان|لحتي)|(ايش|وش|شو) (نسوي|اسوي|اعمل|نعمل) (عشان|علشان|لحتي)|how (do|can|should) (we|i) (sell|get more|increase|improve|grow)|(ازود|نزود|ارفع|نرفع|ازيد) .*ولا |(نصايح|افكار|اقتراحات)(كم|ك)( |$)/;
+/** sentences that say plainly what they ask for, whatever else their words may mean; the first that fits wins */
+const PLAINLY: Array<[Kind, RegExp, Dimension?]> = [
+  ['services', /^(كم|بكم|بكام|كام|سعر|تكلفه|bkam)( [^ ]+)? .*(تصميم|تصوير|متجر|موقع|سوشيال|سيو|موشن|لوجو|هويه).* (عندكم|عندكو|معاكم)$|^(how much (is|for)|(what does it|does it) cost for|price (of|for)) (a |an )?(new )?(website|product|logo|photo|seo|email|store|design|video|social)/],
+  ['rank', /(افضل|احسن|اقوي|اقوا|اقوه|اضعف|اسوا|اوحش|انهي) (ال)?اعلان( |$)/, 'creative'],
+  ['overview', /حملات (ماشيه ازاي|عامله ايه|كيف ماشيه)|(وش|ايش|شو|ايه) اخبار (عن )?(ال)?(حملات|حملاتي|اعلانات|اعلاناتي)/],
+  ['advice', /(عشان|علشان|لحتي) (ال)?(نتايج|مبيعات|طلبات)( |$)/],
+  ['profit', /(كسبت|كسبنا|بكسب|بنكسب) (كام|كم)/],
+  ['campaigns', /(انهي|اي|كام|كم|وش|ايش|شو|ايه) (ال)?حملات? (ال)?(شغال|موقف|متوقف|واقف)/],
+  ['contract', /when can i renew|(ال)?عقد[^ ]* .*(فاضل|باقي|متبقي)/],
+  ['messages', /(manager|team|you|anyone) (text|message|messaged|write|wrote)( to)? me/],
+  ['campaigns', /(ال)?حمله (بتاعتي|حقتي|ديالي)?.*(ماشيه|شغاله|واقفه|وقفت)|(which|what) (ads|campaigns) are (on|live|running|active)/],
+  ['approvals', /(محتاج|مستني)[^ ]* راي/],
+  ['advice', /(اركز|نركز) (علي|في)|focus on/],
+  ['rank', /what (sells|sold) (the )?(most|best)/, 'product'],
+  ['comments', /(تعديل|تعديلات|ملاحظات|عدلت)[^ ]* .*(طلبته|طلبتها|قلت)/],
+  ['requests', /(طلبته|طلبتها|i asked for|i requested)( |$)/],
+  ['upcoming', /what goes live/],
+  ['requests', /طلب .*(وين|فين) (وصل|صار)|طلب[^ ]* .*وصل ل?(وين|فين)/],
+  ['advice', /in my place|if you were me|لو مكاني/],
+  ['rank', /which ad (should|did|is|was)/, 'creative'],
+  ['comments', /عدلت(و|وا|وه) (اللي|الي|ال)/],
+  ['news', /anything new|any news/],
+  ['posts', /(افضل|احسن|اعلي|اكتر) (ريل|بوست|منشور)( |$)/],
+  ['requests', /بعتلكم طلب|طلباتي|طلبات (بتاعتي|ديالي)|(اللي|الي) طلبته .*لسه/],
+  ['comments', /(have you|did you) (done|do|apply|see|fix) my (comments|edits|notes|revisions|feedback)/],
+  ['manager', /(عايز|ابي|ابغي|محتاج|بدي)[^ ]* (اكلم|اتكلم مع|اتواصل مع) (حد|احد|شخص|ال?مدير|مدير)/],
+  ['metric', /how much (money )?(came|did we (make|earn))|دخل(نا|لنا|لي)? (كام|كم|قد ايه)/],
+  ['metric', /(واحد|حد|شخص|زاير|زوار) (زار|دخل)( |$).*(موقع|متجر)|(visited|visitors to) (the |my )?(site|website|store)/],
+  ['rank', /(محافظه|مدينه|منطقه|city|region|area) .*(بتطلب|تطلب|بتشتري|تشتري|طلب|buys?|orders?)/],
+  ['target', /(make|hit|reach) (our|the|my) (number|target|goal)/],
+  ['approvals', /بانتظاري|(ل|في) انتظاري|sign off|اوافق علي|موافقتي/],
+  ['upcoming', /(ايه|ايش|وش|شو) (اللي|الي)? ?(نازل|هينزل|بينزل|هيتنشر)|(next|upcoming) post/],
+  ['invoices', /(مبلغ|فلوس|دفعه) (ال)?(مطلوب|مطلوبه|مستحق|مستحقه)( |$)|(ادفع|الدفع|دفعه جايه) .*(امتي|متي)|(امتي|متي) (ادفع|الدفع)|ابعت (ال)?فلوس/],
+  ['manager', /(حد|احد) (يرد|يكلمني|يتواصل)|(speak|talk) to (a |an )?(human|person|someone|real)/],
+  ['work', /you.?ve (worked|done|made|been working)|you (have )?worked on|(اشتغلتوا|اشتغلتو|شتغلتوا) (في|علي)? ?(ايه|ايش|شو)/],
+  ['services', /^(do you (do|make|offer)|بتعملوا|عندكم خدمه|تسوون) .*(how much|price|بكام|بكم)/],
+  ['files', /(ملف|ملفات) (ال)?(شعار|لوجو|هويه|تصاميم|براند)/],
+];
+const POLITE = /^(can you (please )?tell me|could you tell me|do you know|quick question|please|hi|hey|hello|لو سمحت|لو سمحتو|لو سمحتوا|من فضلك|معلش|ممكن اعرف|ممكن تقولي|ممكن تقول لي|ابي اعرف|ابغي اعرف|عايز اعرف|حابب اعرف|بدي اعرف|بالله|يا جماعه|ممكن) (?!(there|team|تعمل|تساعدني|تجاوب|help)( |$))(?=\S+ \S)/;
+/** The question without its polite opening, and with names of two words as one. */
+export function tidy(text: string): string {
+  let s = text.replace(/سناب شات/g, 'سنابشات').replace(/snap chat/g, 'snapchat').replace(/تيك توك/g, 'تيكتوك');
+  for (let i = 0; i < 3; i++) s = s.replace(POLITE, '');
+  return s;
+}
+
 /** The world outside the account: better to say it is not ours to answer than to answer something else. */
-export const OUTSIDE = /(^| )(ال)?(طقس|جو|جوي|دوري|ماتش|مباراه|مباريات|كوره|دولار|يورو|ذهب|ايفون|بيتكوين|نكته|حكايه|قصه|وصفه|طبخه|كيكه|عاصمه|مواعيد (ال)?صلاه|رئيس (ال)?(جمهوريه|امريكا|مصر)|ترجم|ترجملي|عمرك|weather|jokes?|poem|recipe|bitcoin|capital of|translate|football|match|president)( |$)|(عندك|عمرك) (كام|كم) سنه|اكتبلي (ايميل|رساله|قصه|كود)|(tell|write) me a /;
+export const OUTSIDE = /(^| )(ال)?(طقس|جو|جوي|دوري|ماتش|مباراه|مباريات|كوره|دولار|يورو|ذهب|دهب|ايفون|بيتكوين|نكته|حكايه|قصه|وصفه|طبخه|كيكه|مطعم|فندق|فيلم|كتاب|سياره|موبايل|سكان|عاصمه|مواعيد (ال)?صلاه|رئيس (ال)?(جمهوريه|امريكا|مصر)|ترجم|ترجملي|عمرك|weather|restaurant|hotel|movie|jokes?|poem|recipe|bitcoin|capital of|homework|pizza|بيتزا|youtube|يوتيوب|واجب|رياضيات|احجزلي|احجز لي|طياره|translate|football|match|president)( |$)|(عندك|عمرك) (كام|كم) سنه|اكتبلي (ايميل|رساله|قصه|كود)|(tell|write) me a /;
 
 /** `last` is the query of the question before, so "and last month?" or "and sales?" continue it. */
 export function understand(typed: string, today: string, last?: Query | null): Query {
   const question = fromFranco(typed);
-  const text = normalize(question).slice(0, 500);
+  const text = tidy(normalize(question).slice(0, 500));
   const arabic = (question.match(/[\u0600-\u06FF]/g) ?? []).length;
   const latin = (question.match(/[a-z]/gi) ?? []).length;
   const language: Query['language'] = arabic > 0 && arabic * 2 >= latin ? 'ar' : latin ? 'en' : last?.language ?? 'ar';
@@ -365,8 +418,12 @@ export function understand(typed: string, today: string, last?: Query | null): Q
   const about = rest.split(/\s+/).filter((w) => w.length >= 3 && !/^\d+$/.test(w) && !variants(w).some((v) => STOP.has(v))).slice(0, 12);
 
   let kind: Kind = 'unknown';
+  if (has('m:followers', 'm:results') && /جديد|new/.test(text)) c.delete('news');
+  if (/(did you|you) (make|deliver|do)|عملت[وم]|سويت[وم]|سلمت[وم]|خلصت[وم]/.test(text) && !/كومنت|تعديل|edits/.test(text)) for (const k of ['posts', 'upcoming'] as const) c.delete(k);
+  if (/(خطه|جدول) (ال)?(محتوي|نشر|بوستات)/.test(text)) c.delete('posts');
   const topic = TOPICS.find((k) => c.has(k as Concept));
   if (has('why')) kind = 'why';
+  else if (has('advice') && ADVICE.test(text)) kind = 'advice';
   else if (c.has('services') && PRICE.test(text) && !metrics.some((m) => ['cpa', 'cpc'].includes(m))) kind = 'services';
   else if (topic === 'requests' && (when || /طلبت|طلبنا|طالب|بعت[^ ]* (ل|لل)|asked|requested/.test(text))) kind = 'requests';
   else if (topic && !(topic === 'work' && (metrics.length || ranks)) && !(topic === 'manager' && (metrics.length || dimension))
@@ -384,10 +441,17 @@ export function understand(typed: string, today: string, last?: Query | null): Q
   else if (has('greeting')) kind = 'greeting';
   else if (period && rest.split(/\s+/).every((w) => !w || FILLER.has(w))) kind = 'overview';
 
+  const plain = PLAINLY.find(([, re]) => re.test(text));
+  if (plain && kind !== 'why') { kind = plain[0]; dimension = plain[2] ?? dimension; }
+
   // the words above say what it is about; the examples settle what they leave open or read differently
   const seen = guess(text);
+  if (kind === 'help' && has('thanks')) kind = 'thanks';
   if (OUTSIDE.test(text)) kind = 'unknown';
   else if (/(^| )(ال)?(منافس|منافسين|منافسيني|competitors?|other clients?|عملا تانيين|عملاكم)/.test(text)) kind = 'unknown';
+  else if (plain) { /* said plainly */ }
+  // a number asked for by its name is not something else that looks like it
+  else if (kind === 'metric' && (platform || /(^| )(كم|كام|قديش|شحال|قداش|how (much|many))( |$)/.test(text)) && !['services', 'invoices', 'unknown'].includes(seen.best.kind)) { /* as read */ }
   else if (kind === 'unknown' ? seen.best.score >= UNSURE && seen.best.score - seen.best.runnerUp >= MARGIN : !['metric', 'overview'].includes(seen.best.kind) && seen.best.score >= SURE && seen.best.score - seen.scoreOf(kind) >= CLEAR) {
     kind = seen.best.kind;
     if (kind === 'metric' && !metrics.length) kind = 'overview';
