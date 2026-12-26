@@ -101,7 +101,7 @@ const screen1v3 = z.object({
   name: str(120).min(2),
   email: z.string().trim().toLowerCase().email().max(200),
   phone: str(40).transform((s, c) => uaeMobile(s) ?? (c.addIssue({ code: 'custom', message: 'phone' }), z.NEVER)),
-  emirate: z.enum(EMIRATES),
+  emirate: z.enum(EMIRATES).nullish().transform((v) => v ?? undefined), // the final site asks it only for a shoot; left out, the one we know stays
   callOk: z.boolean(),
   projectStage: z.enum(PROJECT_STAGES),
   token: opt(100), // the form's own token when they go back and correct step 1, so a corrected phone stays one lead
