@@ -3,7 +3,7 @@ import { dayKey } from '../../lib/dates';
 import { ENGLISH, fromFranco, isEveryday, soundsLike } from './franco';
 import { trained } from './learn';
 import { STAFF_EXAMPLES } from './staffExamples';
-import { nearlySame, normalize, stem, understand, WORD_CONCEPTS, type Period, type Query } from './understand';
+import { nearlySame, normalize, stem, understand, WORD_CONCEPTS, type Period, type Query, OUTSIDE } from './understand';
 
 export const TOPICS = ['briefing', 'mine', 'tasks', 'workload', 'team', 'attendance', 'leave', 'staffreq', 'approvals', 'requests', 'projects', 'campaigns', 'figures', 'invoices', 'contracts', 'expenses', 'profit', 'clients', 'client', 'leads', 'meetings', 'complaints', 'time', 'content', 'orders', 'messages', 'notes', 'files', 'news', 'work', 'onboarding', 'services', 'greeting', 'thanks', 'help', 'unknown'] as const;
 export type Topic = (typeof TOPICS)[number];
@@ -29,24 +29,24 @@ const guess = trained(STAFF_EXAMPLES);
 const RULES: Array<[Topic, RegExp]> = [
   ['leads', /(نسبه|معدل|تحويل|rate|conversion).*(ليد|lead)|(ليد|lead).*(conversion|rate)/],
   ['content', /مواعيد (ال)?(نشر|بوست|محتوي)|جدول (ال)?(نشر|محتوي)/],
-  ['briefing', /what happened|ايه اللي حصل|وش صار|ايش صار|شو صار|محتاج[^ ]* (متابعه|اهتمام)|يحتاج[^ ]* (متابعه|اهتمام)|اتابع مين|follow up|مستجدات|(ازاي|كيف|ايه اخبار|اخبار) (ال)?(شغل|وكاله|شركه|فريق)( |$)/],
+  ['briefing', /(وش|ايش|شو) (صاير|في اليوم)|تقرير (ال)?(يوم|يومي|صباح)|daily report|what happened|ايه اللي حصل|وش صار|ايش صار|شو صار|محتاج[^ ]* (متابعه|اهتمام)|يحتاج[^ ]* (متابعه|اهتمام)|اتابع مين|follow up|مستجدات|(ازاي|كيف|ايه اخبار|اخبار) (ال)?(شغل|وكاله|شركه|فريق)( |$)/],
   ['meetings', /مواعيد|ميتنج|ميتينج|ميتنق|اجتماع|مكالم|حجوز|حجز|meeting|no ?shows?|محضرش|calls? (today|tomorrow|booked)|(upcoming|next) calls?/],
   ['complaints', /شكو[يه]|شكاو|اشتك|complain/],
-  ['staffreq', /طلب زياده|سلف|زياده (في )?(ال)?(مرتب|راتب)|طلب[^ ]* (ال)?(موظف|فريق|تيم|تاجيل|معدات|زياده)|staff request|advance request|raise|postpone/],
+  ['staffreq', /زياده (في )?(ال)?(مرتب|راتب)|طلب[^ ]* (من )?(ال)?(موظف|فريق|تيم)|طلب زياده|(ياجل|تاجيل) (ال)?تاسك|سلف|زياده (في )?(ال)?(مرتب|راتب)|طلب[^ ]* (ال)?(موظف|فريق|تيم|تاجيل|معدات|زياده)|staff request|advance request|raise|postpone/],
   ['tasks', /(اتاخر|متاخر|تاخير)[^ ]* (في|عن) (ال)?(تسليم|شغل|مواعيد)/],
   ['leave', /مستاذن|استاذن|(^| )(ال|ل|ب)?اجاز|vacation|on leave|leave (request|balance)|leaves?( this| next|$)|day off|(is|are) off( |$)|مسافر/],
-  ['attendance', /حضور|حاضر|حضر|غايب|غياب|بصم|شيك ?ان|check(ed)? ?(in|out)|attendance|absent|دوام|انصراف|(^| )(ما )?سجل[^ ]* (ال)?(حضور|دخول)|(^| )(هل|is) .*(موجود|موجوده|here|in today)( |$)|(^| )(موجود|موجوده)( دلوقتي| النهارده| اليوم| الحين)?$|(مين|من|who|حد)( .*)? (موجود|مجاش|جه|جت|اتاخر|بيتاخر|online)( |$)|(مين|who)( .*)? (متاخر|late).*(النهارده|اليوم|today|morning)|(came|come|comes) (in )?late|in the office|في المكتب|من البيت|from home|working (now|right now)|who is in( |$)|(who|is)( .*)? in today|(اتاخر|جه|جت|وصل) .*(الساعه|كام مره|مرات)/],
-  ['onboarding', /onboard|اونبورد|اون بورد|تهيي?ه (ال)?عم|تجهيز (ال)?عم|بيتجهز/],
+  ['attendance', /حضور|حاضر|حضر|غايب|غياب|بصم|شيك ?ان|check(ed)? ?(in|out)|attendance|absent|دوام|انصراف|(^| )(ما )?سجل[^ ]* (ال)?(حضور|دخول)|(^| )(هل|is) .*(موجود|موجوده|here|in today)( |$)|(^| )(موجود|موجوده)( دلوقتي| النهارده| اليوم| الحين)?$|(مين|من|who|حد)( .*)? (موجود|مجاش|جه|جت|اتاخر|بيتاخر|online)( |$)|(مين|who)( .*)? (متاخر|late).*(النهارده|اليوم|today|morning)|(came|come|comes) (in )?late|(was|were) late( |$)|(جه|جا|جت|جات|وصل|وصلت) (ال)?ساعه|in the office|في المكتب|من البيت|from home|working (now|right now)|who is in( |$)|(who|is)( .*)? in today|(اتاخر|جه|جت|وصل) .*(الساعه|كام مره|مرات)/],
+  ['onboarding', /(كمل|كملوا|خلص|خلصوا|مرحله|ناقص)[^ ]* (في )?(ال)?(تجهيز|تهيئه)|onboard|اونبورد|اون بورد|تهيي?ه (ال)?عم|تجهيز (ال)?عم|بيتجهز/],
   ['orders', /(طلب|اوردر)[^ ]* (ال)?(خدم|منيو)|عربون|service orders?|deposit|(orders?|طلبات) (waiting|مستني)[^ ]* (for confirm|تاكيد)/],
   ['notes', /ملاحظات|ملاحظه|(^| )(ال)?نوتس?( |$)|internal notes?|(^| )notes?( |$)/],
-  ['approvals', /موافق[هات]|وافق|اعتماد|approv|تعديلات|طلب[^ ]* تعديل|changes requested|asked for (a |some )?(changes?|edits?)|(رفض|رفضوا|رفضوه|رفضه|مرفوض|rejected)|(مستني|منتظر|waiting)[^ ]* (رد|for|علي) .*(عميل|client)/],
-  ['workload', /(مش|مو|ما) شغال[ه]? علي (حاجه|شي)|معندوش شغل|ما عنده شغل|nothing to do|(يستلم|يمسك|يقدر ياخد) (شغل|تاسك)|ضغط|مضغوط|(^| )فاضي|مشغول|busy|busiest|(is|are) free|workload|overload|capacity|حمل الشغل|توزيع الشغل|عنده وقت|(اديله|ياخد) شغل|more work/],
-  ['time', /(اكتر|اكثر) وقت|(مين|من|who) (اشتغل|worked)|(^| )(ال)?ساعات|كام ساعه|كم ساعه|ساعاتي|hours|time (spent|logged|tracked)|tracked time|تايمر|timer|وقت الشغل/],
-  ['messages', /رسال|رسايل|(^| )(ال)?شات( |$)|messages?|(^| )chat|waiting on us|محادث|(مستني|waiting for)[^ ]* (رد|a reply)( |$)|كلمنا|مردناش|unread(?! notif)|inbox|(العميل|client) (قال|بعت|كتب|said|say)|did .* say/],
+  ['approvals', /واقف[^ ]* عند (ال)?عم|رد[^ ]* علي (ال)?(تصميم|تصاميم|شغل)|موافق[هات]|وافق|اعتماد|approv|تعديلات|طلب[^ ]* تعديل|changes requested|asked for (a |some )?(changes?|edits?)|(رفض|رفضوا|رفضوه|رفضه|مرفوض|rejected)|(مستني|منتظر|waiting)[^ ]* (رد|for|علي) .*(عميل|client)/],
+  ['workload', /who needs help|مين محتاج مساعده|يمسك عميل|(اكتر|اكثر) (واحد|حد) عليه|(مش|مو|ما) شغال[ه]? علي (حاجه|شي)|معندوش شغل|ما عنده شغل|nothing to do|(يستلم|يمسك|يقدر ياخد) (شغل|تاسك)|ضغط|مضغوط|(^| )فاضي|مشغول|busy|busiest|(is|are) free|workload|overload|capacity|حمل الشغل|توزيع الشغل|عنده وقت|(اديله|ياخد) شغل|more work/],
+  ['time', /وقت (ال)?(فريق|تيم)|(اكتر|اكثر) وقت|(مين|من|who) (اشتغل|worked)|(^| )(ال)?ساعات|كام ساعه|كم ساعه|ساعاتي|hours|time (spent|logged|tracked)|tracked time|تايمر|timer|وقت الشغل/],
+  ['messages', /رسال|رسايل|(^| )(ال)?شات( |$)|messages?|(^| )chat|waiting on us|(waiting|wait) for (an )?(answer|reply)|(last|latest) thing .* said|محادث|(مستني|waiting for)[^ ]* (رد|a reply)( |$)|كلمنا|مردناش|unread(?! notif)|inbox|(العميل|client) (قال|بعت|كتب|said|say)|did .* say/],
   ['files', /(^| )(ال)?(ملف|ملفات)( |$)/],
   ['invoices', /(متاخر|late).*(دفع|pay)/],
   ['contracts', /عقد|عقود|contract|تجديد|renew/],
-  ['invoices', /فاتور|فواتير|invoice|مستحق|مديون|مدفعش|مدفعوش|ما ?دفع|(باقي|فاضل)[^ ]* (لنا|لينا|ليا|عند)|فلوس[^ ]* (عند|علي) (ال)?عم|لم يدفع|عليه[م]? فلوس|(فلوس|كام|كم) (ل[ي]?نا|ليا) عند|دخل (علينا|لنا) (كام|كم|فلوس)|لينا كام|علينا كام|unpaid|owed?s?( |$)|has ?n.?t paid|not paid|(^| )(دفع|دفعوا|دفعت|pay|paid)( |$)|حصلنا|تحصيل|collected/],
+  ['invoices', /(^| )collect( |$)|فاتور|فواتير|invoice|مستحق|مديون|مدفعش|مدفعوش|ما ?سدد|سداد|سدد|فلوسنا|ما ?دفع|(باقي|فاضل)[^ ]* (لنا|لينا|ليا|عند)|فلوس[^ ]* (عند|علي) (ال)?عم|لم يدفع|عليه[م]? فلوس|(فلوس|كام|كم) (ل[ي]?نا|ليا) عند|دخل (علينا|لنا) (كام|كم|فلوس)|لينا كام|علينا كام|unpaid|owed?s?( |$)|has ?n.?t paid|not paid|(^| )(دفع|دفعوا|دفعت|pay|paid)( |$)|حصلنا|تحصيل|collected/],
   ['expenses', /(صرف|صرفت|دفعت) (ال)?(شركه|وكاله|مكتب)|(ال)?(شركه|وكاله) (صرفت|دفعت)|علي (ال)?(برامج|اشتراكات|سوفتوير|معدات|مكتب)( |$)|مصروف|مصاريف|expenses?|نفقات|رواتب|مرتبات|(^| )(ال)?ايجار|salar(y|ies)|(^| )rent( |$)|(software|سوفتوير)[^ ]*( costs?)?/],
   ['profit', /صافي|(ربح|ارباح|ايراد|ايرادات|دخل) (ال)?(شركه|وكاله)|ارباحنا|ايراداتنا|دخلنا|كسبنا|كسبانين|خسرنا|خسرانين|مربح|ربحي[هات]|هامش|profit|our revenue|margin|making money/],
   ['leads', /(^| )(ال|وال|لل|بال)?(ليد|ليدز|ليدات|lead|leads)( |$)|محتمل|الفورم|(^| )form( |$)|enquir|inquir/],
@@ -55,7 +55,7 @@ const RULES: Array<[Topic, RegExp]> = [
   ['files', /(^| )(ال)?(ملف|ملفات|فايل|فايلات)( |$)|(^| )files?( |$)|لوجو|(^| )logo( |$)/],
   ['mine', /(^| )(ورايا|وراي|مطلوب مني|مهامي|تاسكاتي|شغلي)( |$)|المطلوب مني|(^| )(انا )?(عندي|عليا|علي) (ايه|ايش|شو|وش)|(ايه|ايش|شو|وش) (اللي )?(عندي|عليا|ورايا)|(وش|شو|ايش) علي( |$)|my (overdue |open |late )?(tasks?|day|work|plate)|(do|should) i (have|do|work)|اعمل ايه (دلوقتي|النهارده)|ابدا بايه/],
   ['tasks', /what (is|are) doing|(is|are) doing (today|now)|(بيعمل|بتعمل|يسوي|تسوي) (ايه|ايش|شو)|تاسك|تاسكات|مهمات|مهام|(^| )(ال)?مهمه|(^| )tasks?( |$)/],
-  ['team', /(^| )(ال)?(موظف|موظفين)( |$)|employees|team members|on the team|مين في (ال)?(فريق|تيم)|(ال)?(فريق|تيم) (مين|كام)|(وريني|لسته) (ال)?(فريق|تيم)|(كام|كم|مين|list|who are|how many) (ال|the )?(مصمم|مصممين|ديزاينر|ميديا باير|اكاونت مانجر|اكونت مانجر|account managers?|designers?|media buyers?|developers?|مطور|editors?|مونتير|محاسب)|بيعمل (فيديو|تصميم|محتوي)/],
+  ['team', /(^| )(ال)?(موظف|موظفين)( |$)|employees|team members|on the team|مين في (ال)?(فريق|تيم)|(ال)?(فريق|تيم) (مين|كام)|(وريني|لسته) (ال)?(فريق|تيم)|(كام|كم|مين|list|who are|how many) (ال|the )?(مصمم|مصممين|مصور|مصورين|ديزاينر|ميديا باير|اكاونت مانجر|اكونت مانجر|account managers?|designers?|media buyers?|developers?|مطور|editors?|مونتير|محاسب)|بيعمل (فيديو|تصميم|محتوي)/],
   ['tasks', /تاسك|تاسكات|مهمه|مهمات|مهام|tasks?( |$)|(شغال|شغاله|بيشتغل|بتشتغل|working) (علي|on)|وراه|وراها|عليه ايه|عليها ايه|عنده ايه|عندها ايه|خلص ايه|خلصت ايه|عمل ايه|عملت ايه/],
   ['work', /سلمنا|اتسلم|اتبعت[^ ]* لل?عم|deliver(ed|y|ies)?|(كام|كم|how many) (ال)?(تصميم|فيديو|ريل|ريلز|designs?|videos?|reels?)|شغلنا/],
   ['projects', /مشروع|مشاريع|projects?( |$)/],
@@ -127,7 +127,9 @@ export function understandStaff(question: string, today: string, people: Entity[
   const arabised = fromFranco(question);
   const text = normalize(arabised).slice(0, 500);
   const persons = whoIn(text, people, true);
-  const companies = whoIn(text, clients);
+  let companies = whoIn(text, clients);
+  // a company is looked for as typed too: turned into Arabic, "ofo2" could become another word
+  if (!companies.length && !persons.length && arabised !== question) { const hit = whoIn(normalize(question).slice(0, 500), clients.map(({ id: cid, name }) => ({ id: cid, name }))); companies = clients.filter((c) => hit.some((h) => h.id === c.id)); }
   // the question without the names: "الأفق" must not read as "وافق", nor a client called "Content House" as content
   const names = [...persons, ...companies].flatMap((e) => nameWords(`${e.name} ${e.more ?? ''}`)).filter((n) => !PLAIN.has(n) && n.length >= 3);
   const kept = text.split(' ').filter((a) => !bare(a).some((x) => names.some((n) => bare(n).some((y) => same(x, y))))).join(' ');
@@ -140,20 +142,24 @@ export function understandStaff(question: string, today: string, people: Entity[
   let topic: Topic = (RULES.find(([, re]) => re.test(kept)) ?? RULES.find(([, re]) => re.test(text)))?.[0] ?? 'unknown';
   const strong = topic !== 'unknown';
   if (topic === 'leads' && (companies.length || q.metrics.includes('cpa') || /حمل|كامبين|اعلان|campaign|(^| )ads?( |$)/.test(text))) topic = 'figures';
+  if (topic === 'clients' && /(افضل|احسن|اسوا|اضعف|اقوي|best|worst|top) (ال)?(عميل|عملا|clients?)/.test(text)) topic = 'figures';
   if (topic === 'team' && companies.length) topic = 'clients';
   if (['clients', 'briefing'].includes(topic) && /اداء|perform|خسران|losing/.test(text)) topic = 'figures';
   if (topic === 'briefing' && /العميل|client/.test(text) && !/متابعه|اهتمام|attention|follow/.test(text)) topic = 'client';
+  if (topic === 'invoices' && /(^| )(ال)?(ليد|ليدز|leads?)( |$)/.test(text)) topic = 'leads';
+  if (['clients', 'unknown'].includes(topic) && /بنكسب|نكسب|profitable/.test(text)) topic = 'profit';
+  if (topic === 'profit' && /(خسرنا|كسبنا) (ال)?عم|عميل[^ ]* (خسرنا|كسبنا)/.test(text)) topic = 'clients';
   if (topic === 'expenses' && ads) topic = 'figures';
   if (['profit', 'invoices'].includes(topic) && companies.length && q.metrics.includes('sales') && !/صافي|ربح|profit|فاتور|فواتير|invoice|دفع|paid|pay|لينا|لنا|مستحق|باقي|owe/.test(text)) topic = 'figures';
   if (['clients', 'briefing', 'projects', 'work', 'unknown', 'tasks'].includes(topic) && metric && !/متابعه|اهتمام|attention|follow/.test(text) && !(topic === 'tasks' && /تاسك|مهم|مهام|task/.test(text)) && !(topic === 'clients' && /كام عميل|كم عميل|عميل جديد|عملا جداد|how many clients|new clients|(مين|who) (ماسك|manages)/.test(text))) topic = 'figures';
   if (topic === 'unknown') topic = ({ campaigns: 'campaigns', services: 'services', greeting: 'greeting', thanks: 'thanks', help: 'help', projects: 'projects', files: 'files', news: 'news' } as Partial<Record<Query['kind'], Topic>>)[q.kind] ?? 'unknown';
-  if (topic !== 'figures' && q.kind === 'campaigns' && !strong) topic = 'campaigns';
+  if (topic !== 'figures' && q.kind === 'campaigns' && !strong && (!persons.length || /حمل|campaign|اعلان/.test(text))) topic = 'campaigns';
   // "show me the campaigns" is a list, "the best campaign" is a figure
   if (topic === 'figures' && q.kind === 'rank' && q.dimension === 'campaign' && !q.metrics.length && !q.worst && !/(افضل|احسن|اعلي|اقوي|اضعف|اسوا|اوحش|اقل|اكتر|اكثر|انجح|best|top|worst|weak|highest|lowest|most|least|better|perform)/.test(text)) topic = 'campaigns';
   if (companies.length && ['unknown', 'files', 'clients', 'briefing'].includes(topic) && /(عايز|عاوز|يبي|يبغي|محتاج|طالب|wants?|needs?) ?(ايه|ايش|شو|وش)?( |$)/.test(kept) && !/ملف|file|لوجو|logo/.test(kept)) topic = 'requests';
   if (['tasks', 'clients', 'unknown'].includes(topic) && q.kind === 'campaigns' && /حمل|campaign|اعلان/.test(text)) topic = 'campaigns';
   if (['requests', 'clients', 'unknown', 'team'].includes(topic) && (q.kind === 'services' || /(^| )(ال)?(اسعار|اسعارنا|خدماتنا|باقات|services|pricing)( |$)|سعر|we charge/.test(text)) && !/عقد|اعلان/.test(text)) topic = 'services';
-  if (/^(السلام|سلام|اهلا|مرحبا|هاي|هلا|صباح|مساء|ازيك|hi|hello|hey|good)/.test(text) && text.split(' ').length <= 3) topic = 'greeting';
+  if (/^(السلام|سلام|اهلا|مرحبا|هاي|هلا|صباح|مساء|ازيك|hi|hello|hey|good)( |$)/.test(text) && text.split(' ').length <= 3) topic = 'greeting';
   if (/^(شكرا|تسلم|متشكر|thanks|thank)/.test(text) && text.split(' ').length <= 4) topic = 'thanks';
   if (/(بتعرف|تقدر|ممكن) (تعمل|تساعدني|تجاوب)|اسالك|(^| )(انت|انتي) مين|مين انت|what can (you|i ask)|who are you|^(help|ساعدني)/.test(text)) topic = 'help';
 
@@ -176,6 +182,9 @@ export function understandStaff(question: string, today: string, people: Entity[
   if (personId && !clientId && ['unknown', 'briefing', 'team'].includes(topic) && rest <= 6) topic = topic === 'team' && !/شغل|work/.test(kept) ? 'team' : 'tasks';
   if (topic === 'unknown' && ads) topic = 'figures';
   if (topic === 'unknown' && NUMBERS.has(q.kind) && q.kind !== 'advice' && q.periodGiven) topic = 'figures';
+
+  // the world outside the company is not ours to answer: better to say so than to give the wrong list
+  if (!companies.length && !persons.length && OUTSIDE.test(text)) topic = 'unknown';
 
   const everyone = /(^| )(كلنا|الفريق|عندنا|مين|حد|كل|who|team|everyone|anyone|all)( |$)/.test(text);
   if (!personId && ME.test(` ${text} `) && !everyone && ['tasks', 'time', 'attendance', 'leave', 'staffreq', 'clients', 'meetings', 'leads'].includes(topic)) personId = 'me';
