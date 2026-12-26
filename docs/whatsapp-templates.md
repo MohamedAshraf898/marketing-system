@@ -8,7 +8,7 @@ with **exactly the name, variables and buttons below**. The system sends only th
 Booking button (every "احجز" / "Book" button below): type **Visit website**, URL type **Dynamic**:
 
 ```
-https://mohamedashraf898.github.io/New-Era/thanks.html{{1}}
+https://ogoperation.com/thanks.html{{1}}
 ```
 
 Example value for the review: `?t=example&lang=ar`. When the landing page moves to ogoperation.com, change the
