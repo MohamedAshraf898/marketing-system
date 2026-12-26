@@ -9,7 +9,7 @@
 import type { Lead, LeadMessageStep } from '@prisma/client';
 import { prisma } from '../db';
 import { sendTemplate, waIdOf, whatsappConfigured } from '../integrations/whatsapp';
-import { bookSuffix, copyFor, emailHtml, type Copy, type CopyInput, type Step, type Story } from './leadCopy';
+import { bookSuffix, copyFor, emailHtml, type Copy, type CopyInput, type OrderedService, type Step, type Story } from './leadCopy';
 import { notify } from './notifications';
 
 const env = process.env;
@@ -28,7 +28,7 @@ export const DEFER_AFTER = 33 * DAY;
 
 const landingUrl = () => (env.LANDING_URL?.trim() || 'https://ogoperation.com').replace(/\/+$/, '');
 export const apiUrl = () => (env.APP_URL?.trim() || 'https://system.ogoperation.com').replace(/\/+$/, '');
-export const bookUrl = (l: Pick<Lead, 'token' | 'locale'>) => `${landingUrl()}/thanks.html${bookSuffix(l.token, l.locale)}`;
+export const bookUrl = (l: Pick<Lead, 'token' | 'locale'>, order = false) => `${landingUrl()}/thanks.html${bookSuffix(l.token, l.locale, order)}`;
 export const stopUrl = (l: Pick<Lead, 'token'>) => `${apiUrl()}/api/m/stop/${encodeURIComponent(l.token)}`;
 
 const emailKey = () => env.RESEND_API_KEY?.trim() ?? '';
@@ -106,14 +106,27 @@ const record = (id: string, r: { ok: true; id: string | null } | { ok: false; re
     data: r.ok ? { status: 'SENT', reason: null, providerId: r.id } : { status: r.reason === 'NOT_CONFIGURED' || r.reason.startsWith('NO_') ? 'SKIPPED' : 'FAILED', reason: r.reason },
   });
 
+/** The services of a service order, in menu order; [] for a free diagnosis. */
+async function orderedServices(l: Pick<Lead, 'needs'>): Promise<OrderedService[]> {
+  let ids: unknown;
+  try { ids = JSON.parse(l.needs); } catch { return []; }
+  if (!Array.isArray(ids) || !ids.length || ids.includes('DIAGNOSE')) return [];
+  return prisma.serviceItem.findMany({
+    where: { id: { in: ids.map(String) } }, orderBy: [{ position: 'asc' }, { name: 'asc' }],
+    select: { name: true, nameAr: true, price: true, priceType: true, priceFrom: true },
+  });
+}
+
 /** Sends one step on both channels (each at most once ever). Never throws. */
 export async function sendStep(lead: Lead, step: Step, now = new Date(), extra: Partial<CopyInput> = {}): Promise<void> {
   try {
+    const order = await orderedServices(lead);
     const copy = copyFor(step, {
       locale: lead.locale,
       firstName: lead.name.split(/\s+/)[0] || lead.name,
       brand: lead.brand || (lead.locale === 'ar' ? 'مشروعك' : 'your project'),
-      bookUrl: bookUrl(lead),
+      bookUrl: bookUrl(lead, order.length > 0),
+      order,
       videoUrl: env.LEAD_VIDEO_URL?.trim() || null,
       story: step === 'F2' ? storyFor(lead) : null,
       objectionVideoUrl: env.LEAD_OBJECTION_VIDEO_URL?.trim() || null,
@@ -141,6 +154,19 @@ export async function sendStep(lead: Lead, step: Step, now = new Date(), extra: 
   } catch (err) {
     console.error('[leads] send failed', step, (err as Error)?.name ?? 'error');
   }
+}
+
+/**
+ * One person, several requests (a diagnosis, then a service order): only the newest is followed up, and not even that
+ * one once they booked, replied or asked us to stop on another request after sending it. Returns why to stop, or null.
+ */
+async function otherRequest(l: Lead): Promise<'NEWER_REQUEST' | 'OTHER_REQUEST' | null> {
+  const others = await prisma.lead.findMany({
+    where: { id: { not: l.id }, OR: [{ email: { equals: l.email, mode: 'insensitive' } }, ...(l.waId ? [{ waId: l.waId }] : [])] },
+    select: { createdAt: true, bookedAt: true, repliedAt: true, optedOutAt: true },
+  });
+  if (others.some((o) => o.createdAt > l.createdAt)) return 'NEWER_REQUEST';
+  return others.some((o) => [o.bookedAt, o.repliedAt, o.optedOutAt].some((d) => d && d >= l.createdAt)) ? 'OTHER_REQUEST' : null;
 }
 
 /** Stops the follow-ups (keeps the first reason). */
@@ -231,6 +257,9 @@ export async function runLeadFollowUps(now = new Date()): Promise<{ sent: number
     if (!latest) continue;
     const had = new Set(l.messages.map((m) => m.step));
     if (had.has(latest.step as LeadMessageStep)) continue;
+    const { messages: _m, ...lead } = l;
+    const other = await otherRequest(lead);
+    if (other) { await stopFollowUps(l.id, other, now); continue; }
     // earlier steps that never went out are not sent late
     for (const f of due.slice(0, -1)) {
       if (had.has(f.step as LeadMessageStep)) continue;
@@ -238,7 +267,6 @@ export async function runLeadFollowUps(now = new Date()): Promise<{ sent: number
         await prisma.leadMessage.create({ data: { leadId: l.id, step: f.step as LeadMessageStep, channel, status: 'SKIPPED', reason: 'LATE' } }).catch(() => {});
       }
     }
-    const { messages: _m, ...lead } = l;
     await sendStep(lead, latest.step, now);
     out.sent++;
   }

@@ -52,6 +52,7 @@ export const leadsEn = {
   'leadReady.PRODUCT': 'The product', 'leadReady.BRAND': 'Name and logo', 'leadReady.INSTAGRAM': 'Instagram account', 'leadReady.NOTHING': 'Nothing yet',
   'emirate.ABU_DHABI': 'Abu Dhabi', 'emirate.DUBAI': 'Dubai', 'emirate.SHARJAH': 'Sharjah', 'emirate.AJMAN': 'Ajman', 'emirate.UAQ': 'Umm Al Quwain', 'emirate.RAK': 'Ras Al Khaimah', 'emirate.FUJAIRAH': 'Fujairah',
   'leadStep.MEETING_DAY': 'Meeting reminder (a day before)', 'leadStep.MEETING_HOUR': 'Meeting reminder (an hour before)', 'leadStep.NO_SHOW': 'No-show · new time',
+  'leadStop.NEWER_REQUEST': 'sent a newer request, followed up there', 'leadStop.OTHER_REQUEST': 'booked or replied on another request',
   'leadStop.NOT_READY': 'not ready now', 'leadStop.NO_SHOW': 'did not come to the meeting', 'leadStart.NOT_READY': 'Not ready now',
   'pay.title': 'Payment status', 'pay.change': 'Change', 'pay.status': 'Status', 'pay.method': 'Method', 'pay.date': 'Date', 'pay.saved': 'Payment status saved',
   'pay.hint': 'The payment link changes this by itself. Change it here for a bank transfer: the payment reminder stops and the open order is recorded as paid.',

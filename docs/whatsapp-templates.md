@@ -46,13 +46,13 @@ Variables: `{{1}}` first name · `{{2}}` brand. Button: booking (dynamic), text 
 ```
 أهلًا {{1}}، معك عمر من أوبريشن جين.
 طلب {{2}} وصلنا ونراجعه.
-الخطوة التالية: احجز موعد التشخيص من هنا 👇
+الخطوة التالية: احجز موعدك من هنا 👇
 ```
 **en**
 ```
 Hi {{1}}, this is Omar from Operation Gen.
 We got {{2}}'s request and we're reviewing it.
-Next step: book your diagnosis meeting here 👇
+Next step: book your meeting here 👇
 ```
 (The mockup shows Omar's 30-second video on top. Once the video exists, add a **Video** header to this template and
 tell me: the system then has to send the video with it.)
