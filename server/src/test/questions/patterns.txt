@@ -1,0 +1,541 @@
+= Pe الشهر ده|الأسبوع ده|امبارح|النهارده|الشهر اللي فات|الأسبوع اللي فات|السنة دي|آخر ٧ أيام|في نوفمبر|آخر 30 يوم
+= Pg هالشهر|هالأسبوع|أمس|اليوم|الشهر الماضي|الشهر اللي راح|الأسبوع الماضي|هالسنة|في أكتوبر
+= Pl هالشهر|هالأسبوع|مبارح|اليوم|الشهر الماضي|الأسبوع الماضي|هالسنة
+= Pm هاد الشهر|البارح|اليوم|الشهر الماضي|هاد الأسبوع
+= Pn this month|this week|yesterday|today|last month|last week|this year|in November|the last 30 days
+= Pf elshahr da|elosbo3 da|embare7|elnaharda|elshahr elly fat|elosbo3 elly fat
+= Fe بكرة|الأسبوع الجاي|الشهر الجاي|الأسبوع ده|النهارده
+= Fg بكرة|الأسبوع الجاي|الأسبوع القادم|هالأسبوع|اليوم
+= Fn tomorrow|next week|next month|this week|today
+= Ff bokra|elosbo3 elgay|elnaharda
+= Xa ميتا|سناب شات|جوجل|تيك توك|انستجرام
+= Xn Meta|Snapchat|Google|TikTok
+= Ce لومن|الأفق|شركة الأفق
+= Cn Lumen|Al Ofuq|Lumen Coffee
+= Ne عمر|سارة|ليلى|هنا|يوسف
+= Nn Omar|Sara|Laila|Hana|Youssef
+= Nf omar|sara|laila|youssef
+= hey |يا جماعة |لو سمحت |طيب |معلش |ممكن أعرف 
+= heg |لو سمحتوا |طيب |أبي أعرف |ممكن |بالله 
+= hen |hi, |please |quick question: |can you tell me |hey 
+= hef |law sama7t |tayeb |momken a3raf 
+
+@ client
+# metric:spend
+$hey{صرفنا|صرفتوا|اتصرف} كام على {الإعلانات|$Xa} $Pe
+$heg{كم صرفنا|كم صرفتوا|كم انصرف} على {الإعلانات|$Xa} $Pg
+{قديش|أديش} {صرفنا|صرفتو} على الإعلانات $Pl
+{شحال|قداش} {صرفنا|صرفتو} على الإشهار $Pm
+$hen{how much did we spend|what did we spend|how much money did you spend} on {ads|$Xn} $Pn
+{sarafna|saraft} kam 3al {e3lanat|snap|google} $Pf
+{مصروف|صرف|ميزانية} الإعلانات {كام|وصل كام} $Pe
+{إجمالي|مجموع|كم} {الإنفاق|المصروف|الصرف} الإعلاني $Pg
+{total|my|the} {ad spend|advertising spend|spend} $Pn
+# metric:sales
+$hey{بعنا|بعت} {بكام|كام} $Pe
+{مبيعات المتجر|مبيعاتي|المبيعات} {كام|وصلت كام|عاملة كام} $Pe
+$heg{كم مبيعات|كم مبيعاتنا|كم وصلت مبيعات المتجر} $Pg
+{قديش|أديش} {بعنا|مبيعاتنا|دخل المتجر} $Pl
+{شحال بعنا|المبيعات ديالي} $Pm
+$hen{how much did we sell|what were my sales|how much revenue did we make|store sales} $Pn
+{be3na bkam|elmabe3at kam|mabe3at elmatgar kam} $Pf
+{إيراد|إيرادات|دخل} المتجر {كام|كم} {$Pe|$Pg}
+# metric:roas
+$hey{الروس|العائد|الـ ROAS} {كام|عامل كام|وصل كام} $Pe
+{كم العائد على الإعلانات|كم الروس|كم مردود الإعلانات} $Pg
+{what is my|what was our|show me the} {roas|return on ad spend} $Pn
+{elroas|el roas} {kam|wesel kam} $Pf
+كل {درهم|ريال|جنيه} بصرفه {بيرجع|بيجيب} كام $Pe
+# metric:orders
+{كام أوردر جه|جالنا كام أوردر|عدد الأوردرات} $Pe
+{كم طلبية جتنا|عدد الطلبيات|كم أوردر وصل} $Pg
+{how many orders did we get|number of orders|total orders} $Pn
+{kam order gelna|3adad elorders} $Pf
+{قديش عدد الطلبيات|كم طلبية إجت} $Pl
+# metric:results
+{كام ليد جالنا|جبتولي كام ليد|عدد الليدز} $Pe
+{كم ليد جبتوا لي|كم عميل جديد جانا|عدد الليدز} $Pg
+{how many leads did we get|number of leads|how many new customers did we get} $Pn
+{kam lead gelna|gebtoly kam lead} $Pf
+# metric:cpa
+{تكلفة الليد|سعر الليد|تكلفة الطلب|تكلفة العميل} {كام|وصلت كام} $Pe
+{كم يكلفني|كم كلفني} {الطلب|الليد|العميل} $Pg
+{cost per lead|cost per order|cost per purchase} $Pn
+{what does each|how much does one} lead cost {me|us} $Pn
+# metric:clicks
+{كام كليك|كام نقرة|عدد الزيارات} {جه من|على} الإعلانات $Pe
+{how many clicks|how many visits|website traffic} {did we get |}$Pn
+{كم زيارة|كم نقرة} جتنا من الإعلانات $Pg
+# metric:followers
+{كام متابع زاد|المتابعين زادوا كام|عدد المتابعين} $Pe
+{how many followers did we gain|how many new followers|follower growth} $Pn
+{كم متابع جديد|كم زاد عدد المتابعين} $Pg
+{kam follower|kam motabe3} zad $Pf
+# rank:platform
+{أنهي منصة|أي منصة|إيه أحسن منصة} {أحسن|بتجيب مبيعات أكتر|أرخص|أقوى} $Pe
+{أي منصة|وش المنصة اللي} {أفضل|تجيب مبيعات أكثر|أداؤها أحسن} $Pg
+{which platform|what platform} {is best|brings the most sales|works better|is the cheapest} $Pn
+{anhy platform a7san|a7san platform} $Pf
+{ميتا|سناب} ولا {جوجل|تيك توك} {أحسن|أفضل|بيجيب أكتر} $Pe
+{قارن|قارنلي} بين المنصات $Pe
+{compare the platforms|spend by platform|results by platform} $Pn
+# rank:campaign
+{أنهي حملة|أي حملة} {أحسن|جابت نتايج أكتر|أقوى|أضعف|أوحش} $Pe
+{وش أفضل حملة|أي حملة أداؤها أفضل|أسوأ حملة|أضعف حملة} $Pg
+{which campaign|what campaign} {did best|performed best|is the worst|had the best results} $Pn
+{a7san 7amla|aw7ash 7amla|a2wa 7amla} $Pf
+{رتب|رتبلي} الحملات من الأحسن للأوحش $Pe
+# rank:creative
+{أنهي إعلان|أحسن إعلان|أقوى إعلان|أضعف إعلان} {جاب نتايج|عندنا|في الحملات} $Pe
+{which ad|what ad} {did best|got the most sales|performed best} $Pn
+{وش أفضل إعلان|أي إعلان أفضل|أسوأ إعلان} $Pg
+# rank:product
+{أكتر منتج|أحسن منتج|أنهي منتج} {اتباع|بيتباع|مبيعًا} $Pe
+{أكثر منتج|أفضل منتج|أكثر المنتجات} {مبيعًا|انباع|طلبًا} $Pg
+{best selling products|top products|which product sold the most|top selling item} $Pn
+{aktar montag etba3|a7san montag|aktar montag be3na} $Pf
+# rank:day
+{أحسن يوم|أعلى يوم|أكتر يوم} {في المبيعات|بعنا فيه} $Pe
+{best day for sales|which day had the most orders|top sales day} $Pn
+# overview
+$hey{إيه أخبار الإعلانات|الإعلانات عاملة إيه|الحملات ماشية إزاي|الأداء عامل إيه} $Pe
+$heg{كيف أداء الإعلانات|كيف النتايج|وش أخبار الحملات|كيف وضعنا} $Pg
+{شو أخبار الإعلانات|كيف ماشية الإعلانات|كيف الأداء} $Pl
+{كيفاش غادين الإعلانات|كي دايرة النتائج} $Pm
+$hen{how are my ads doing|how are we doing|give me a summary of the results|show me the performance} $Pn
+{eh a5bar ele3lanat|ele3lanat 3amla eh|eladaa 3amel eh} $Pf
+{ملخص|تقرير|نتايج} {الأداء|الحساب|الإعلانات} {$Pe|$Pg}
+قارن {الشهر ده بالشهر اللي فات|هالشهر بالشهر الماضي|الأسبوع ده بالأسبوع اللي فات}
+{compare this month to last month|this month vs last month|are we better than last month|this week compared to last week}
+{احنا|إحنا} {أحسن|أوحش} {من الشهر اللي فات|ولا الشهر اللي فات كان أحسن}
+# why
+$hey{ليه} {المبيعات|الطلبات|النتايج|الأوردرات} {قلت|نزلت|وقعت|مش حلوة} $Pe
+$heg{ليش} {المبيعات|الطلبات|النتايج} {قلت|نزلت|ضعيفة|طاحت} $Pg
+{شو سبب|وش سبب|إيه سبب|ما سبب} {نزول|هبوط|قلة|انخفاض} {المبيعات|الطلبات} {$Pg|$Pe}
+$hen{why did|why have} {sales|orders|results} {drop|dropped|go down|fallen} $Pn
+{why are|why is} {sales so low|my results bad|the cost per lead so high|roas down} $Pn
+{leh elmabe3at|leh eltalabat|leh elnatayeg} {2alet|nezlet|we7sha} $Pf
+{ليه|ليش} {تكلفة الليد|تكلفة الطلب|الصرف} {زادت|عليت|ارتفعت|غليت} {$Pe|$Pg}
+{علاش|علاه} {المبيعات|الطلبات} {نقصات|هبطات} $Pm
+# advice
+$hey{أعمل إيه|نعمل إيه} {عشان|علشان} {المبيعات تزيد|أبيع أكتر|أحسن النتايج|الطلبات تزيد}
+$heg{وش أسوي|شو أعمل|إيش نسوي} {عشان|لحتى} {أزيد المبيعات|تتحسن النتايج|نبيع أكثر}
+$hen{how can we|how do we|what should we do to} {increase sales|get more orders|improve results|sell more}
+{أزود|نزود|أرفع} {الميزانية|الصرف على $Xa} {ولا لأ|ولا أستنى|ولا كفاية كده}
+{should I|should we|do you recommend we} {increase the budget|stop the campaign|spend more on $Xn|try $Xn}
+{بتنصحني|بتنصحوني|تنصحني|تنصحوني} {بإيه|بإيش|أوقف الحملة|أزود الميزانية}
+{a3mel eh|ne3mel eh} 3ashan {elmabe3at tezed|abe3 aktar|elnatayeg tet7asen}
+{اقتراحاتكم|نصايحكم|أفكاركم} {لتحسين النتايج|لزيادة المبيعات|للشهر الجاي}
+# target
+{وصلنا|قربنا} {للتارجت|من التارجت|للهدف|من الهدف} {ولا لسه|بتاع الشهر|كام في المية}
+{باقي|فاضل|ناقص} {كام|كم|قد إيه} {على|ونوصل} {التارجت|الهدف|للهدف}
+{are we on track to|will we|did we} {hit|reach|meet} {the target|our goal|the sales goal}
+{how far are we from|what percent of} {the target|our goal|the sales target}
+{كم حققنا|كم وصلنا|وين وصلنا} من {الهدف|التارجت|هدف المبيعات}
+{wasalna|2arabna} {lel target|men eltarget|lel hadaf}
+{هدف المبيعات|التارجت} {كام|كم} {الشهر ده|هالشهر}
+# work
+$hey{عملتوا إيه|سلمتوا إيه|خلصتوا إيه|اشتغلتوا في إيه} $Pe
+$heg{وش سويتوا|وش سلمتوا|إيش أنجزتوا|شو عملتوا} لنا $Pg
+{شو عملتوا|شو سلمتوا|شو خلصتوا} $Pl
+$hen{what did you do|what have you done|what did you deliver|what did the team finish} for us $Pn
+{3amalto|sallemto|5alasto} eh $Pf
+{كام|كم} {تصميم|فيديو|ريل|بوست} {عملتوا|سلمتوا|سويتوا} {$Pe|$Pg}
+{how many|the number of} {designs|videos|reels} {did you make|did you deliver|you delivered} $Pn
+{وريني|عايز أشوف|أبي أشوف} {آخر شغل|آخر التصاميم|الشغل اللي اتعمل} 
+# approvals
+$hey{في حاجة|في تصاميم|في شغل} {مستني موافقتي|محتاج موافقتي|مستنية أوافق عليها|للموافقة}
+$heg{في شي|فيه تصاميم|في شغل} {ينتظر موافقتي|محتاج موافقتي|لازم أعتمده|للاعتماد}
+$hen{is there anything|do you have anything|what is} {waiting for my approval|I need to approve|pending my approval}
+{إيه اللي|وش اللي|إيش} {محتاج|ناقص|مستني} {موافقتي|أوافق عليه|اعتمادي|مني موافقة}
+{fe 7aga|eh elly} {mestaneya|me7tag} {mowafa2ty|awafe2 3aleh}
+{كام|كم} {تصميم|حاجة|عمل} {مستني|ينتظر|محتاج} {موافقتي|الموافقة|اعتمادي}
+{what do I need to|which designs should I} {approve|review}
+# upcoming
+$hey{هتنزلوا إيه|هينزل إيه|هتنشروا إيه|البوستات اللي هتنزل} $Fe
+$heg{وش بينزل|وش بتنشرون|إيش المنشورات اللي بتنزل|متى ينزل البوست} $Fg
+{شو رح ينزل|شو رح تنشروا} {بكرا|الأسبوع الجاي|هالأسبوع}
+$hen{what are you posting|what will you publish|what is scheduled|which posts are going live} $Fn
+{hatnazelo|haynzel|hatenshero} eh $Ff
+{خطة|جدول} {المحتوى|النشر|البوستات} $Fe
+{البوست|الريل|المنشور} {الجاي|القادم|الجديد} {هينزل إمتى|إمتى|متى بينزل}
+{content calendar|posting schedule|content plan} for $Fn
+# requests
+$hey{طلبي|الطلب بتاعي|اللي طلبته} {وصل لفين|فين|اتعمل ولا لسه|هيخلص إمتى}
+$heg{وين وصل|وين صار|وش صار على|متى يخلص} طلبي
+{وين صار طلبي|شو صار بطلبي|لوين وصل طلبي}
+$hen{where is|what happened to|when will you finish|any update on} my request
+{talaby|eltalab beta3y} {wesel feen|feen|hay5las emta}
+{طلباتي|الطلبات بتاعتي} {المفتوحة|اللي لسه|المتأخرة|اللي خلصت}
+{إمتى|متى} {هستلم|أستلم|يوصلني} {التصميم|الفيديو|البانر|الشغل} اللي طلبته
+{when will I get|when do I receive|is it ready,} the {design|video|banner} I {asked for|requested|ordered}
+{my open|my late|all my|show my} requests
+{طلبت|بعتلكم طلب} {تصميم|بانر|فيديو} {من أسبوع|من كام يوم|أمس} {ومحدش رد|ولسه مجاش|وينه|فينه}
+{الطلب ديالي|الطلب تاعي} {فين وصل|وين راه|وقتاش يكمل}
+# tasks
+{المهام|التاسكات} {بتاعة حسابي|المفتوحة عندكم لحسابي|اللي شغالين عليها لينا|المتأخرة على حسابي}
+{كام|كم} {تاسك|مهمة} {لسه مفتوحة|شغالين عليها|متأخرة|باقية} {لحسابي|لينا|لنا}
+{what tasks|which tasks} {are open|are late|are you working on} {for my account|for us}
+{show me|list} {my tasks|the tasks for my account|the open tasks}
+{eltaskat|taskat} {bta3t 7esaby|elmaftoo7a|elmet2a5ara} {feen|kam|eh}
+{وش|إيش|شو} المهام اللي {تشتغلون عليها|شغالين عليها|باقية} {لحسابي|لنا}
+# projects
+$hey{مشروع|موضوع} {الموقع|المتجر|الهوية} {وصل لفين|هيخلص إمتى|ماشي إزاي}
+$heg{وين وصل|متى يخلص|كيف ماشي|كم باقي على} مشروع {الموقع|المتجر|الهوية}
+$hen{how is|when will you finish|what is the status of} the {website|store|branding} project
+{mashroo3|project} {elmawke3|elmatgar} {wesel feen|hay5las emta}
+{نسبة|كم نسبة} {إنجاز|اكتمال} {المشروع|مشروع الموقع|مشاريعنا}
+{مراحل|مرحلة} {المشروع|مشروع المتجر} {الحالية|وصلت فين|كام}
+{my projects|project progress|project milestones|how far along is the project}
+# campaigns
+$hey{إيه الحملات|كام حملة|أنهي حملات} {شغالة|شغالة دلوقتي|واقفة|متوقفة}
+$heg{وش الحملات|كم حملة|أي حملات} {شغالة|شغالة الحين|موقفة|متوقفة}
+$hen{which campaigns are|what campaigns are|how many campaigns are} {running|live|active|paused} {now|right now|at the moment|}
+{kam 7amla|eh el7amalat elly} sha8ala {delwa2ty|}
+{حملة العيد|حملة رمضان|الحملة} {بتخلص إمتى|شغالة ولا وقفت|تنتهي متى|لسه شغالة}
+{حملات} $Xa {الشغالة|المتوقفة|الحالية}
+{list|show me} {my|the} {active|running|paused} campaigns
+# messages
+$hey{في رسايل جديدة|حد بعتلي رسالة|عندي رسايل مقريتهاش|آخر رسالة كانت إيه}
+$heg{في رسايل جديدة|وش آخر رسالة|عندي رسايل ما قريتها|أحد رد على رسالتي}
+$hen{do I have new messages|any unread messages|what was the last message|did anyone reply to my message}
+{fe rasayel gdeda|7ad ba3atly resala|a5er resala kanet eh}
+{مدير حسابي|الأكونت مانجر|الفريق} {بعتلي إيه|كتبلي إيه|قالي إيه} {في الشات|امبارح|النهارده|}
+{show|open} {my messages|the chat|the last message}
+# comments
+$hey{التعديلات|الملاحظات} اللي {كتبتها|قلتها|بعتها} {اتعملت|اتنفذت|حد شافها} ولا لسه
+{وين|فين} {ملاحظاتي|تعليقاتي|تعديلاتي} {على التصميم|على الفيديو|}
+$hen{did you apply|have you done|did you see} my {edits|comments|revisions|feedback}
+{show me|where are} my {comments|notes|feedback} {on the design|on the video|}
+{عدلتوا|عدلتو} {اللي طلبته|ملاحظاتي|التصميم زي ما قلت} ولا لسه
+{elta3deelat|elmola7zat} elly {katabtaha|2oltaha} {et3amalet|etnafezet} wala lesa
+# files
+$hey{عايز|ابعتلي|هاتلي} {ملف|ملفات} {الهوية|اللوجو|التصاميم|البراند}
+$heg{أبي|أبغى|أرسلوا لي} {ملف|ملفات} {الهوية|الشعار|اللوجو|التصاميم}
+{فين|وين} {ملفاتي|الملفات اللي بعتوها|ملف اللوجو|ملفات الهوية}
+$hen{send me|where can I find|I need} the {logo file|brand files|design files|files you uploaded}
+{feen|3ayez} {elmalafat|malaf ellogo|malafat elhaweya}
+{آخر|أحدث} {الملفات|ملفات} {اللي رفعتوها|اترفعت|عندي}
+{download|show|list} {my files|the logo file|the documents}
+# posts
+{أحسن|أكتر|أعلى} {بوست|ريل|منشور} {عندنا|جاب تفاعل|اتشاف} $Pe
+{وش أفضل|أي} {بوست|ريل|منشور} {جاب تفاعل|أعلى مشاهدات|انتشر} $Pg
+{which post|what post|which reel} {did best|got the most likes|had the most views} $Pn
+{how did|how is} {my last post|the last reel|our latest post} {perform|do|doing}
+{a7san|aktar} {post|reel} {gab tafa3ol|3andena} $Pf
+{آخر بوست|آخر ريل|البوست الأخير} {عمل إيه|جاب كام لايك|جاب كام مشاهدة|كيف أداؤه}
+# profit
+{صافي|كم صافي|كام صافي} {الربح|ربحي|المكسب|أرباحي} {$Pe|$Pg}
+{كسبت|كسبنا} كام {بعد المصاريف|صافي|بعد الإعلانات} $Pe
+{what is my|how much is my|show my} {net profit|profit after ads} $Pn
+{كسبان|رابح|ربحان} ولا خسران {بعد الإعلانات|$Pe}
+{am I making a profit|are we profitable|did we make a profit} $Pn
+{safy elrebh|safy elmaksab} kam $Pf
+# invoices
+$hey{عليا كام|عليا فلوس|عليا فواتير|باقي عليا كام} {ليكم|}
+$heg{كم علي|كم باقي علي|كم المستحق علي|علي فواتير} {لكم|}
+$hen{how much do I owe|do I have unpaid invoices|what is my balance|when is my invoice due} {you|}
+{3alaya|ba2y 3alaya} {kam|fawateer kam}
+{آخر|فين|وين} {فاتورة|الفاتورة|فواتيري}
+{الفاتورة|فاتورتي} {بكام|كام|مستحقة إمتى|موعدها متى|اتدفعت ولا لسه}
+{show|send|list} {my invoices|my last invoice|the unpaid invoices}
+{دفعت|دفعنا} {كام|كم} {ليكم|لكم|للوكالة} {$Pe|لحد دلوقتي|لحد الحين}
+{شحال|قداش} {كنسالكم|عليا} {ديال الفواتير|من فاتورة}
+# contract
+$hey{العقد|عقدنا|عقدي} {بيخلص إمتى|هيخلص إمتى|فاضل فيه كام شهر|بيتجدد إمتى}
+$heg{متى ينتهي|متى يخلص|كم باقي على|متى يتجدد} {العقد|عقدي|عقدنا}
+$hen{when does|when will} {my|our|the} contract {end|expire|renew}
+{el3a2d|3a2dy} {hay5las|byet3aded|by5las} emta
+{أجدد|أبي أجدد|عايز أجدد|كيف أجدد} {العقد|عقدي}
+{show me|what is in|how long is} {my|our} contract
+# services
+$hey{بكام|سعر} {تصميم موقع|تصوير منتجات|إدارة السوشيال|فيديو موشن|تصميم لوجو} عندكم
+$heg{كم سعر|بكم|كم يكلف} {تصميم الموقع|تصوير المنتجات|إدارة السوشيال|المتجر} عندكم
+{بتعملوا|بتقدموا|عندكم خدمة} {تصوير|مواقع|SEO|موشن جرافيك}
+$hen{how much is|what does it cost for|do you offer} {a new website|product photography|a logo design|SEO|email marketing}
+{bkam|se3r} {tasmeem mawke3|taswer elmontagat|tasmeem logo} 3andoko
+{إيه|وش|شو|إيش} {الخدمات|خدماتكم|الباقات} {اللي عندكم|اللي تقدمونها|والأسعار}
+{your prices|price list|what services do you have|what packages do you offer}
+# manager
+$hey{مين} {ماسك حسابي|مدير حسابي|المسؤول عن حسابي|أكلمه لو في مشكلة}
+$heg{مين|من} {مدير حسابي|المسؤول عن حسابي|أكلم لو عندي مشكلة}
+$hen{who is|how can I contact|I want to talk to} my account manager
+{عايز|أبي|أبغى|بدي} {أكلم|أتكلم مع|أتواصل مع} {حد|أحد|مدير الحساب|شخص من الفريق}
+{عندي مشكلة|عندي شكوى|زعلان من الشغل} {وعايز أكلم حد|وأبي أكلم المدير|ومحتاج حد يكلمني}
+{3ayez akalem|3ayez atkalem ma3} {7ad|elaccount manager|modeer 7esaby}
+{رقم|تليفون|واتساب} {مدير حسابي|الأكونت مانجر}
+# news
+$hey{إيه الجديد|في جديد|في إيه جديد|فاتني إيه}
+$heg{وش الجديد|في جديد|وش فاتني|في شي جديد}
+{what is new|any updates|anything new|what did I miss} {today|this week|since yesterday|}
+{eh elgdeed|fe gdeed|fatny eh}
+{إشعاراتي|الإشعارات|آخر التحديثات|آخر المستجدات} {الجديدة|عندي|}
+# greeting
+{السلام عليكم|صباح الخير|مساء الخير|أهلًا|مرحبا|هلا|هاي} {يا جماعة||}
+{hi|hello|hey|good morning|good evening} {there|team|}
+{ezayak|ezayek|salam|saba7 el5er|ahlan}
+{لاباس|كيداير|واش راك}
+# thanks
+{شكرا|شكرًا جدًا|متشكر|تسلم|يعطيك العافية|مشكور} {يا باشا||جدا}
+{thanks|thank you|thanks a lot|thx} {so much||for the help}
+{shokran|shokran awy|teslam}
+# help
+{بتعرف تعمل إيه|تقدر تساعدني في إيه|أسألك عن إيه|ازاي أستخدمك}
+{وش تقدر تسوي|إيش أقدر أسألك|كيف تساعدني|كيف أستخدمك}
+{what can you do|how can you help me|what can I ask you|who are you}
+{te2dar tsa3dny fe eh|bte3raf te3mel eh}
+# unknown
+{مين كسب|نتيجة|موعد} {الماتش|مباراة الأهلي|الدوري} {امبارح|النهارده|}
+{who won|what is the score of} the {match|football game} {yesterday|today}
+{الجو|الطقس|درجة الحرارة} {عامل إيه|كيف|كام} {النهارده|بكرة|في دبي}
+{what is the|how is the} weather {today|tomorrow|in Dubai}
+{اكتبلي|احكيلي|قولي} {قصة|نكتة|شعر|حكاية}
+{write me|tell me} {a poem|a joke|a story}
+{سعر} {الدولار|الذهب|البيتكوين|اليورو} {كام|النهارده|اليوم}
+{أحسن|أفضل} {مطعم|فندق|فيلم|كتاب} {في دبي|في القاهرة|أروحه|تنصحني بيه}
+{recipe for|how to cook} {pasta|pizza|rice}
+{عاصمة|عدد سكان|رئيس} {فرنسا|اليابان|البرازيل|الصين}
+
+@ staff
+# briefing
+$hey{إيه المهم|إيه المستعجل|إيه اللي محتاج متابعة|ملخص الشغل} النهارده
+$heg{وش المهم|وش العاجل|وش اللي يحتاج متابعة|ملخص الشغل} اليوم
+$hen{what needs attention|what is urgent|give me a briefing|give me the summary of} today
+{molakhas elyom|eh elmohem elnaharda|eh elly me7tag motab3a}
+{الدنيا|الوضع|الشغل} {عامل إيه|ماشي إزاي|كيف} {في الوكالة|عندنا|النهارده}
+{ملخص اليوم|تقرير اليوم|ملخص سريع|عطني ملخص}
+{what should we focus on|how is the agency doing|daily summary|quick overview of the agency}
+# tasks
+$hey{تاسكات|مهام} {المتأخرة|$Ne|$Ce|$Ne المتأخرة|$Ce المفتوحة}
+$hey{إيه|كام|هات} {التاسكات|المهام} {المتأخرة|اللي عليها معاد بكرة|المفتوحة|اللي خلصت امبارح}
+$heg{وش|كم|أبي} المهام {المتأخرة|اللي تخلص اليوم|المفتوحة|اللي خلصت أمس}
+$hen{show me|list|how many} {overdue tasks|late tasks|open tasks|tasks due tomorrow|unassigned tasks}
+{what is|show me what} $Nn {working on|doing} {today|now|this week}
+{$Nn tasks|tasks for $Nn|tasks for $Cn} {today|tomorrow|this week|}
+$Ne {عليه إيه|وراه إيه|عنده إيه|شغال على إيه|خلص إيه} $Fe
+$Ne {وش عنده|شو عنده|وش يسوي} $Fg
+{taskat|taskat elmet2a5ara bta3t} $Nf
+$Nf {3ando eh|3aleh eh|5alas eh} {bokra|elnaharda|elosbo3 da}
+{eltaskat|kam task} {elmet2a5ara|met2a5ar|maftoo7a}
+{أنا |}{عندي إيه|عليا إيه|ورايا إيه|وش عندي|شو عليي} $Fe
+{what do I have|what are my tasks|what is on my plate|my tasks} $Fn
+{مين} {أكتر واحد عنده تاسكات متأخرة|خلص تاسكات أكتر|عنده تاسكات لسه مفتوحة|متأخر في التاسكات}
+{التاسكات|المهام} {من غير مسؤول|اللي محدش ماسكها|بدون موظف|العاجلة}
+{المهام|التاسكات} {المتأخرة|المفتوحة} {لكل موظف|لكل عميل|حسب العميل}
+{المهمات|الخدمات ديال} {المتأخرة ديال $Ne|المفتوحة ديال الفريق}
+# workload
+{مين} {فاضي|عليه ضغط|مضغوط|يقدر ياخد شغل|عنده وقت} {النهارده|الأسبوع ده|دلوقتي|}
+{مين|من} {عليه ضغط|مضغوط|فاضي|يقدر يستلم شغل} {اليوم|هالأسبوع|الحين|}
+{who is} {free|busy|overloaded|available for more work} {today|this week|now|}
+{meen} {fady|mad8oot|3aleh da8t} {elnaharda|elosbo3 da|delwa2ty|}
+$Ne {فاضي|مضغوط|مشغول|عليه ضغط} {ولا لأ|النهارده|الأسبوع ده}
+{ضغط|توزيع} الشغل {على الفريق|عامل إزاي|الأسبوع ده}
+{team workload|workload this week|team capacity|who has the most work}
+# team
+{مين} {المصممين|المونتير|الميديا باير|المطور|المحاسب} {عندنا|في الفريق|}
+{كام|كم} {موظف|مصمم|ميديا باير} {عندنا|في الشركة|في الفريق}
+{who are|list} {the designers|the media buyers|the account managers|our employees}
+{وريني|هات|أبي} {الفريق|أسماء الفريق|الموظفين|قائمة الموظفين}
+{how many employees|how many designers|how many people} {do we have|are on the team}
+{meen eldesigners|kam mowazaf 3andena|asamy elfaree2}
+# attendance
+{مين} {حاضر|جه|غايب|مجاش|اتأخر|في المكتب} {النهارده|امبارح}
+{مين|من} {حضر|غايب|حاضر|تأخر|في الدوام} {اليوم|أمس}
+{who is|who was} {absent|late|in the office|present} {today|yesterday}
+{who checked in|who did not come|who works from home|attendance} {today|yesterday}
+{meen} {gheyab|gah|et2a5ar|7ader} {elnaharda|embare7}
+{حضور|غياب|دوام} {الفريق|$Ne|الموظفين} $Pe
+$Ne {جه|وصل|سجل حضور} {النهارده|امبارح|الساعة كام}
+{نسبة|سجل|تقرير} الحضور $Pe
+# leave
+{مين} {في إجازة|أجازة|واخد إجازة|عنده إجازة} $Fe
+{مين|من} {بإجازة|مجاز|عنده إجازة|ماخذ إجازة} $Fg
+{who is|is anyone} {on leave|on vacation|off} $Fn
+{طلبات الإجازة|الإجازات} {المعلقة|الجديدة|اللي مستنية رد|هالشهر}
+{رصيد إجازاتي|رصيد إجازات $Ne|إجازاتي} {كام|كم|}
+{leave requests|vacation requests|pending leave|my leave balance}
+{meen agaza|agazat|talabat elagaza} {bokra|elosbo3 elgay|elmo3alaqa}
+# staffreq
+{طلبات|في طلبات} {السلف|سلف|الموظفين|الفريق} {المعلقة|الجديدة|اللي مستنية|}
+{مين} {طلب سلفة|عايز سلفة|طلب زيادة مرتب|طلب معدات}
+{who asked for|any} {an advance|advance requests|a raise|staff requests}
+{pending|open|new} {staff requests|advance requests}
+# approvals
+{إيه|كام|هات} {التصاميم|الشغل|الأعمال} {اللي مستنية موافقة العميل|اللي العملاء لسه ما وافقوش عليها|المعلقة عند العملاء للموافقة}
+{وش|كم} {التصاميم|الأعمال} {اللي تنتظر موافقة العميل|اللي ما اعتمدها العميل}
+{what is|which designs are|show me work} {waiting for client approval|pending approval|not approved yet}
+{موافقات|تعديلات} {$Ce|العملاء|لومن} {المعلقة|المطلوبة|اللي لسه|}
+{which clients|which client} {asked for changes|rejected designs|have not approved}
+{مين من العملاء|أنهي عميل} {طلب تعديل|رفض التصميم|لسه موافقش}
+{eh elly mestany|eltasameem elly mestaneya} mowaf2et el3ameel
+# requests
+{طلبات العملاء|طلبات $Ce|الطلبات} {المفتوحة|الجديدة|المتأخرة|اللي لسه محدش بدأها}
+{وش|كم|إيش} طلبات {العملاء|$Ce} {الجديدة|المفتوحة|اليوم|المتأخرة}
+{client requests|requests from $Cn|open requests|new requests} {today|this week|}
+{which requests are|show me requests that are} {late|open|new|not started}
+{talabat} {el3omala|lumen} {elgdeda|elmaftoo7a|elmet2a5ara}
+$Ce {طلبوا إيه|طلب إيه|عايزين إيه|محتاجين إيه} {النهارده|الأسبوع ده|}
+{what did|what does} {$Cn|the client} {request|ask for|want}
+# projects
+{مشاريع|المشاريع} {المتأخرة|$Ce|اللي شغالة|اللي هتخلص قريب}
+{مشروع} $Ce {وصل لفين|فاضل عليه إيه|هيتسلم إمتى|نسبة إنجازه كام}
+{كام|كم} مشروع {شغالين عليه|متأخر|مفتوح|خلص} {عندنا|هالشهر|}
+{late projects|active projects|projects status|projects due this month}
+{how is|where is} {$Cn project|the project of $Cn} {going|now}
+{mashroo3 lumen|elmasharee3} {wesel feen|elmet2a5ara|elsha8ala}
+# campaigns
+{حملات} {$Ce|العملاء|$Xa} {الشغالة|المتوقفة|اللي هتخلص قريب}
+{كام|كم} حملة {شغالة|متوقفة|شغالة الحين} {ل$Ce|للعملاء|عندنا|}
+{running campaigns|active campaigns|paused campaigns} {for $Cn|for all clients|now}
+{which campaigns} {are running|are paused|end this week} {for $Cn|}
+{7amalat lumen|7amalat el3omala|kam 7amla} {elsha8ala|sha8ala}
+{ميزانية|ميزانيات} الحملات {الشغالة|بتاعة $Ce}
+# figures
+$hey{صرف|مبيعات|روس|نتايج|أداء} $Ce $Pe
+$heg{كم صرف|كم مبيعات|كيف أداء|كم روس} $Ce $Pg
+$Ce {صرفوا كام|باعوا بكام|جابوا كام ليد|عملوا كام أوردر} $Pe
+$hen{how much did $Cn spend|$Cn sales|how is $Cn performing|$Cn results|$Cn roas} $Pn
+{أعلى عميل|أحسن عميل|أضعف عميل} في {المبيعات|الروس|النتايج} $Pe
+{which client|what client} {spent the most|has the best roas|sold the most} $Pn
+{sarf|mabe3at|roas|natayeg} lumen $Pf
+{إجمالي|مجموع} {الصرف|المبيعات} {لكل العملاء|على $Xa} $Pe
+{مبيعات|صرف|نتايج} {كل عميل|العملاء} $Pe
+{أفضل|أسوأ|أضعف} {حملة|منصة} {عندنا|للعملاء|ل$Ce} $Pg
+{best|worst|top} {campaign|platform} {for $Cn|across clients} $Pn
+{total ad spend|total sales|spend by client|sales by client} $Pn
+{ليه|ليش} {مبيعات|نتايج|روس} $Ce {قلت|نزلت} {$Pe|$Pg}
+# invoices
+{مين} {لسه ما دفعش|مدفعش|عليه فلوس|متأخر في الدفع|عليه فواتير}
+{مين|من} {ما دفع|عليه مستحقات|متأخر بالدفع|لم يدفع} {للحين|هالشهر|}
+{الفواتير|فواتير $Ce|فواتير العملاء} {المتأخرة|المستحقة|اللي ما اتدفعتش|المدفوعة}
+{who has not paid|who owes us|which clients are late on payment|unpaid invoices}
+{overdue invoices|invoices due this week|invoices for $Cn|how much does $Cn owe}
+{حصلنا|اتحصل|دخل علينا} كام $Pe
+{how much did we collect|collected money|payments received} $Pn
+{meen lesa madafa3sh|elfawateer elmet2a5ara|fawateer lumen}
+$Ce {دفعوا ولا لسه|عليهم كام|فاضل عليهم كام|دفعوا كام}
+{كام فلوس لينا|لينا كام|كم لنا} عند {العملاء|$Ce}
+# contracts
+{عقد|عقود} {$Ce|العملاء} {بيخلص إمتى|هيخلص إمتى|اللي هتخلص قريب|قيمته كام}
+{العقود} {اللي هتخلص الشهر ده|اللي بتنتهي قريب|السارية|المحتاجة تجديد}
+{contracts ending|contracts expiring|contracts to renew} {this month|next month|soon}
+{when does|when will} the {$Cn contract|contract of $Cn} {end|expire}
+{متى ينتهي|متى يخلص} عقد $Ce
+{3a2d lumen|el3o2ood} {hay5las emta|elly hate5las orayeb}
+# expenses
+{مصاريف|مصروفات} {الشركة|الوكالة|المكتب} {$Pe|$Pg}
+{صرفنا كام|دفعنا كام} على {المكتب|البرامج|المعدات|الاشتراكات} $Pe
+{company expenses|office expenses|how much did we spend on software|total salaries} $Pn
+{إجمالي|كم} {المرتبات|الرواتب} {$Pg|$Pe}
+{masareef elsherka|masareef elmaktab|elmoratabat} {kam |}$Pf
+{أكبر|أعلى} {مصروف|بند مصروفات} {عندنا|في الشركة} $Pe
+# profit
+{صافي|كم صافي} {ربح الشركة|ربح الوكالة|أرباحنا} {$Pe|$Pg}
+{كسبنا|كسبانين} كام $Pe
+{الشركة|الوكالة} {كسبانة ولا خسرانة|بتكسب كام|رابحة ولا لا} $Pe
+{agency profit|our net profit|our revenue|did we make money|are we profitable} $Pn
+{kesebna kam|safy elrebh kam|dakhlena kam} $Pf
+{هامش|نسبة} {الربح|ربحنا} $Pe
+# clients
+{كام|كم} عميل {عندنا|نشط|جديد|شغالين معاه} {دلوقتي|الشهر ده|هالشهر|}
+{مين} {ماسك|مسؤول عن|الأكونت مانجر بتاع} $Ce
+{عملاء} {$Ne|الجداد|النشطين|اللي وقفوا}
+{how many clients|how many active clients|how many new clients} do we have {now|}
+{who manages|who handles|who is the account manager of} $Cn
+{clients of|clients managed by} $Nn
+{list|show me} {the clients|all clients|our active clients|new clients}
+{kam 3ameel 3andena|meen masek lumen|3omala omar}
+# client
+{أخبار|وضع|ملخص} $Ce {إيه|عامل إيه|}
+{قولي|احكيلي|عرفني} {كل حاجة عن|عن|أخبار} $Ce
+{tell me about|give me everything on|summary of|update on} $Cn
+{رقم|تليفون|إيميل} $Ce
+{phone number of|email of|contact details for} $Cn
+{a5bar|wad3} lumen {eh|}
+{وش|شو} {أخبار|وضع} $Ce
+# leads
+{ليدز|الليدز} {النهارده|الجديدة|الأسبوع ده|اللي محدش استلمها|اللي حجزت ميتنج}
+{كام|كم} ليد {جالنا|جه|جانا|وصل} {$Pe|$Pg}
+{how many leads|new leads|leads we got} $Pn
+{leads without an owner|leads by source|lead conversion rate|hot leads|leads assigned to $Nn}
+{مين} {استلم|خد|ماسك} {الليدز|آخر ليد|ليدز امبارح}
+{kam lead gelna|elleads elgdeda|a5er lead}  $Pf
+{نسبة|معدل} {تحويل الليدز|التحويل من الليدز} $Pe
+{العملاء المحتملين|مين ملى الفورم|مين سجل في الفورم} $Pe
+# meetings
+{ميتنجات|اجتماعات|حجوزات|مواعيد} $Fe
+{عندنا|عندي} {ميتنج|اجتماع|مكالمات} $Fe
+{وش|كم} {الاجتماعات|المواعيد} {عندنا |}$Fg
+{what meetings do we have|meetings|booked calls|do I have a meeting} $Fn
+{مين} {محضرش|ما حضر} {الميتنج|الاجتماع|المكالمة}
+{fe meeting|meetings|mawa3eed} $Ff
+{no shows|who missed the meeting|next meeting}
+# complaints
+{في شكاوى|الشكاوى|كام شكوى|كم شكوى} {جديدة|مفتوحة|النهارده|لسه ما اتحلتش|}
+{any complaints|open complaints|new complaints|complaints} {this week|today|}
+{مين اشتكى|حد اشتكى|فيه شكاوي|fe shakawy}
+# time
+{كام ساعة|ساعات} {$Ne اشتغل|شغل $Ne|شغل الفريق|على $Ce} $Pe
+{كم ساعة|ساعات} {اشتغل $Ne|شغل الفريق|على $Ce} $Pg
+{how many hours did $Nn work|hours on $Cn|team hours|time logged by $Nn|hours per person} $Pn
+{مين} {سجل أكتر ساعات|اشتغل أكتر ساعات|سجل أقل ساعات} $Pe
+{kam sa3a|sa3at} {omar eshta8al|3ala lumen|sho8l sara} $Pf
+{مين اشتغل على|مين قضى وقت أكتر على} $Ce $Pe
+# content
+{بوستات|محتوى|منشورات} {$Ce|العملاء|الأسبوع الجاي|بكرة}
+{إيه اللي هينزل|هننشر إيه|إيه البوستات اللي نازلة} $Fe
+{وش بينزل|وش بننشر|جدول النشر} $Fg
+{what are we posting|what content is scheduled|posts scheduled|content calendar} $Fn
+{البوستات|المحتوى} {المتأخر|اللي اتأخر نشره|المجدول|من غير تاريخ}
+{haynzel eh|hanenshor eh|post lumen} $Ff
+# orders
+{طلبات الخدمات|طلبات المنيو|أوردرات الخدمات} {الجديدة|المفتوحة|اللي اتدفع عربونها|}
+{مين} {دفع عربون|دفع العربون|طلب خدمة جديدة}
+{service orders|new service orders|orders with a paid deposit|deposits paid} {this month|}
+# messages
+{رسايل|رسائل} {العملاء|$Ce|مقريتهاش|جديدة}
+{مين من العملاء|أنهي عميل|في عميل} {مستني رد|بعت رسالة|كتب في الشات}
+{which clients are|is any client} waiting for a reply
+{unread messages|messages from clients|new client messages|last message from $Cn}
+$Ce {بعتوا إيه|كتبوا إيه|قالوا إيه} {في الشات|النهارده|امبارح}
+{rasayel el3omala|meen mestany rad|rasayel lumen}
+# notes
+{ملاحظات|النوتس} {على $Ce|عن $Ce|$Ce}
+{notes on|internal notes about|notes for} $Cn
+{كاتبين إيه|إيه الملاحظات اللي كتبناها} عن $Ce
+# files
+{ملفات|لوجو|ملف هوية} $Ce {فين|}
+{files of|the logo of|files for} $Cn
+{آخر الملفات|أحدث الملفات} {اللي اترفعت|المرفوعة|عندنا}
+{malafat lumen|logo lumen}
+# news
+{إيه الجديد|وش الجديد|فاتني إيه|إشعاراتي|في جديد}
+{what is new|what did I miss|my notifications|unread notifications}
+{eh elgdeed|fatny eh|esh3araty}
+# work
+{سلمنا إيه|بعتنا إيه} {للعملاء|ل$Ce} $Pe
+{كام|كم} {تصميم|فيديو|ريل} {سلمنا|سلمناه|عملنا} {$Pe|$Pg}
+{what did we deliver|how many designs did we deliver|how many videos did we make} {to $Cn |}$Pn
+{آخر شغل|آخر تصميم} {اتسلم|سلمناه|بعتناه} {ل$Ce|للعملاء|}
+# onboarding
+{مين|إيه العملاء اللي} {لسه في الأونبوردنج|لسه بيتجهز|لسه مخلصش التجهيز}
+{who is still in onboarding|onboarding status|clients in onboarding|$Cn onboarding}
+{تجهيز|تهيئة|أونبوردنج} {العملاء الجدد|$Ce|العملاء} {وصل لفين|ناقص إيه|}
+# services
+{أسعارنا|أسعار خدماتنا|قائمة الأسعار|باقاتنا} {إيه|كام|كم|}
+{سعر|بكام} {تصميم الموقع|تصوير المنتجات|إدارة السوشيال|الموشن} عندنا
+{our prices|our services|how much do we charge for a website|price of product photography}
+# greeting
+{السلام عليكم|صباح الخير|مساء الخير|أهلًا|هاي|هلا}
+{hi|hello|good morning|good evening} {there|}
+# thanks
+{شكرا|تسلم|متشكر جدا|يعطيك العافية|thanks|thank you|shokran}
+# help
+{بتعرف تعمل إيه|أسألك عن إيه|وش تقدر تسوي|what can you do|what can I ask you|تقدر تساعدني في إيه}
+# unknown
+{مين كسب|نتيجة} {الماتش|الدوري|مباراة امبارح}
+{who won|what is the score of} the {match|football game} {yesterday|today}
+{الجو|الطقس} {عامل إيه|كيف} {النهارده|بكرة|في دبي}
+{write me|tell me} {a poem|a joke|a story}
+{اكتبلي|احكيلي} {قصة|نكتة|شعر}
+{سعر} {الدولار|الذهب|اليورو} {كام|النهارده}
