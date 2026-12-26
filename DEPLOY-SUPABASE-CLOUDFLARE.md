@@ -41,6 +41,13 @@ npm run db:deploy
 SEED_ADMIN_EMAIL="you@yourcompany.com" SEED_ADMIN_PASSWORD="a-long-strong-password" npm run seed:admin
 ```
 
+If you create a table from the Supabase SQL editor or an API tool instead, it belongs to `postgres` and the app is refused
+(`permission denied for table …`). Give it to the app's role straight away, as every other table is:
+
+```sql
+ALTER TABLE public."NewTable" OWNER TO famolya_app;
+```
+
 Do **not** run `npm run seed` against Supabase. It loads demo data.
 
 ## 2. Supabase: file storage
