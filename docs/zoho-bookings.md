@@ -13,9 +13,10 @@ Make one random value and keep it for steps 2 and 3:
     cd server && npx wrangler secret put ZOHO_BOOKINGS_SECRET
 
 ## 3. Zoho Bookings: one Custom Function per event
-Manage Business (top right) → Workspaces → the workspace → Custom Functions. For **Booked**, **Rescheduled** and
-**Canceled**: Configure, paste the script below, set `eventName` to `booked`, `rescheduled` or `canceled`, put the
-secret in `secret`, Save, and tick the event's box (functions run only for ticked events).
+Needs the Premium plan. Switch to the workspace (Og) → Workflows → Create Workflow → Create new workflow. One workflow each
+for **Booked**, **Rescheduled** and **Canceled**: at the exact time of the event, the meeting's event type, action **Execute
+custom functions**. Paste the script below, set `eventName` to `booked`, `rescheduled` or `canceled`, put the secret in
+`secret`, Save. Done on 2026-12-26 (OG booked, OG rescheduled, OG canceled); a booking arrives within about 35 seconds.
 
 ```
 eventName = "booked";
@@ -48,4 +49,4 @@ email or phone (the staff get a notification), and 401 when the secret does not 
 - **Booked**: the lead moves to BOOKED (from NEW, NO_REPLY or DEFERRED) with the meeting time, the follow-ups stop,
   the booking confirmation (email + WhatsApp) goes out once, the account manager and admins are told.
 - **Rescheduled**: the new time is saved, the staff are told; nothing is sent to the lead.
-- **Canceled**: the time is cleared and the staff are told to get in touch.
+- **Canceled**: the booking is cleared and the staff are told to get in touch. Booking again counts as a new booking.

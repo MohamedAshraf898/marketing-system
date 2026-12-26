@@ -70,19 +70,19 @@ export function copyFor(step: Step, i: CopyInput, token: string): Copy | { skip:
   const foot = [sign(i.locale)];
   const suffix = bookSuffix(token, i.locale, order);
   switch (step) {
-    case 'WELCOME':
+    case 'WELCOME': // reads as a confirmation, not an offer: with "spots are limited" and a teaser subject Gmail filed it under Promotions
       return {
-        subject: A ? `وصل طلبك يا ${i.firstName}، الخطوة التالية بالداخل` : `We got your request, ${i.firstName}. Your next step is inside`,
+        subject: A ? `وصلنا طلبك يا ${i.firstName}` : `We got your request, ${i.firstName}`,
         lines: order
           ? (A
             ? [`أهلًا ${i.firstName}،`, `طلب ${i.brand} وصلنا، ونراجعه الآن. الخدمات التي اخترتها:`, ...i.order!.map((s) => orderedLine(s, i.locale)), 'الخطوة التالية: احجز اجتماع الاستشارة، لنتأكد أن الخدمة تناسب ما تحتاجه. بعده نؤكد لك السعر وموعد التسليم بالإيميل.']
             : [`Hi ${i.firstName},`, `${i.brand}'s order reached us and we are reviewing it now. The services you picked:`, ...i.order!.map((s) => orderedLine(s, i.locale)), 'Next step: book a consultation meeting, so we can make sure the service fits what you need. After it we confirm the price and the delivery date by email.'])
           : A
-          ? [`أهلًا ${i.firstName}،`, `طلب ${i.brand} وصلنا، ونراجعه الآن.`, 'الخطوة التالية: احجز موعد التشخيص. في الاجتماع نوضّح لك أين المشكلة، وكيف حللنا مشكلة تشبهها.']
-          : [`Hi ${i.firstName},`, `${i.brand}'s request reached us and we are reviewing it now.`, 'Next step: book your diagnosis meeting. In it we show you where the problem is, and how we solved one like it.'],
+          ? [`أهلًا ${i.firstName}،`, `طلب ${i.brand} وصلنا، ونراجعه الآن.`, 'الخطوة التالية: احجز موعد التشخيص. في الاجتماع نوضّح لك أين المشكلة.']
+          : [`Hi ${i.firstName},`, `${i.brand}'s request reached us and we are reviewing it now.`, 'Next step: book your diagnosis meeting. In it we show you where the problem is.'],
         video: i.videoUrl ? { url: i.videoUrl, label: A ? '▶ رسالة من عمر · 30 ثانية' : '▶ A message from Omar · 30 seconds' } : undefined,
         button: book,
-        foot: [A ? 'المواعيد محدودة. جهّز رابط حسابك أو موقعك.' : 'Spots are limited. Have your account or site link ready.', ...foot],
+        foot: [A ? 'قبل الاجتماع، جهّز رابط حسابك أو موقعك.' : 'Before the meeting, have your account or site link ready.', ...foot],
         wa: { template: 'og_welcome', params: [i.firstName, i.brand], button: suffix },
       };
     case 'F1':
