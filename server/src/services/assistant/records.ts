@@ -17,7 +17,7 @@ export interface RecordCtx {
   platform: (p: string) => string;
 }
 
-const LABEL = {
+export const LABEL = {
   task: { TODO: ['لم تبدأ بعد', 'Not started'], IN_PROGRESS: ['قيد التنفيذ', 'In progress'], REVIEW: ['قيد المراجعة', 'In review'], BLOCKED: ['معلّقة', 'On hold'], DONE: ['منجزة', 'Done'] },
   request: { NEW: ['جديد', 'New'], IN_PROGRESS: ['قيد التنفيذ', 'In progress'], WAITING_CLIENT: ['بانتظار ردك', 'Waiting for you'], COMPLETED: ['مكتمل', 'Completed'], CANCELLED: ['ملغى', 'Cancelled'] },
   order: { AWAITING_DEPOSIT: ['بانتظار الدفعة الأولى', 'Waiting for the first payment'], DEPOSIT_PAID: ['الدفعة الأولى وصلت وقيد التأكيد', 'First payment received'], CONFIRMED: ['قيد التنفيذ', 'In progress'], BALANCE_PAID: ['مدفوع بالكامل', 'Fully paid'], CANCELLED: ['ملغى', 'Cancelled'] },

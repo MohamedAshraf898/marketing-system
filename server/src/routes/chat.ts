@@ -34,7 +34,7 @@ const fileSel = { id: true, fileName: true, fileType: true, size: true } satisfi
 const userSel = { id: true, name: true, avatar: true, role: true, jobTitle: true } satisfies Prisma.UserSelect;
 
 /** Client ids this user may chat in, or null = every client (admin). */
-async function chatClientIds(scope: Scope): Promise<string[] | null> {
+export async function chatClientIds(scope: Scope): Promise<string[] | null> {
   if (isAdmin(scope)) return null;
   if (isClient(scope)) return scope.clientId ? [scope.clientId] : [];
   const managed = await prisma.client.findMany({ where: { accountManagerId: scope.userId }, select: { id: true } });
@@ -82,7 +82,7 @@ async function present(rows: MsgRow[]) {
 }
 
 /** Unread counts per client for one user (messages by others after their last read). */
-async function unreadCounts(userId: string, clientIds: string[] | null): Promise<Map<string, number>> {
+export async function unreadCounts(userId: string, clientIds: string[] | null): Promise<Map<string, number>> {
   const reads = await prisma.chatRead.findMany({ where: { userId, ...(clientIds ? { clientId: { in: clientIds } } : {}) }, select: { clientId: true, readAt: true } });
   const readIds = reads.map((r) => r.clientId);
   const or: Prisma.ChatMessageWhereInput[] = reads.map((r) => ({ clientId: r.clientId, createdAt: { gt: r.readAt } }));

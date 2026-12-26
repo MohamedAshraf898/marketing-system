@@ -100,6 +100,10 @@ export function AppShell() {
   }, [drawer]);
 
   if (!user) return null;
+  // OG Agent: clients, administrators, operations managers and account managers (the server checks the same)
+  const staff = user.role !== 'CLIENT';
+  const asks = !staff || user.role === 'ADMIN' || jobRolesOf(user).some((r) => r === 'OPERATIONS_MANAGER' || r === 'ACCOUNT_MANAGER');
+  const chatPage = loc.pathname === '/chat' || loc.pathname === '/team-chat';
   const all = navSections(user.role, can, jobRolesOf(user), user.permissions, user.client).flatMap((s) => s.items);
   const bottom = (user.role === 'TEAM' && user.jobRole ? JOB_BOTTOM[user.jobRole] : BOTTOM[user.role]).map((to) => all.find((i) => i.to === to)).filter((i): i is NavItem => !!i);
 
@@ -129,7 +133,7 @@ export function AppShell() {
             <IconButton label={t('shell.openMenu')} className="lg:hidden" onClick={() => setDrawer(true)}>
               <Menu className="size-5" />
             </IconButton>
-            <div className={cx('flex shrink-0 items-center gap-2.5 lg:hidden', user.role === 'CLIENT' && loc.pathname === '/chat' && 'max-[359px]:hidden')}>
+            <div className={cx('flex shrink-0 items-center gap-2.5 lg:hidden', asks && chatPage && (staff ? 'max-[419px]:hidden' : 'max-[359px]:hidden'))}>
               <LogoMark className="size-8" />
               {/* the name is hidden on narrow phones so the top bar fits (it used to push every page 18px wider than the screen) */}
               <span className="hidden min-[420px]:inline"><Wordmark /></span>
@@ -139,8 +143,8 @@ export function AppShell() {
               <TimerWidget />
             </div>
             {/* the phone chat has its text box where the assistant's button would be, so there it opens from the top bar */}
-            {user.role === 'CLIENT' && loc.pathname === '/chat' && (
-              <IconButton label={t('assistant.open')} className="bg-brand-50 !text-brand-600 lg:hidden" onClick={() => window.dispatchEvent(new Event(OPEN_ASSISTANT))}>
+            {asks && chatPage && (
+              <IconButton label={t(staff ? 'assistant.staff.open' : 'assistant.open')} className="bg-brand-50 !text-brand-600 lg:hidden" onClick={() => window.dispatchEvent(new Event(OPEN_ASSISTANT))}>
                 <Sparkles className="size-5" />
               </IconButton>
             )}
@@ -155,7 +159,7 @@ export function AppShell() {
         </main>
       </div>
 
-      {user.role === 'CLIENT' && <Assistant hideButtonOnPhone={loc.pathname === '/chat'} />}
+      {asks && <Assistant key={user.id} staff={staff} hideButtonOnPhone={chatPage} />}
 
       {/* phone bottom bar */}
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 backdrop-blur-md lg:hidden pb-safe" aria-label="Quick">

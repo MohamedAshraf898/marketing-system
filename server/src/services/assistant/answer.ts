@@ -20,16 +20,16 @@ export interface Reply {
 
 type Lang = Query['language'];
 const round = (n: number, d = 2) => Math.round((n + Number.EPSILON) * 10 ** d) / 10 ** d;
-const num = (n: number, d = 0) => new Intl.NumberFormat('en-US', { maximumFractionDigits: d }).format(n);
+export const num = (n: number, d = 0) => new Intl.NumberFormat('en-US', { maximumFractionDigits: d }).format(n);
 const CURRENCY_AR: Record<string, string> = { AED: 'درهم', SAR: 'ريال سعودي', EGP: 'جنيه', KWD: 'دينار كويتي', QAR: 'ريال قطري', BHD: 'دينار بحريني', OMR: 'ريال عماني', USD: 'دولار' };
-const money = (n: number, lang: Lang, cur: string) => {
+export const money = (n: number, lang: Lang, cur: string) => {
   const v = num(n, Math.abs(n) >= 1000 ? 0 : 2);
   return lang === 'ar' ? `${v} ${CURRENCY_AR[cur] ?? cur}` : `${cur} ${v}`;
 };
-const within = (p: Period) => ({ gte: parseDateOnly(p.from), lte: endOfDayUtc(p.to) });
+export const within = (p: Period) => ({ gte: parseDateOnly(p.from), lte: endOfDayUtc(p.to) });
 const div = (a: number, b: number) => (b > 0 ? a / b : null);
 
-const PLATFORM = {
+export const PLATFORM = {
   ar: { META: 'ميتا', GOOGLE: 'جوجل', TIKTOK: 'تيك توك', SNAPCHAT: 'سناب شات', OTHER: 'منصات أخرى' },
   en: { META: 'Meta', GOOGLE: 'Google', TIKTOK: 'TikTok', SNAPCHAT: 'Snapchat', OTHER: 'Other platforms' },
 } as const;
@@ -43,12 +43,12 @@ const DIMENSION: Record<Lang, Record<Dimension, string>> = {
   ar: { platform: 'المنصة', campaign: 'الحملة', creative: 'الإعلان', product: 'المنتج', day: 'اليوم' },
   en: { platform: 'Platform', campaign: 'Campaign', creative: 'Ad', product: 'Product', day: 'Day' },
 };
-const TYPE: Record<Lang, Record<string, string>> = {
+export const TYPE: Record<Lang, Record<string, string>> = {
   ar: { DESIGN: 'تصميم', VIDEO: 'فيديو', REEL: 'ريلز', STORY: 'ستوري', COPY: 'نص إعلاني', BANNER: 'بانر', OTHER: 'أخرى', POST: 'منشور', CAROUSEL: 'منشور متعدد الصور', ARTICLE: 'مقال', AD: 'إعلان' },
   en: { DESIGN: 'Design', VIDEO: 'Video', REEL: 'Reel', STORY: 'Story', COPY: 'Ad copy', BANNER: 'Banner', OTHER: 'Other', POST: 'Post', CAROUSEL: 'Carousel', ARTICLE: 'Article', AD: 'Ad' },
 };
 
-const dateText = (s: string, lang: Lang, year = true) => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-AE-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'long', ...(year ? { year: 'numeric' } : {}), timeZone: 'UTC' }).format(parseDateOnly(s));
+export const dateText = (s: string, lang: Lang, year = true) => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-AE-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'long', ...(year ? { year: 'numeric' } : {}), timeZone: 'UTC' }).format(parseDateOnly(s));
 const monthText = (s: string, lang: Lang) => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-AE-u-nu-latn' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(parseDateOnly(s));
 export function periodText(p: Period, today: string, lang: Lang): string {
   const ar = lang === 'ar';
