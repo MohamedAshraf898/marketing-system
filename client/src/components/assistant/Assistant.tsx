@@ -21,9 +21,10 @@ type Item = { id: number; from: 'me'; text: string } | { id: number; from: 'assi
 /** Opens the box from elsewhere: window.dispatchEvent(new Event(OPEN_ASSISTANT)). */
 export const OPEN_ASSISTANT = 'og:assistant';
 
-/** The client's question box: a floating button, and a panel (full width sheet on phones). Answers come from /assistant. */
-export function Assistant({ hideButtonOnPhone }: { hideButtonOnPhone?: boolean }) {
+/** The question box, for clients and (staff) for the team: a floating button, and a panel (full width sheet on phones). Answers come from /assistant. */
+export function Assistant({ hideButtonOnPhone, staff }: { hideButtonOnPhone?: boolean; staff?: boolean }) {
   const { t, locale } = useI18n();
+  const openText = t(staff ? 'assistant.staff.open' : 'assistant.open');
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<Item[]>([]);
   const [text, setText] = useState('');
@@ -82,8 +83,8 @@ export function Assistant({ hideButtonOnPhone }: { hideButtonOnPhone?: boolean }
       {!open && (
         <button
           onClick={() => setOpen(true)}
-          aria-label={t('assistant.open')}
-          title={t('assistant.open')}
+          aria-label={openText}
+          title={openText}
           className={cx('og-assistant-button no-print fixed end-4 z-30 flex h-14 items-center justify-center gap-2 rounded-full bg-brand-600 px-5 text-[15px] font-semibold text-white shadow-[var(--shadow-pop)] transition hover:bg-brand-700 lg:end-8', hideButtonOnPhone && 'max-lg:hidden')}
         >
           <Sparkles className="size-6" />
@@ -98,7 +99,7 @@ export function Assistant({ hideButtonOnPhone }: { hideButtonOnPhone?: boolean }
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600"><Sparkles className="size-5" /></span>
               <div className="min-w-0 flex-1">
                 <h2 className="truncate text-[15px] font-semibold text-zinc-900">{t('assistant.title')}</h2>
-                <p className="truncate text-xs text-zinc-500">{t('assistant.subtitle')}</p>
+                <p className="truncate text-xs text-zinc-500">{t(staff ? 'assistant.staff.subtitle' : 'assistant.subtitle')}</p>
               </div>
               {items.length > 0 && (
                 <button onClick={() => { setItems([]); last.current = null; }} aria-label={t('assistant.clear')} title={t('assistant.clear')} className="flex size-10 items-center justify-center rounded-xl text-zinc-500 hover:bg-zinc-100"><RotateCcw className="size-[18px]" /></button>
@@ -107,7 +108,7 @@ export function Assistant({ hideButtonOnPhone }: { hideButtonOnPhone?: boolean }
             </header>
 
             <div ref={scroller} className="relative min-h-0 flex-1 space-y-3 overflow-y-auto bg-zinc-50/60 px-4 py-4" aria-live="polite">
-              <Bubble>{t('assistant.hello')}</Bubble>
+              <Bubble>{t(staff ? 'assistant.staff.hello' : 'assistant.hello')}</Bubble>
               {items.length === 0 && <Suggestions list={start.data?.suggestions[locale] ?? []} onPick={ask} disabled={busy} />}
               {items.map((m, i) => m.from === 'me' ? (
                 <p key={m.id} data-mine dir="auto" className="ms-auto w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-ee-md bg-brand-600 px-3.5 py-2.5 text-sm leading-relaxed text-white">{m.text}</p>
@@ -130,7 +131,7 @@ export function Assistant({ hideButtonOnPhone }: { hideButtonOnPhone?: boolean }
                   <SendHorizontal className="size-[18px] rtl:-scale-x-100" />
                 </button>
               </div>
-              <p className="mt-1.5 text-center text-[11px] text-zinc-500">{t('assistant.note')}</p>
+              <p className="mt-1.5 text-center text-[11px] text-zinc-500">{t(staff ? 'assistant.staff.note' : 'assistant.note')}</p>
             </form>
           </section>
         </div>
@@ -164,7 +165,7 @@ function Answer({ reply, onLink }: { reply: Reply; onLink: () => void }) {
           <table className="w-full text-[13px]">
             <thead><tr className="bg-zinc-50 text-[12px] text-zinc-500">{reply.table.head.map((h) => <th key={h} className="px-2 py-2 text-start align-bottom font-medium leading-snug">{h}</th>)}</tr></thead>
             <tbody className="divide-y divide-line">
-              {reply.table.rows.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j} className={cx('px-2 py-2 align-top', j === 0 ? 'min-w-[4.5rem] font-medium text-zinc-900' : cx('tabular text-zinc-700', v.length > 22 ? 'min-w-40 break-words' : 'whitespace-nowrap'))}><bdi>{v}</bdi></td>)}</tr>)}
+              {reply.table.rows.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j} className={cx('px-2 py-2 align-top', j === 0 ? cx('font-medium text-zinc-900', v.length > 22 ? 'min-w-40' : 'min-w-[4.5rem]') : cx('tabular text-zinc-700', v.length > 22 ? 'min-w-40 break-words' : 'whitespace-nowrap'))}><bdi>{v}</bdi></td>)}</tr>)}
             </tbody>
           </table>
         </div>

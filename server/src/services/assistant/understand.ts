@@ -4,6 +4,7 @@
  * To teach it a new way of saying something, add the word to WORDS / PHRASES below and a line to assistant.test.ts.
  */
 import { dayKey, isDateOnly } from '../../lib/dates';
+import { fromFranco } from './franco';
 import { guess } from './learn';
 
 export const METRICS = ['spend', 'sales', 'roas', 'orders', 'aov', 'refunds', 'results', 'cpa', 'clicks', 'ctr', 'cpc', 'reach', 'impressions', 'followers', 'engagement'] as const;
@@ -145,10 +146,10 @@ const WORDS: Partial<Record<Concept, string>> = {
 
 const PHRASES: Array<[Concept, RegExp]> = [
   ['m:aov', /متوسط (قيمه )?(ال)?(طلب|اوردر|سله|فاتوره)|average order|order value|basket/],
-  ['m:cpa', /(تكلفه|سعر|كلفه|بكام|بكم) (ال)?(نتيجه|تحويل|ليد|عميل|طلب|اوردر|شرا)|(يكلفني|بيكلفني|كلفني) (ال)?(عميل|زبون|طلب|اوردر|ليد)|cost (per|for each|of a) |per (result|lead|purchase)/],
+  ['m:cpa', /(تكلفه|سعر|كلفه|بكام|بكم) (ال)?(نتيجه|تحويل|ليد|عميل|طلب|اوردر|شرا)|(يكلفني|بيكلفني|كلفني) (كل )?(ال)?(عميل|زبون|طلب|اوردر|ليد)|cost (per|for each|of a) |per (result|lead|purchase)/],
   ['m:cpc', /(تكلفه|سعر) (ال)?(نقره|كليك|ضغطه)|cost per click/],
   ['m:ctr', /(نسبه|معدل) (ال)?(نقر|نقرات|كليك|ضغط)|click ?through|click rate/],
-  ['m:results', /كم عميل|كام عميل|عميل جديد|new customer/],
+  ['m:results', /(كم|كام|قديش) (عميل|زبون|زباين|عملا)|(عميل|زبون) جديد|عملا (جدد|جداد)|new customer/],
   ['m:roas', /كل (درهم|ريال|جنيه|دينار)|العايد|per dirham|every dirham|العوايد/],
   ['m:orders', /(طلبات|طلب) (ال)?(متجر|موقع|ستور|زباين|عملاء)|(كم|كام|قد ايش|عدد|شكد|اديش|قديش) (ال)?(طلب|طلبات)( |$)/],
   ['m:spend', /كم (كلف|دفع)[^ ]* .*اعلان|دفع[^ ]* .*(اعلان|ميتا|سناب|جوجل|تيك)|(اعلان)[^ ]* .*(كلف|دفع)/],
@@ -168,13 +169,13 @@ const PHRASES: Array<[Concept, RegExp]> = [
   ['requests', /(طلب|طلبات)[^ ]* (عندكم|معاكم|عندك|فين|وين|وصل|جاهز|متاخر)|(فين|وين|حاله) (ال)?طلب|my requests?|(طلب|طلبات|الحاجات|الحاجه|الاشيا|الشغل|شي)[^ ]* (اللي|الي|يلي) ?(انا )?(بعت|طلب|ارسل|طالب)[^ ]*|(اللي|يلي|الي) (انا )?(طلبت|طلبنا|طالب)[^ ]*|i (asked|requested|ordered)|طلب[^ ]* (من|م)(كم|نكم)|طلبت منكم/],
   // "when" + "orders": never about the store
   ['requests', /(طلب|طلبات|طلبي|اوردر|order)[^ ]* .*(امتي|امتا|متي|ايمتي|ايمتا|when)( |$)|(امتي|امتا|متي|ايمتي|ايمتا|when)( |$).*(طلب|اوردر|order)/],
-  ['profit', /(ربح|ارباح|مكسب)[^ ]* (ال)?(صافي|بعد)|صافي|بعد (كل )?(ال)?(مصاريف|تكاليف|مصروفات)|(بكسب|كسبان|رابح|ربحان) (ولا|او|or)|making money|after (all )?(costs|expenses)/],
+  ['profit', /(ربح|ارباح|مكسب)[^ ]* (ال)?(صافي|بعد)|(كم|كام|قديش)( [^ ]+){0,3} (ربح|ارباح|مكسب|مكسبي|ربحي)( |$)|صافي|بعد (كل )?(ال)?(مصاريف|تكاليف|مصروفات)|(بكسب|كسبان|رابح|ربحان) (ولا|او|or)|making money|after (all )?(costs|expenses)/],
   ['campaigns', /(حمل|حمله|حملات|اعلانات|campaign|ads)[^ ]* .*(شغال|واقف|متوقف|نشط|فعال|تنتهي|تخلص|بتخلص|هتخلص|بتنتهي|تبدا|هتبدا|بدات|running|live|active|paused|end|start)|(running|active|live|paused|current) (campaign|ads)|(شغال|واقف|متوقف|نشط|كم|كام|عدد)[^ ]* (ال)?(حمله|حملات)|(ميزانيه|budget)[^ ]* .*(حمل|campaign)/],
   ['tasks', /(شغالين|بتشتغلو|تشتغلون|عم تشتغلو|تشتغلو)[^ ]* (على |ع |علي )?|working on|(في|فيه|شي|حاجه|ايه) ?(ال)?متاخر[^ ]*|overdue|running late/],
   ['news', /(ايه|وش|ايش|شو|شنو|في|فيه|حاجه|شي)( في)? (ال)?(جديد|جديده)( |$)|what( is|s)? new|any updates|فاتني|since (i|my) (was|last)/],
   ['messages', /(قال|قالت|قلتو|كتبتو|كلمتو|رد|ردو|رديتو)[^ ]* (لي|لنا|عليا|علي|المدير|مدير)|(حد|احد|حدا) رد|قالي|قالولي|(anyone|manager|they|you) (reply|replied|say|said|write|wrote)|reply to me/],
   ['posts', /(بوست|منشور|ريلز|ريل|post|reel|فيديو)[^ ]* .*(لايك|تفاعل|انتشر|اتشاف|انشاف|وصل|مشاهد|تعليقات|like|views|perform|reach|did|do)|(لايك|تفاعل|like|views)[^ ]* .*(بوست|منشور|ريل|post|reel)|(احسن|افضل|اكثر|اكتر|اعلي|اخر|best|top|last) (ال)?(بوست|منشور|ريلز|post|reel)/],
-  ['invoices', /(علي|عليا|عليي|عليه|علينا) (فلوس|مبلغ|فاتوره|فواتير|دفعات|كام|كم|شي)|(كم|كام|ايش|ايه) (باقي )?(علي|عليا|علينا)( |$)(?!.*(تارجت|تارقت|هدف|اعلان|ميتا|سناب|جوجل|قوقل|تيك|حمل))|(باقي|متبقي)[^ ]* (علي|عليا|علينا)|لازم ادفع|ادفعلكم|دفع[^ ]* لكم|do i owe/],
+  ['invoices', /(علي|عليا|عليي|عليه|علينا) (فلوس|مبلغ|فاتوره|فواتير|دفعات|كام|كم|شي)|(كم|كام|ايش|ايه) (باقي )?(علي|عليا|علينا)( |$)(?!.*(تارجت|تارقت|هدف|اعلان|ميتا|سناب|جوجل|قوقل|تيك|حمل|snap|meta|google|tiktok|ads))|(باقي|متبقي)[^ ]* (علي|عليا|علينا)|لازم ادفع|ادفعلكم|دفع[^ ]* لكم|do i owe/],
   ['contract', /(ينتهي|بينتهي|يخلص|هيخلص|تجديد) .*(عقد|اشتراك)|(عقد|اشتراك)[^ ]* .*(ينتهي|يخلص|تجديد)/],
   ['manager', /(مدير|مسوول) (ال)?(حساب|اكاونت)|account manager|(رقم|اكلم|اتواصل|ابغي اكلم) .*(حد|احد|شخص|فريق|مدير)/],
   ['help', /(ايش|شو|شنو|وش|ايه|ماذا) (تقدر|بتعرف|تعرف|فيك|تسوي|بتعمل|ممكن تعمل)|تقدر تعمل ايه|بتعمل ايه|(مين|من) (انت|انتي)|what can you|who are you/],
@@ -184,6 +185,8 @@ const PHRASES: Array<[Concept, RegExp]> = [
 ];
 
 const WORD_LIST: Array<{ concept: Concept; word: string }> = Object.entries(WORDS).flatMap(([c, s]) => s!.split(' ').map((word) => ({ concept: c as Concept, word })));
+/** every word that is understood, for the Franco reader */
+export const WORDS_KNOWN = (): string[] => [...WORD_LIST.map((w) => w.word), ...STOP, ...ANY_MONTH.split('|')];
 const EXACT = new Map<string, Set<Concept>>();
 for (const { concept, word } of WORD_LIST) EXACT.set(word, (EXACT.get(word) ?? new Set()).add(concept));
 /** the core of every word that names a type or a figure (a design, sales ...), not a thing of the client's */
@@ -307,7 +310,8 @@ export const NUMBER_KINDS: Kind[] = ['metric', 'rank', 'overview', 'why', 'advic
 const STOP = new Set('اللي الي يلي هل هو هي هم انا انت احنا نحن هذا هذه هذي هاي ده دي دا دول كان كانت يكون عن علي الي مع بين بعد قبل كل بعض اي فين وين امتي امتا متي ايمتي ليه ليش كيف ازاي شلون مين منو كام كم قديش شكد ايه ايش وش شو شنو ماذا حاجه حاجات شي اشيا عايز عاوز ابي ابغي بدي اريد قولي قول وريني عطني اعطني هات ممكن لو سمحت لسه خلاص بس كده كدا يعني طب طيب بتاع بتاعي بتاعتي بتاعنا حقي حقتي تبع تبعي عندي عندنا عندكم معاكم منكم لكم ليكم لي لنا فيه فيها الان الحين دلوقتي هلا اليوم امس بكره امبارح شهر الشهر اسبوع الاسبوع سنه السنه يوم الجاي الماضي the and for you your our are was were has have had did does will can could would what when where which who how why with from about this that these those there any all some please show tell give get got month week year day today yesterday last next status ready done late حاله جاهز جاهزه خلص خلصت هتخلص يخلص بيخلص هيخلص تخلص متاخر متاخره وصل وصلت هتجيلي هيجي تيجي هتيجي يجي صار حصل عمل عامل'.split(' '));
 
 /** `last` is the query of the question before, so "and last month?" or "and sales?" continue it. */
-export function understand(question: string, today: string, last?: Query | null): Query {
+export function understand(typed: string, today: string, last?: Query | null): Query {
+  const question = fromFranco(typed);
   const text = normalize(question).slice(0, 500);
   const arabic = (question.match(/[\u0600-\u06FF]/g) ?? []).length;
   const latin = (question.match(/[a-z]/gi) ?? []).length;

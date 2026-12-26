@@ -28,7 +28,7 @@ const MAX_WINDOW_DAYS = 92;
 const TASK_CAP = 20_000;
 
 /** People the caller may see. ADMIN: every active staff member. TEAM: themselves + team members who share at least one of their assigned clients. */
-async function visibleMembers(scope: Scope) {
+export async function visibleMembers(scope: Scope) {
   const select = { id: true, name: true, role: true, jobTitle: true, avatar: true, weeklyCapacityHours: true, weeklyUnitsTarget: true, targetKind: true, targetPeriod: true, monthlyTarget: true, jobRole: true, jobRoles: true, workScheduleId: true } satisfies Prisma.UserSelect;
   if (scope.role === 'ADMIN') {
     return prisma.user.findMany({ where: { role: { in: ['ADMIN', 'TEAM'] }, status: 'ACTIVE' }, select, orderBy: { name: 'asc' } });

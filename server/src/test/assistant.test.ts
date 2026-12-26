@@ -63,6 +63,39 @@ describe('understanding', () => {
     expect((performance.now() - start) / lines.length).toBeLessThan(5);
   });
 
+  it.each([
+    // Franco
+    ['3ayz a3raf el mabe3at kam elshahr da', 'metric sales', '2026-12-01..2026-12-25'], ['sarafna kam 3la snap el osbo3 elly fat', 'metric spend SNAPCHAT', '2026-12-14..2026-12-20'],
+    ['anhy 7amla a7san wa7da', 'rank campaign', '2026-12-01..2026-12-25'], ['kam talab gaty mn elmatgar embare7', 'metric orders', '2026-12-24..2026-12-24'], ['feen talabaty', 'requests', null],
+    ['3alaya fawateer?', 'invoices', null], ['fe rasayel gdeda', 'messages', null], ['bte3raf te3mel eh', 'help', null],
+    // English stays English
+    ['what is my best campaign', 'rank campaign', '2026-12-01..2026-12-25'], ['how much did i spend on meta last week', 'metric spend META', '2026-12-14..2026-12-20'],
+  ])('franco or english: %s', (question, what, when) => {
+    const q = understand(question, T);
+    expect(when ? short(q) : q.kind).toBe(what);
+    if (when) expect(range(q.period)).toBe(when);
+    expect(q.language).toBe(/^(what|how) /.test(question) ? 'en' : 'ar');
+  });
+
+  it.each([
+    ["el e3lanat 3amla eh el osbo3 da", 'overview'], ["bekam be3na embare7", 'metric sales'], ["fein el design elly talabto", 'requests'], ["3ayez akalem el account manager", 'manager'],
+    ["momken te2oly a7san montag eh", 'rank product'], ["law sama7t el fatora gahza?", 'invoices'], ["emta hayenzel el post", 'upcoming'], ["el campaign sha8ala wala la", 'campaigns'],
+    ["eh ra2yak a3mel eh 3ashan el mabe3at tezeed", 'advice'], ["wesselna kam men el target", 'target'], ["كم طلع لنا ربح من الحملات", 'profit'], ["ليش الطلبات قلت هالاسبوع", 'why'],
+    ["شو صار بالتصميم اللي طلبته", 'requests'], ["متى موعد نشر البوست الجاي", 'upcoming'], ["ايش اللي ينتظر مني", 'approvals'], ["عندي كام فاتورة لسه", 'invoices'],
+    ["اقدر اشوف العقد فين", 'contract'], ["how are my ads doing", 'overview'], ["when will my request be ready", 'requests'], ["which product sells most", 'rank product'],
+    ["is tiktok better than meta", 'rank platform'], ["any invoices due", 'invoices'], ["show me last month numbers", 'overview'], ["el mabe3at a5barha eh", 'metric sales'],
+    ["ana saraft kam fel e3lanat men awel el shahr", 'metric spend'], ["fe 7aga mestaneya mowafa2ty", 'approvals'], ["ba3tolkom talab lesa magash", 'requests'], ["a7san yom mabe3at kan emta", 'rank day'],
+    ["eh elly mafrood yenzel bokra", 'upcoming'], ["meen mas2ool 3an 7esaby", 'manager'], ["كم كلفني كل طلب", 'metric cpa'], ["ايش اسوأ منصة عندي", 'rank platform'],
+    ["ابغى اعرف وضع مشروعي", 'projects'], ["كم باقي ادفع لكم", 'invoices'], ["قارن هالشهر بالشهر اللي قبله", 'overview'], ["وين اشوف ملفات الهوية", 'files'],
+    ["سويتوا لي كم تصميم", 'work'], ["my last invoice", 'invoices'], ["how many orders yesterday", 'metric orders'], ["what ads are running now", 'campaigns'],
+    ["ليه الاوردرات قليلة", 'why'], ["ينفع تعملولي جلسة تصوير بكام", 'services'], ["3amalna mabe3at kam el osbo3 elly fat", 'metric sales'], ["el tasmeem beta3y wesel fen", 'requests'],
+    ["a2al 7amla gabet nata2eg", 'rank campaign'], ["3andy eh lazem adfa3o", 'invoices'], ["كيف كان الشهر الماضي", 'overview'], ["ارخص منصة في تكلفة الليد", 'rank platform'],
+    ["ابي اكلم احد", 'manager'], ["what should i improve", 'advice'], ["how close are we to the goal", 'target'], ["show my files", 'files'],
+  ])('more ways to ask: %s', (question, what) => {
+    const q = understand(question, T);
+    expect(what.includes(' ') ? short(q).replace(' worst', '') : q.kind).toBe(what);
+  });
+
   it('forgives a typing mistake and every way of writing a letter', () => {
     expect(short(understand('مبياعتي كام', T))).toBe('metric sales');
     expect(short(understand('كم الاعلانت صرفتت', T))).toContain('spend');
@@ -104,14 +137,14 @@ describe('understanding', () => {
 
 describe('answers', () => {
   let w: World;
-  let alice: Agent, bob: Agent, admin: Agent;
+  let alice: Agent, bob: Agent, designer: Agent;
   const day = (n: number) => new Date(Date.UTC(2026, 8, n));
   const ask = async (a: Agent, question: string, last?: unknown) => { const r = await a.post('/api/assistant').send({ question, last }); expect(r.status).toBe(200); return r.body as { reply: { understood: boolean; language: string; text: string[]; table?: { head: string[]; rows: string[][] } }; query: Query }; };
   const all = (r: { reply: { text: string[]; table?: { rows: string[][] } } }) => JSON.stringify([r.reply.text, r.reply.table?.rows ?? []]);
 
   beforeAll(async () => {
     w = await buildWorld();
-    [alice, bob, admin] = await Promise.all(['alice@alpha.test', 'bob@beta.test', 'admin@t.test'].map((e) => loginAs(e)));
+    [alice, bob, designer] = await Promise.all(['alice@alpha.test', 'bob@beta.test', 'teamc@t.test'].map((e) => loginAs(e)));
     const base = { reach: 1000, impressions: 2000, clicks: 40 };
     await prisma.report.createMany({ data: [
       { clientId: w.clientA.id, campaignId: w.campA1.id, date: day(5), spend: 1000, conversions: 20, conversionValue: 9000, ...base },
@@ -192,8 +225,9 @@ describe('answers', () => {
     expect(seen.join('\n')).not.toMatch(/SECRET/);
   });
 
-  it('is for signed-in clients only, checks its input and keeps what it did not understand', async () => {
-    expect((await admin.post('/api/assistant').send({ question: 'مبيعات' })).status).toBe(403);
+  it('is not for team members outside the three roles, checks its input and keeps what it did not understand', async () => {
+    expect((await designer.post('/api/assistant').send({ question: 'مبيعات' })).status).toBe(403);
+    expect((await designer.get('/api/assistant')).status).toBe(403);
     expect((await alice.post('/api/assistant').send({ question: '' })).status).toBe(400);
     expect((await alice.post('/api/assistant').send({ question: 'x'.repeat(501) })).status).toBe(400);
     const before = await prisma.assistantMiss.count();

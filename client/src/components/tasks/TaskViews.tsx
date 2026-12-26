@@ -163,7 +163,7 @@ export function BulkBar({ ids, onDone, clientId }: { ids: string[]; onDone: () =
   });
   if (ids.length === 0) return null;
   return (
-    <div className="og-pop sticky bottom-24 z-30 mx-auto mb-4 flex max-w-4xl flex-wrap items-center gap-2 rounded-2xl border border-line bg-white p-2.5 shadow-[var(--shadow-pop)] lg:bottom-6">
+    <div className="og-pop sticky bottom-24 z-[35] mx-auto mb-4 flex max-w-4xl flex-wrap items-center gap-2 rounded-2xl border border-line bg-white p-2.5 shadow-[var(--shadow-pop)] lg:bottom-6">
       <span className="px-2 text-sm font-semibold text-zinc-900">{t('tasks.selected', { n: ids.length })}</span>
       <Select value="" onChange={(e) => e.target.value && run.mutate({ action: 'status', status: e.target.value })} className="h-9 w-36" aria-label={t('common.status')}><option value="">{t('common.status')}</option>{TASK_STATUSES.map((s) => <option key={s} value={s}>{label('taskStatus', s)}</option>)}</Select>
       <Select value="" onChange={(e) => e.target.value && run.mutate({ action: 'priority', priority: e.target.value })} className="h-9 w-36" aria-label={t('common.priority')}><option value="">{t('common.priority')}</option>{PRIORITIES.map((s) => <option key={s} value={s}>{label('priority', s)}</option>)}</Select>
