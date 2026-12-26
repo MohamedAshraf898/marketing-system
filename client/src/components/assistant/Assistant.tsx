@@ -104,10 +104,10 @@ export function Assistant({ hideButtonOnPhone, staff }: { hideButtonOnPhone?: bo
           onClick={() => setOpen(true)}
           aria-label={openText}
           title={openText}
-          className={cx('og-assistant-button no-print fixed end-4 z-30 flex h-14 items-center justify-center gap-2 rounded-full bg-brand-600 px-5 text-[15px] font-semibold text-white shadow-[var(--shadow-pop)] transition hover:bg-brand-700 lg:end-8', hideButtonOnPhone && 'max-lg:hidden')}
+          className={cx('og-assistant-button no-print fixed end-4 z-30 flex h-14 items-center justify-center gap-2 rounded-full bg-brand-600 text-[15px] max-lg:w-14 lg:px-5 font-semibold text-white shadow-[var(--shadow-pop)] transition hover:bg-brand-700 lg:end-8', hideButtonOnPhone && 'max-lg:hidden')}
         >
           <Sparkles className="size-6" />
-          {t('assistant.button')}
+          <span className="max-lg:hidden">{t('assistant.button')}</span>
         </button>
       )}
       {open && (
