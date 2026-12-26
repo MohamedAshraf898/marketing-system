@@ -409,11 +409,13 @@ export function registerLeadRoutes(router: Router, deps: { limiter: RequestHandl
     const when = b.iso_start_time && !Number.isNaN(Date.parse(b.iso_start_time)) ? new Date(b.iso_start_time) : null;
     const ref = b.booking_id ? `zoho:${b.booking_id}` : null;
 
-    // the lead: the newest open one with this email, else with this phone
+    // a change or a cancellation belongs to the lead that holds this booking; a new booking (or one we never saw) to
+    // the newest open lead with this email, else with this phone
     const open = { stage: { notIn: ['WON', 'NOT_FIT'] as LeadStage[] } };
     const email = b.customer_email?.trim().toLowerCase();
     const wa = b.customer_contact_no ? waIdOf(b.customer_contact_no) : '';
-    const l = (email ? await prisma.lead.findFirst({ where: { ...open, email: { equals: email, mode: 'insensitive' } }, orderBy: { createdAt: 'desc' } }) : null)
+    const l = (ref && b.event !== 'booked' ? await prisma.lead.findFirst({ where: { ...open, bookingRef: ref }, orderBy: { createdAt: 'desc' } }) : null)
+      ?? (email ? await prisma.lead.findFirst({ where: { ...open, email: { equals: email, mode: 'insensitive' } }, orderBy: { createdAt: 'desc' } }) : null)
       ?? (wa.length >= 8 ? await prisma.lead.findFirst({ where: { ...open, waId: wa }, orderBy: { createdAt: 'desc' } }) : null);
 
     if (!l) {
@@ -424,7 +426,11 @@ export function registerLeadRoutes(router: Router, deps: { limiter: RequestHandl
       return res.json({ matched: false });
     }
     if (b.event === 'canceled') {
-      await prisma.lead.update({ where: { id: l.id }, data: { meetingAt: null } });
+      // they booked again before cancelling the old one: the newer booking stays
+      if (ref && l.bookingRef && l.bookingRef !== ref) return res.json({ matched: true, leadId: l.id });
+      // no booking any more, so booking again is a new one: its confirmation goes out and the staff are told
+      await prisma.lead.update({ where: { id: l.id }, data: { meetingAt: null, bookedAt: null, bookingRef: null } });
+      await forgetMeetingMessages(l.id, true);
       if (l.requestId) await notify(await staffToTellAll(l.accountManagerId), { type: 'LEAD_BOOKING_CANCELED', entity: 'request', entityId: l.requestId, data: { brand: labelOf(l) } }, await websiteUser());
     } else {
       await markBooked(l, ref, when, true);

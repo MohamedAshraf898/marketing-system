@@ -362,6 +362,30 @@ describe('client machine: Zoho Bookings', () => {
     await zoho({ event: 'canceled', booking_id: 'OG-00012', customer_email: lead.email });
     expect((await prisma.lead.findUniqueOrThrow({ where: { id: lead.id } })).meetingAt).toBeNull();
     expect(await notes('LEAD_BOOKING_CANCELED')).toBeGreaterThan(0);
+
+    // booked again: a new booking, with its confirmation and the staff told
+    calls = [];
+    const told = await notes('LEAD_BOOKED');
+    await zoho({ event: 'booked', booking_id: 'OG-00013', customer_email: lead.email, iso_start_time: '2026-12-27T11:00:00+04:00' });
+    expect(await prisma.lead.findUniqueOrThrow({ where: { id: lead.id } })).toMatchObject({ stage: 'BOOKED', bookingRef: 'zoho:OG-00013', meetingAt: new Date('2026-12-27T07:00:00.000Z') });
+    expect(emails()).toHaveLength(1);
+    expect(await notes('LEAD_BOOKED')).toBeGreaterThan(told);
+    // Zoho sends the same booking twice: nothing goes out again
+    await zoho({ event: 'booked', booking_id: 'OG-00013', customer_email: lead.email, iso_start_time: '2026-12-27T11:00:00+04:00' });
+    expect(emails()).toHaveLength(1);
+    // the old booking's cancellation arrives late: the new meeting stays
+    await zoho({ event: 'canceled', booking_id: 'OG-00012', customer_email: lead.email });
+    expect((await prisma.lead.findUniqueOrThrow({ where: { id: lead.id } })).meetingAt?.toISOString()).toBe('2026-12-27T07:00:00.000Z');
+  });
+
+  it('a cancellation reaches the request that holds the booking, not a newer one', async () => {
+    const lead = await newLead();
+    await zoho({ event: 'booked', booking_id: 'OG-00020', customer_email: lead.email, iso_start_time: '2026-12-24T14:00:00+04:00' });
+    const newer = await newLead({ email: lead.email, phone: lead.phone });
+    const res = await zoho({ event: 'canceled', booking_id: 'OG-00020', customer_email: lead.email });
+    expect(res.body.leadId).toBe(lead.id);
+    expect((await prisma.lead.findUniqueOrThrow({ where: { id: lead.id } })).bookedAt).toBeNull();
+    expect((await prisma.lead.findUniqueOrThrow({ where: { id: newer.id } })).stage).toBe('NEW');
   });
 
   it('falls back to the phone, and tells the staff about a booking with no lead', async () => {
