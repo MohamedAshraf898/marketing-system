@@ -38,7 +38,6 @@ export interface Copy {
   video?: { url: string; label: string };
   button?: { url: string; label: string };
   foot: string[];
-  plain?: boolean; // a plain letter with a text link: no dark header, no big button
   wa: { template: string; params: string[]; button?: string }; // button = the URL button's dynamic suffix
 }
 
@@ -71,7 +70,7 @@ export function copyFor(step: Step, i: CopyInput, token: string): Copy | { skip:
   const foot = [sign(i.locale)];
   const suffix = bookSuffix(token, i.locale, order);
   switch (step) {
-    case 'WELCOME': // a plain letter that reads as a confirmation: with the red booking button Gmail filed it under Promotions
+    case 'WELCOME': // reads as a confirmation, not an offer: with "spots are limited" and a teaser subject Gmail filed it under Promotions
       return {
         subject: A ? `وصلنا طلبك يا ${i.firstName}` : `We got your request, ${i.firstName}`,
         lines: order
@@ -81,7 +80,6 @@ export function copyFor(step: Step, i: CopyInput, token: string): Copy | { skip:
           : A
           ? [`أهلًا ${i.firstName}،`, `طلب ${i.brand} وصلنا، ونراجعه الآن.`, 'الخطوة التالية: احجز موعد التشخيص. في الاجتماع نوضّح لك أين المشكلة.']
           : [`Hi ${i.firstName},`, `${i.brand}'s request reached us and we are reviewing it now.`, 'Next step: book your diagnosis meeting. In it we show you where the problem is.'],
-        plain: true,
         video: i.videoUrl ? { url: i.videoUrl, label: A ? '▶ رسالة من عمر · 30 ثانية' : '▶ A message from Omar · 30 seconds' } : undefined,
         button: book,
         foot: [A ? 'قبل الاجتماع، جهّز رابط حسابك أو موقعك.' : 'Before the meeting, have your account or site link ready.', ...foot],
@@ -228,14 +226,7 @@ export function emailHtml(c: Copy, locale: string, stopUrl: string): { html: str
   const brandName = A ? 'أوبريشن <span style="color:#e11d2e">جين</span>' : 'Operation <span style="color:#e11d2e">Gen</span>';
   const stop = A ? 'لا تريد رسائل أخرى؟ أوقفها من هنا' : 'No more messages? Stop them here';
   const p = (s: string, i: number) => `<tr><td style="font-size:${i === 0 ? 15 : 16}px;color:#18181b;line-height:1.7;padding-bottom:14px">${esc(s)}</td></tr>`;
-  const link = (l: { url: string; label: string }) => `<p style="margin:0 0 16px"><a href="${esc(l.url)}">${esc(l.label)}</a></p>`;
-  const letter = `<!doctype html><html lang="${A ? 'ar' : 'en'}" dir="${dir}"><body dir="${dir}" style="font-family:Arial,sans-serif;font-size:15px;line-height:1.8;color:#222;text-align:${align}">
-${c.lines.map((s) => `<p style="margin:0 0 16px">${esc(s)}</p>`).join('\n')}
-${c.video ? link(c.video) : ''}${c.button ? link(c.button) : ''}
-${c.foot.map((s) => `<p style="margin:0 0 6px">${esc(s)}</p>`).join('\n')}
-<p style="margin:24px 0 0;font-size:12px"><a href="${esc(stopUrl)}" style="color:#777">${stop}</a></p>
-</body></html>`;
-  const html = c.plain ? letter : `<!doctype html><html lang="${A ? 'ar' : 'en'}" dir="${dir}"><body style="margin:0;background:#f2f3f5;font-family:-apple-system,Segoe UI,Tahoma,Arial,sans-serif">
+  const html = `<!doctype html><html lang="${A ? 'ar' : 'en'}" dir="${dir}"><body style="margin:0;background:#f2f3f5;font-family:-apple-system,Segoe UI,Tahoma,Arial,sans-serif">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:28px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:16px;overflow:hidden;text-align:${align}" dir="${dir}">
 <tr><td style="background:#1b1b1b;padding:20px 26px;font-size:19px;font-weight:800;color:#fff">${brandName}</td></tr>

@@ -66,7 +66,6 @@ describe('client machine: messages', () => {
     expect(mail.to).toEqual([lead.email]);
     expect(mail.subject).toContain('Sara');
     expect(mail.html).toContain(`thanks.html?t=${lead.token}`);
-    expect(mail.html).not.toContain('background:'); // a plain letter: no coloured header or button
     expect(mail.headers['List-Unsubscribe']).toContain(`/api/m/stop/${lead.token}`);
     expect(lead.accountManagerId).not.toBeNull(); // the next account manager in turn
     expect(mail.reply_to).toEqual(['team@ogoperation.com']);
