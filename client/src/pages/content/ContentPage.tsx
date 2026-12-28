@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/Button';
 import { CalendarGrid, dayKey, visibleRange, type CalendarEvent } from '@/components/ui/CalendarGrid';
 import { DataList } from '@/components/ui/DataList';
 import { EmptyState, ErrorState, SkeletonRows } from '@/components/ui/Feedback';
-import { FilterBar, FilterSelect, SearchInput, useDebounced, useEnumOptions } from '@/components/ui/Filters';
+import { FilterBar, FilterSelect, LongListSearch, SearchInput, useDebounced, useEnumOptions } from '@/components/ui/Filters';
 import { Kanban, type KanbanColumn } from '@/components/ui/Kanban';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
@@ -120,7 +120,7 @@ export function ContentPage() {
   return (
     <div>
       <PageHeader
-        title={t('nav.content')}
+        title={t(staff ? 'nav.content' : 'nav.client.content')}
         subtitle={staff ? t('content.subtitle') : t('content.subtitleClient')}
         actions={manage && <Button variant="brand" icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>{t('content.new')}</Button>}
       />
@@ -137,16 +137,18 @@ export function ContentPage() {
         />
       </div>
 
-      <FilterBar>
-        <SearchInput value={search} onChange={(v) => { setSearch(v); reset(); }} placeholder={t('content.search')} />
-        {staff && <FilterSelect value={clientId} onChange={(v) => { setClientId(v); setCampaignId(''); reset(); }} allLabel={t('common.allClients')} options={clients.map((c) => ({ value: c.id, label: c.companyName }))} />}
-        {staff && clientId && <FilterSelect value={campaignId} onChange={(v) => { setCampaignId(v); reset(); }} allLabel={t('common.campaign')} options={campaigns.map((c) => ({ value: c.id, label: c.name }))} />}
-        <FilterSelect value={platform} onChange={(v) => { setPlatform(v); reset(); }} allLabel={t('content.allPlatforms')} options={platformOptions} />
-        <FilterSelect value={contentType} onChange={(v) => { setContentType(v); reset(); }} allLabel={t('content.allTypes')} options={typeOptions} />
-        {staff && <FilterSelect value={status} onChange={(v) => { setStatus(v); reset(); }} allLabel={t('common.allStatuses')} options={statusOptions} />}
-        <FilterSelect value={approvalStatus} onChange={(v) => { setApprovalStatus(v); reset(); }} allLabel={t('content.allApprovalStatuses')} options={approvalOptions} />
-        {staff && <FilterSelect value={assignedToId} onChange={(v) => { setAssignedToId(v); reset(); }} allLabel={t('common.assignee')} options={members.map((m) => ({ value: m.id, label: m.name }))} />}
-      </FilterBar>
+      {staff ? (
+        <FilterBar>
+          <SearchInput value={search} onChange={(v) => { setSearch(v); reset(); }} placeholder={t('content.search')} />
+          {staff && <FilterSelect value={clientId} onChange={(v) => { setClientId(v); setCampaignId(''); reset(); }} allLabel={t('common.allClients')} options={clients.map((c) => ({ value: c.id, label: c.companyName }))} />}
+          {staff && clientId && <FilterSelect value={campaignId} onChange={(v) => { setCampaignId(v); reset(); }} allLabel={t('common.campaign')} options={campaigns.map((c) => ({ value: c.id, label: c.name }))} />}
+          <FilterSelect value={platform} onChange={(v) => { setPlatform(v); reset(); }} allLabel={t('content.allPlatforms')} options={platformOptions} />
+          <FilterSelect value={contentType} onChange={(v) => { setContentType(v); reset(); }} allLabel={t('content.allTypes')} options={typeOptions} />
+          {staff && <FilterSelect value={status} onChange={(v) => { setStatus(v); reset(); }} allLabel={t('common.allStatuses')} options={statusOptions} />}
+          <FilterSelect value={approvalStatus} onChange={(v) => { setApprovalStatus(v); reset(); }} allLabel={t('content.allApprovalStatuses')} options={approvalOptions} />
+          {staff && <FilterSelect value={assignedToId} onChange={(v) => { setAssignedToId(v); reset(); }} allLabel={t('common.assignee')} options={members.map((m) => ({ value: m.id, label: m.name }))} />}
+        </FilterBar>
+      ) : <LongListSearch value={search} onChange={(v) => { setSearch(v); reset(); }} placeholder={t('content.search')} total={Math.max(listQuery.data?.meta.total ?? 0, view === 'calendar' ? events.length : 0)} />}
 
       {view === 'calendar' && (
         calendarQuery.isError ? <ErrorState onRetry={() => void calendarQuery.refetch()} /> : (

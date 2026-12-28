@@ -27,7 +27,7 @@ export function ShopifyPage() {
   const showSetup = !isClient && can('shopify.manage');
   return (
     <div>
-      <PageHeader title={t('shopify.title')} subtitle={isClient ? t('shopify.subtitleClient') : t('shopify.subtitle')} />
+      <PageHeader title={t(isClient ? 'nav.client.store' : 'shopify.title')} subtitle={isClient ? t('shopify.subtitleClient') : t('shopify.subtitle')} />
       {showSetup && <Tabs className="mb-6" value={tab} onChange={setTab} tabs={[{ id: 'results', label: t('shopify.tab.results') }, { id: 'setup', label: t('shopify.tab.setup') }]} />}
       {tab === 'setup' && showSetup ? <ShopifySetup /> : <ShopifyResults onSetup={showSetup ? () => setTab('setup') : undefined} />}
     </div>
@@ -86,7 +86,7 @@ function ShopifyResults({ onSetup }: { onSetup?: () => void }) {
     { label: t('shopify.aov'), value: a.aov ? money(a.aov) : '—', icon: Receipt, delta: <Delta now={a.aov} before={p.aov} /> },
     { label: t('shopify.itemsSold'), value: fmt.number(a.itemsSold), icon: Package, delta: <Delta now={a.itemsSold} before={p.itemsSold} /> },
     { label: t('shopify.refunds'), value: money(a.refunds), icon: RotateCcw, delta: <Delta now={a.refunds} before={p.refunds} invert /> },
-    { label: t('shopify.blendedRoas'), value: d.ads.blendedRoas != null ? fmt.ratio(d.ads.blendedRoas) : '—', icon: TrendingUp, hint: d.ads.metaSpend > 0 ? t('shopify.roasHint', { spend: money(d.ads.metaSpend) }) : d.ads.currencyMismatch ? t('shopify.roasCurrency') : t('shopify.noAdSpend') },
+    { label: t(isClient ? 'home.perDirham' : 'shopify.blendedRoas'), value: d.ads.blendedRoas == null ? '—' : isClient ? money(d.ads.blendedRoas, { decimals: 2 }) : fmt.ratio(d.ads.blendedRoas), icon: TrendingUp, hint: d.ads.metaSpend > 0 ? t('shopify.roasHint', { spend: money(d.ads.metaSpend) }) : d.ads.currencyMismatch ? t('shopify.roasCurrency') : t('shopify.noAdSpend') },
   ];
 
   return (

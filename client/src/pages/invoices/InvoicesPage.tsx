@@ -10,7 +10,7 @@ import { useI18n } from '@/i18n';
 import { Button } from '@/components/ui/Button';
 import { DataList } from '@/components/ui/DataList';
 import { EmptyState, ErrorState, SkeletonRows } from '@/components/ui/Feedback';
-import { FilterBar, FilterSelect, SearchInput, useDebounced, useEnumOptions } from '@/components/ui/Filters';
+import { FilterBar, FilterSelect, LongListSearch, SearchInput, useDebounced, useEnumOptions } from '@/components/ui/Filters';
 import { Input } from '@/components/ui/Form';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
@@ -22,7 +22,8 @@ import { InvoiceDrawer } from '@/components/finance/InvoiceDrawer';
 import { InvoiceFormModal } from '@/components/finance/InvoiceFormModal';
 import { EntityLink, EntityTrail } from '@/components/ui/EntityLink';
 
-export function InvoicesPage() {
+/** `embedded`: a tab of the client's "Files & invoices", without its own page title. */
+export function InvoicesPage({ embedded }: { embedded?: boolean }) {
   const { t, fmt } = useI18n();
   const { user, can } = useAuth();
   const staff = user?.role !== 'CLIENT';
@@ -54,10 +55,10 @@ export function InvoicesPage() {
 
   return (
     <div>
-      <PageHeader
-        title={t('nav.invoices')} subtitle={staff ? t('finance.invoicesSubtitle') : t('finance.invoicesSubtitleClient')}
-        actions={staff && manage && <Button variant="brand" icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>{t('finance.newInvoice')}</Button>}
-      />
+      {!embedded && <PageHeader
+          title={t('nav.invoices')} subtitle={staff ? t('finance.invoicesSubtitle') : t('finance.invoicesSubtitleClient')}
+          actions={staff && manage && <Button variant="brand" icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>{t('finance.newInvoice')}</Button>}
+        />}
 
       {staff && (
         <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -67,18 +68,20 @@ export function InvoicesPage() {
         </div>
       )}
 
-      <FilterBar>
-        <SearchInput value={search} onChange={(v) => { setSearch(v); reset(); }} placeholder={t('finance.searchInvoices')} />
-        <FilterSelect value={status} onChange={(v) => { setStatus(v); reset(); }} allLabel={t('common.allStatuses')} options={statusOptions} />
-        {staff && <FilterSelect value={clientId} onChange={(v) => { setClientId(v); reset(); }} allLabel={t('common.allClients')} options={clients.map((c) => ({ value: c.id, label: c.companyName }))} />}
-        <FilterSelect value={overdue} onChange={(v) => { setOverdue(v); reset(); }} allLabel={t('finance.allInvoices')} options={[{ value: '1', label: t('finance.overdueOnly') }]} />
-        <FilterSelect value={sort} onChange={(v) => { setSort(v); reset(); }} allLabel={t('finance.sortNewestIssued')} options={[{ value: 'dueDate', label: t('finance.sortDueSoon') }, { value: '-total', label: t('finance.sortAmount') }, { value: 'issueDate', label: t('finance.sortOldest') }]} />
-        <div className="col-span-2 flex items-center gap-2 sm:col-span-1">
-          <Input type="date" value={from} max={to || undefined} aria-label={t('common.from')} onChange={(e) => { setFrom(e.target.value); reset(); }} className="sm:w-40" />
-          <span className="text-zinc-400">→</span>
-          <Input type="date" value={to} min={from || undefined} aria-label={t('common.to')} onChange={(e) => { setTo(e.target.value); reset(); }} className="sm:w-40" />
-        </div>
-      </FilterBar>
+      {staff ? (
+        <FilterBar>
+          <SearchInput value={search} onChange={(v) => { setSearch(v); reset(); }} placeholder={t('finance.searchInvoices')} />
+          <FilterSelect value={status} onChange={(v) => { setStatus(v); reset(); }} allLabel={t('common.allStatuses')} options={statusOptions} />
+          {staff && <FilterSelect value={clientId} onChange={(v) => { setClientId(v); reset(); }} allLabel={t('common.allClients')} options={clients.map((c) => ({ value: c.id, label: c.companyName }))} />}
+          <FilterSelect value={overdue} onChange={(v) => { setOverdue(v); reset(); }} allLabel={t('finance.allInvoices')} options={[{ value: '1', label: t('finance.overdueOnly') }]} />
+          <FilterSelect value={sort} onChange={(v) => { setSort(v); reset(); }} allLabel={t('finance.sortNewestIssued')} options={[{ value: 'dueDate', label: t('finance.sortDueSoon') }, { value: '-total', label: t('finance.sortAmount') }, { value: 'issueDate', label: t('finance.sortOldest') }]} />
+          <div className="col-span-2 flex items-center gap-2 sm:col-span-1">
+            <Input type="date" value={from} max={to || undefined} aria-label={t('common.from')} onChange={(e) => { setFrom(e.target.value); reset(); }} className="sm:w-40" />
+            <span className="text-zinc-400">→</span>
+            <Input type="date" value={to} min={from || undefined} aria-label={t('common.to')} onChange={(e) => { setTo(e.target.value); reset(); }} className="sm:w-40" />
+          </div>
+        </FilterBar>
+      ) : <LongListSearch value={search} onChange={(v) => { setSearch(v); reset(); }} placeholder={t('finance.searchInvoices')} total={list.data?.meta.total} />}
 
       {list.isError ? <ErrorState onRetry={() => void list.refetch()} /> : list.isLoading ? <SkeletonRows /> : !list.data?.items.length ? (
         <EmptyState

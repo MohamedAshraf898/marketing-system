@@ -8,7 +8,7 @@ import { useI18n } from '@/i18n';
 import { Badge } from '@/components/ui/Badge';
 import { DataList } from '@/components/ui/DataList';
 import { EmptyState, ErrorState, SkeletonRows } from '@/components/ui/Feedback';
-import { FilterBar, FilterSelect, SearchInput, useDebounced } from '@/components/ui/Filters';
+import { FilterBar, FilterSelect, LongListSearch, SearchInput, useDebounced } from '@/components/ui/Filters';
 import { IconButton } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/Modal';
 import { Pagination } from '@/components/ui/Pagination';
@@ -35,12 +35,14 @@ export function FilesPanel({ campaignId, clientId: fixedClientId, toolbar }: { c
 
   return (
     <div>
-      <FilterBar>
-        <SearchInput value={search} onChange={(v) => { setSearch(v); reset(); }} placeholder={t('file.search')} />
-        <FilterSelect value={kind} onChange={(v) => { setKind(v); reset(); }} allLabel={t('file.allTypes')} options={[{ value: 'image', label: t('file.kindImage') }, { value: 'video', label: t('file.kindVideo') }, { value: 'document', label: t('file.kindDocument') }]} />
-        {staff && !campaignId && !fixedClientId && <FilterSelect value={clientId} onChange={(v) => { setClientId(v); reset(); }} allLabel={t('common.allClients')} options={clients.map((c) => ({ value: c.id, label: c.companyName }))} />}
-        {toolbar && <div className="col-span-2 sm:ms-auto">{toolbar}</div>}
-      </FilterBar>
+      {staff ? (
+        <FilterBar>
+          <SearchInput value={search} onChange={(v) => { setSearch(v); reset(); }} placeholder={t('file.search')} />
+          <FilterSelect value={kind} onChange={(v) => { setKind(v); reset(); }} allLabel={t('file.allTypes')} options={[{ value: 'image', label: t('file.kindImage') }, { value: 'video', label: t('file.kindVideo') }, { value: 'document', label: t('file.kindDocument') }]} />
+          {staff && !campaignId && !fixedClientId && <FilterSelect value={clientId} onChange={(v) => { setClientId(v); reset(); }} allLabel={t('common.allClients')} options={clients.map((c) => ({ value: c.id, label: c.companyName }))} />}
+          {toolbar && <div className="col-span-2 sm:ms-auto">{toolbar}</div>}
+        </FilterBar>
+      ) : <>{toolbar && <div className="mb-5 flex justify-end">{toolbar}</div>}<LongListSearch value={search} onChange={(v) => { setSearch(v); reset(); }} placeholder={t('file.search')} total={list.data?.meta.total} /></>}
       {list.isError ? <ErrorState onRetry={() => void list.refetch()} /> : list.isLoading ? <SkeletonRows /> : !list.data?.items.length ? (
         <EmptyState icon={FolderOpen} title={t('file.empty')} description={search || kind || clientId ? t('common.noResultsHint') : t('file.emptyHint')} />
       ) : (

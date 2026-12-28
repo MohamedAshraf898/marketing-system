@@ -209,15 +209,20 @@ export const HOME_WORK_TYPES = ['DESIGN', 'VIDEO', 'REEL', 'STORY', 'BANNER', 'C
  * this week's sales against the weekly target, the work delivered this week, the posts coming up on the content calendar
  * and how many items wait for their approval.
  */
+/** Store sales in one currency over ad spend in another is not a return: no figure is shown then (same rule as the Shopify page). */
+export const currenciesDiffer = (store?: { currency: string | null } | null, meta?: { currency: string | null } | null): boolean =>
+  !!store?.currency && !!meta?.currency && store.currency.toUpperCase() !== meta.currency.toUpperCase();
+
 export async function portalHome(clientId: string, w: Window, today: Date) {
   const { from, to, days } = w;
   const weekFrom = weekStartOf(today);
   const weekTo = new Date(`${dayKey(today)}T00:00:00.000Z`);
   const adWhere = { clientId, campaign: { platform: 'META' as const } };
   const in14 = new Date(weekTo.getTime() + 14 * DAY);
-  const [client, store, sales, ads, weekSales, weekAds, work, pendingApprovals, upcoming] = await Promise.all([
+  const [client, store, metaLink, sales, ads, weekSales, weekAds, work, pendingApprovals, upcoming] = await Promise.all([
     prisma.client.findUniqueOrThrow({ where: { id: clientId }, select: { weeklySalesTarget: true } }),
-    prisma.shopifyStore.findUnique({ where: { clientId }, select: { id: true } }),
+    prisma.shopifyStore.findUnique({ where: { clientId }, select: { currency: true } }),
+    prisma.metaLink.findUnique({ where: { clientId }, select: { currency: true } }),
     prisma.shopifyDaily.findMany({ where: { clientId, date: { gte: from, lte: to } }, select: { orders: true, revenue: true, refunds: true } }),
     prisma.report.aggregate({ where: { ...adWhere, date: { gte: from, lte: to } }, _sum: { spend: true, conversionValue: true } }),
     prisma.shopifyDaily.findMany({ where: { clientId, date: { gte: weekFrom, lte: weekTo } }, select: { orders: true, revenue: true, refunds: true } }),
@@ -249,7 +254,8 @@ export async function portalHome(clientId: string, w: Window, today: Date) {
     range: { from: dayKey(from), to: dayKey(to), days },
     sales: round2(salesNow), salesSource,
     spend: round2(spend),
-    perDirham: spend > 0 ? round2(salesNow / spend) : null,
+    perDirham: currenciesDiffer(store, metaLink) ? null : spend > 0 ? round2(salesNow / spend) : null,
+    currencyMismatch: currenciesDiffer(store, metaLink),
     weekTarget: { from: dayKey(weekFrom), to: dayKey(weekTo), target, achieved: round2(weekAchieved), percent: target ? Math.round((weekAchieved / target) * 100) : null },
     work: { from: dayKey(weekFrom), total: work.length, byType, items: work },
     pendingApprovals,

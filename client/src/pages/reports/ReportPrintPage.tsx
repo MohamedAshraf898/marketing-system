@@ -25,7 +25,8 @@ export function ReportPrintPage() {
   const to = params.get('to') || '';
 
   const q = useApi<ReportsResponse>('/reports', { campaignId, clientId, from, to, page: 1, pageSize: 100 });
-  const canCompare = !!from && !!to;
+  const isClient = user?.role === 'CLIENT'; // clients: no clicks, CTR, ROAS or comparison
+  const canCompare = !isClient && !!from && !!to;
   const compareScope: CompareScope = campaignId ? 'campaign' : clientId ? 'client' : 'all';
   const cmp = useApi<ComparePeriodsResponse>(
     '/analytics/compare',
@@ -89,10 +90,10 @@ export function ReportPrintPage() {
                     <th className="py-1.5 pe-2 text-start">{t('common.campaign')}</th>
                     <th className="py-1.5 ps-2 text-end">{t('metric.spend')}</th>
                     <th className="py-1.5 ps-2 text-end">{t('metric.impressions')}</th>
-                    <th className="py-1.5 ps-2 text-end">{t('metric.clicks')}</th>
-                    <th className="py-1.5 ps-2 text-end">{t('metric.ctr')}</th>
+                    {!isClient && <th className="py-1.5 ps-2 text-end">{t('metric.clicks')}</th>}
+                    {!isClient && <th className="py-1.5 ps-2 text-end">{t('metric.ctr')}</th>}
                     <th className="py-1.5 ps-2 text-end">{t('metric.conversions')}</th>
-                    <th className="py-1.5 ps-2 text-end">{t('metric.roas')}</th>
+                    {!isClient && <th className="py-1.5 ps-2 text-end">{t('metric.roas')}</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -103,20 +104,20 @@ export function ReportPrintPage() {
                       <td className="py-1.5 pe-2">{r.campaign?.name ?? '—'}</td>
                       <td className="py-1.5 ps-2 text-end tabular">{fmt.money(r.spend, { decimals: 2 })}</td>
                       <td className="py-1.5 ps-2 text-end tabular">{fmt.number(r.impressions)}</td>
-                      <td className="py-1.5 ps-2 text-end tabular">{fmt.number(r.clicks)}</td>
-                      <td className="py-1.5 ps-2 text-end tabular">{fmt.percent(r.ctr)}</td>
+                      {!isClient && <td className="py-1.5 ps-2 text-end tabular">{fmt.number(r.clicks)}</td>}
+                      {!isClient && <td className="py-1.5 ps-2 text-end tabular">{fmt.percent(r.ctr)}</td>}
                       <td className="py-1.5 ps-2 text-end tabular">{fmt.number(r.conversions)}</td>
-                      <td className="py-1.5 ps-2 text-end tabular">{fmt.ratio(r.roas)}</td>
+                      {!isClient && <td className="py-1.5 ps-2 text-end tabular">{fmt.ratio(r.roas)}</td>}
                     </tr>
                   ))}
                   <tr className="border-t-2 border-zinc-400 font-semibold text-zinc-900">
                     <td className="py-1.5 pe-2" colSpan={3}>{t('common.total')}</td>
                     <td className="py-1.5 ps-2 text-end tabular">{fmt.money(d.summary.spend, { decimals: 2 })}</td>
                     <td className="py-1.5 ps-2 text-end tabular">{fmt.number(d.summary.impressions)}</td>
-                    <td className="py-1.5 ps-2 text-end tabular">{fmt.number(d.summary.clicks)}</td>
-                    <td className="py-1.5 ps-2 text-end tabular">{fmt.percent(d.summary.ctr)}</td>
+                    {!isClient && <td className="py-1.5 ps-2 text-end tabular">{fmt.number(d.summary.clicks)}</td>}
+                    {!isClient && <td className="py-1.5 ps-2 text-end tabular">{fmt.percent(d.summary.ctr)}</td>}
                     <td className="py-1.5 ps-2 text-end tabular">{fmt.number(d.summary.conversions)}</td>
-                    <td className="py-1.5 ps-2 text-end tabular">{fmt.ratio(d.summary.roas)}</td>
+                    {!isClient && <td className="py-1.5 ps-2 text-end tabular">{fmt.ratio(d.summary.roas)}</td>}
                   </tr>
                 </tbody>
               </table>

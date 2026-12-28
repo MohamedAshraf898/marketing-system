@@ -236,6 +236,28 @@ describe('answers', () => {
     expect(await prisma.assistantMiss.count()).toBe(before + 1);
   });
 
+  it('a client sees one return figure (their home page\'s) and no net profit before the costs are in', async () => {
+    await prisma.shopifyStore.create({ data: { clientId: w.clientA.id, shopDomain: 'a-return.myshopify.com', currency: 'AED', authType: 'token', secretEnc: 'x', secretHint: '1234' } });
+    await prisma.shopifyDaily.create({ data: { clientId: w.clientA.id, date: day(5), orders: 10, revenue: 20000 } });
+    const home = (await alice.get('/api/portal/home?from=2026-09-01&to=2026-09-30')).body;
+    expect(home.perDirham).toBe(20); // 20,000 store sales over 1,000 on Meta (Google's 500 is not on the home page)
+    expect((await ask(alice, 'what is my roas in september 2026')).reply.text[0]).toContain(`${home.perDirham}x`);
+    expect((await ask(alice, 'google roas september 2026')).reply.text.join(' ')).toContain('12x'); // one platform keeps its own
+    // an ad account in another currency: no figure anywhere, instead of a wrong one
+    await prisma.metaLink.create({ data: { clientId: w.clientA.id, currency: 'USD' } });
+    const mixed = (await alice.get('/api/portal/home?from=2026-09-01&to=2026-09-30')).body;
+    expect([mixed.perDirham, mixed.currencyMismatch]).toEqual([null, true]);
+    expect((await ask(alice, 'what is my roas in september 2026')).reply.text.join(' ')).toContain('different currency');
+    await prisma.metaLink.delete({ where: { clientId: w.clientA.id } });
+    const profit = await ask(alice, 'net profit september 2026');
+    expect(profit.reply.text.join(' ')).toContain('not shown yet');
+    expect(all(profit)).not.toMatch(/\d/);
+    await prisma.profitSettings.create({ data: { clientId: w.clientA.id, cogsPercent: 50 } });
+    const known = await ask(alice, 'net profit september 2026');
+    expect(known.reply.text[0]).toContain('AED');
+    expect((known.reply as { link?: { to: string } }).link?.to).toBe('/chat');
+  });
+
   it('answers every kind of question without an error', async () => {
     for (const s of ['أهلا', 'شكرا', 'تقدر تعمل ايه', 'ليش نزلت المبيعات في سبتمبر 2026', 'ازاي ازود المبيعات', 'وصلنا كم من الهدف', 'ايش المحتوى القادم المجدول', 'متى ينتهي عقدي', 'مين مدير حسابي', 'ايش خدماتكم', 'اكثر منتج مبيعا', 'افضل اعلان في سبتمبر 2026', 'افضل يوم في سبتمبر 2026', 'كم متابع عندي', 'اسوأ حملة في سبتمبر 2026', 'compare september 2026 to october 2026', 'cost per lead in september 2026', 'ctr and cpc on google in september 2026', 'المشروع وصل لفين', 'ايه الحملات الشغالة', 'في رسايل جديدة', 'my feedback', 'فين الملفات', 'احسن بوست عندي', 'صافي الربح كام', 'ايه الجديد', 'دفعتلكم كام', 'الاسعار', 'في حاجة متأخرة']) {
       const r = await ask(alice, s);

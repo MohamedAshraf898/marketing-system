@@ -5,7 +5,7 @@ import { prisma } from '../../db';
 import { dayKey, endOfDayUtc, parseDateOnly } from '../../lib/dates';
 import { storeDay } from '../shopify';
 import { weekStartOf } from '../portal';
-import { profitReport } from '../portal';
+import { currenciesDiffer, profitReport } from '../portal';
 import { campaignsAnswer, commentsAnswer, filesAnswer, findByName, matchNames, messagesAnswer, named, newsAnswer, postsAnswer, projectsAnswer, requestsAnswer, tasksAnswer, type Out, type RecordCtx } from './records';
 import { spanDays, stem, type Dimension, type Metric, type Period, type Query } from './understand';
 
@@ -87,10 +87,10 @@ type RawSum = Record<keyof typeof AD_SUM, number | null>;
 const toSums = (r: RawSum): Sums => ({ spend: r.spend ?? 0, sales: r.conversionValue ?? 0, results: r.conversions ?? 0, clicks: r.clicks ?? 0, impressions: r.impressions ?? 0, reach: r.reach ?? 0 });
 const plus = (a: Sums, b: Sums) => { for (const k of Object.keys(AD_KEYS) as Array<keyof Sums>) a[k] += b[k]; return a; };
 
-interface Ctx { campaignIds: string[] | null; scope: Scope; clientId: string; today: string; lang: Lang; adCur: string; storeCur: string; hasStore: boolean }
+interface Ctx { campaignIds: string[] | null; scope: Scope; clientId: string; today: string; lang: Lang; adCur: string; storeCur: string; hasStore: boolean; mixed: boolean }
 type Row = Sums & { name: string };
 type Value = number | null;
-interface Numbers { ads: Sums; adRows: number; platforms: Row[]; store: { sales: number; orders: number; refunds: number } | null; followers: { latest: number; growth: number } | null; engagement: number | null }
+interface Numbers { /** clients: the home page's return on ads (store sales, else what Meta tracked, over Meta spend) */ homeReturn?: Value; ads: Sums; adRows: number; platforms: Row[]; store: { sales: number; orders: number; refunds: number } | null; followers: { latest: number; growth: number } | null; engagement: number | null }
 
 async function campaignRows(c: Ctx, p: Period, platform: Query['platform']) {
   const rows = await prisma.report.groupBy({ by: ['campaignId'], where: { AND: [reportWhere(c.scope), { date: within(p) }, platform ? { campaign: { platform } } : {}, c.campaignIds ? { campaignId: { in: c.campaignIds } } : {}] }, _sum: AD_SUM, _count: true });
@@ -117,7 +117,9 @@ async function numbersOf(c: Ctx, p: Period, platform: Query['platform']): Promis
   const ch = new Map<string, { first: number; latest: number }>();
   for (const s of social) if (s.followers !== null) ch.set(s.channel, { first: ch.get(s.channel)?.first ?? s.followers, latest: s.followers });
   const list = [...ch.values()];
+  const meta = per.get('META');
   return {
+    ...(c.scope.role === 'CLIENT' && !c.campaignIds && !platform ? { homeReturn: meta && !c.mixed ? div(store ? store._sum.revenue ?? 0 : meta.sales, meta.spend) : null } : {}),
     ads, adRows: rows.length, platforms: [...per.values()],
     store: store ? { sales: store._sum.revenue ?? 0, orders: store._sum.orders ?? 0, refunds: store._sum.refunds ?? 0 } : null,
     followers: list.length ? { latest: list.reduce((n, f) => n + f.latest, 0), growth: list.reduce((n, f) => n + f.latest - f.first, 0) } : null,
@@ -138,7 +140,7 @@ function valueOf(m: Metric, n: Numbers, platform: Query['platform']): Value {
     case 'followers': return n.followers?.latest ?? null;
     case 'engagement': return n.engagement;
     case 'spend': return ad(a.spend);
-    case 'roas': return ad(div(a.sales, a.spend));
+    case 'roas': return n.homeReturn !== undefined ? n.homeReturn : ad(div(a.sales, a.spend));
     case 'cpa': return ad(div(a.spend, a.results));
     case 'cpc': return ad(div(a.spend, a.clicks));
     case 'ctr': return ad(a.impressions > 0 ? (a.clicks / a.impressions) * 100 : null);
@@ -176,7 +178,7 @@ export async function answer(q: Query, scope: Scope, clientId: string, today: st
     prisma.shopifyStore.findUnique({ where: { clientId }, select: { currency: true } }),
     prisma.metaLink.findUnique({ where: { clientId }, select: { currency: true } }),
   ]);
-  const c: Ctx = { campaignIds: null, scope, clientId, today, lang, adCur: link?.currency || 'AED', storeCur: store?.currency || 'AED', hasStore: !!store };
+  const c: Ctx = { campaignIds: null, scope, clientId, today, lang, adCur: link?.currency || 'AED', storeCur: store?.currency || 'AED', hasStore: !!store, mixed: currenciesDiffer(store, link) };
   const next = (...k: SuggestKey[]) => k.map((x) => SUGGEST[lang][x]);
   const reply = (text: string[], more: Partial<Reply> = {}): Reply => ({ understood: true, language: lang, text, suggestions: [], ...more });
   const chat = { to: '/chat', label: L('راسل مدير حسابك', 'Message your account manager') };
@@ -254,7 +256,7 @@ export async function answer(q: Query, scope: Scope, clientId: string, today: st
     }
     case 'upcoming': {
       const items = await prisma.contentItem.findMany({ where: { AND: [contentWhere(scope), { publishDate: { gte: parseDateOnly(today) }, status: { not: 'REJECTED' } }] }, orderBy: { publishDate: 'asc' }, take: 8, select: { title: true, contentType: true, publishDate: true } });
-      const link = { to: '/content', label: L('تقويم المحتوى', 'Content calendar') };
+      const link = { to: '/content', label: L('خطة المحتوى', 'Content plan') };
       if (!items.length) return reply([L('لا يوجد محتوى مجدول قادم حتى الآن.', 'No upcoming content is scheduled yet.')], { link });
       return reply([L('هذا هو المحتوى القادم:', 'Here is your upcoming content:')], { table: { head: [L('المحتوى', 'Content'), L('النوع', 'Type'), L('موعد النشر', 'Publish date')], rows: items.map((i) => [i.title, TYPE[lang][i.contentType] ?? i.contentType, dateText(dayKey(i.publishDate!), lang, false)]) }, link });
     }
@@ -272,13 +274,16 @@ export async function answer(q: Query, scope: Scope, clientId: string, today: st
       const p = await profitReport(clientId, { from: parseDateOnly(q.period.from), to: endOfDayUtc(q.period.to), days: spanDays(q.period), prevFrom: parseDateOnly(q.period.from) });
       const m = (n: number) => money(n, lang, c.storeCur);
       const bare = p.settings.cogsPercent === 0;
+      const client = scope.role === 'CLIENT';
+      // clients: no net profit until their costs are in, because it would look far better than it is
+      if (bare && client) return reply([L('لا نعرض صافي الربح الآن لأن تكلفة البضاعة لم تُسجَّل بعد، وأي رقم سيكون أعلى من الحقيقي. أرسل تكاليفك إلى مدير حسابك لنحسبه لك بدقة.', 'Net profit is not shown yet: the cost of your goods is not recorded, so any figure would be higher than the real one. Send your costs to your account manager and we will work it out.')], { link: chat, suggestions: next('spend', 'compare') });
       return reply([L(`صافي الربح ${inWhen}: ${m(p.result.netProfit)}.`, `Net profit ${inWhen}: ${m(p.result.netProfit)}.`),
         ...(bare ? [L('لم تُدخل تكلفة البضاعة بعد، لذلك الرقم أعلى من الحقيقي. أدخلها في صفحة صافي الربح.', 'The cost of your goods is not filled in yet, so this is higher than the real figure. Add it on the net profit page.')] : []),
-        L('الإعلانات المحسوبة هنا هي إعلانات ميتا فقط، مثل صفحة صافي الربح.', 'Only Meta ads are counted here, as on the net profit page.')], { link: { to: '/profit', label: L('صفحة صافي الربح', 'Net profit page') }, suggestions: next('spend', 'compare') });
+        client ? L('الإعلانات المحسوبة هنا هي إعلانات ميتا فقط.', 'Only Meta ads are counted here.') : L('الإعلانات المحسوبة هنا هي إعلانات ميتا فقط، مثل صفحة صافي الربح.', 'Only Meta ads are counted here, as on the net profit page.')], { link: client ? chat : { to: '/profit', label: L('صفحة صافي الربح', 'Net profit page') }, suggestions: next('spend', 'compare') });
     }
     case 'invoices': {
       const items = await prisma.invoice.findMany({ where: { AND: [invoiceWhere(scope), { status: { in: ['SENT', 'PENDING', 'OVERDUE'] } }] }, orderBy: { dueDate: 'asc' }, select: { invoiceNumber: true, total: true, dueDate: true } });
-      const link = { to: '/invoices', label: L('افتح الفواتير', 'Open invoices') };
+      const link = { to: '/files?tab=invoices', label: L('افتح الفواتير', 'Open invoices') };
       if (q.state === 'done') {
         const paid = await prisma.invoice.findMany({ where: { AND: [invoiceWhere(scope), { status: 'PAID' }, q.periodGiven ? { paidAt: within(q.period) } : {}] }, orderBy: { paidAt: 'desc' }, select: { invoiceNumber: true, total: true, paidAt: true } });
         if (!paid.length) return reply([L('لا توجد فواتير مدفوعة مسجلة.', 'There are no paid invoices recorded.')], { link });
@@ -293,7 +298,7 @@ export async function answer(q: Query, scope: Scope, clientId: string, today: st
     }
     case 'contract': {
       const items = await prisma.contract.findMany({ where: { AND: [contractWhere(scope), { status: { in: ['ACTIVE', 'EXPIRING'] } }] }, orderBy: { endDate: 'asc' }, select: { name: true, endDate: true } });
-      const link = { to: '/contracts', label: L('افتح العقود', 'Open contracts') };
+      const link = { to: '/files?tab=contracts', label: L('افتح العقود', 'Open contracts') };
       if (!items.length) return reply([L('لا يوجد عقد سارٍ ظاهر في حسابك.', 'There is no active contract in your account.')], { link });
       return reply(items.map((i) => (i.endDate ? L(`عقد «${i.name}» ينتهي في ${dateText(dayKey(i.endDate), lang)}.`, `"${i.name}" ends on ${dateText(dayKey(i.endDate), lang)}.`) : L(`عقد «${i.name}» سارٍ بدون تاريخ انتهاء.`, `"${i.name}" is active with no end date.`))), { link });
     }
@@ -352,6 +357,7 @@ export async function answer(q: Query, scope: Scope, clientId: string, today: st
     const known = list.filter((m) => valueOf(m, now, q.platform) !== null || (before && valueOf(m, before, q.platform) !== null));
     const missing = q.metrics.filter((m) => !known.includes(m));
     if (!known.length) {
+      if (c.mixed && scope.role === 'CLIENT' && missing.includes('roas')) return reply([L('لا يمكن حساب العائد لأن حساب الإعلانات بعملة مختلفة عن عملة متجرك.', 'The return cannot be worked out: your ad account uses a different currency from your store.')], { link: chat });
       if (missing.some((m) => ['orders', 'aov', 'refunds'].includes(m)) && !c.hasStore) return reply([L('متجرك غير مربوط بالبورتال، لذلك لا تظهر طلباته هنا. يستطيع مدير حسابك ربطه.', 'Your store is not connected to the portal, so its orders are not here. Your account manager can connect it.')], { link: chat });
       return noData();
     }
@@ -385,7 +391,7 @@ export async function answer(q: Query, scope: Scope, clientId: string, today: st
     // the home page shows Meta's spend alone
     if (!q.platform && known.length > 1 && known.includes('spend') && now.platforms.length > 1) text.push(L(`الصرف يشمل كل منصاتك: ${now.platforms.map((p) => p.name).join('، ')}.`, `Spend covers all your platforms: ${now.platforms.map((p) => p.name).join(', ')}.`));
     // store sales come from everywhere, the return only from sales the ad platforms tracked
-    if (fromStore && known.includes('sales') && known.some((m) => ['spend', 'roas', 'results'].includes(m))) text.push(known.includes('roas') ? L('المبيعات هي كل مبيعات متجرك، أما العائد فمحسوب من مبيعات الإعلانات فقط.', 'Sales are all of your store sales. The return counts only sales tracked by the ads.') : L('المبيعات هي كل مبيعات متجرك، وليست من الإعلانات وحدها.', 'Sales are all of your store sales, not only those from ads.'));
+    if (fromStore && known.includes('sales') && known.some((m) => ['spend', 'roas', 'results'].includes(m))) text.push(known.includes('roas') ? now.homeReturn !== undefined ? L('المبيعات هي كل مبيعات متجرك، والعائد هو المبيعات ÷ الصرف على إعلانات ميتا، كما في الصفحة الرئيسية.', 'Sales are all of your store sales. The return is sales ÷ Meta ad spend, as on your home page.') : L('المبيعات هي كل مبيعات متجرك، أما العائد فمحسوب من مبيعات الإعلانات فقط.', 'Sales are all of your store sales. The return counts only sales tracked by the ads.') : L('المبيعات هي كل مبيعات متجرك، وليست من الإعلانات وحدها.', 'Sales are all of your store sales, not only those from ads.'));
     if (missing.length) text.push(L(`لا توجد بيانات عن: ${missing.map((m) => METRIC.ar[m]).join('، ')}.`, `No data for: ${missing.map((m) => METRIC.en[m].toLowerCase()).join(', ')}.`));
     return reply(text, { table, suggestions: compare ? next('platform', 'campaign') : next('compare', 'platform') });
   }
@@ -400,7 +406,7 @@ export async function answer(q: Query, scope: Scope, clientId: string, today: st
     const amount = (n: number) => (key === 'sales' ? money(Math.abs(n), lang, c.adCur) : num(Math.abs(n)));
     if (total !== 0 && main && moves.length > 1) out.push(L(`أكبر تغيّر في ${key === 'sales' ? 'مبيعات الإعلانات' : 'نتائج الإعلانات'} كان من ${main.name}: ${total > 0 ? 'زيادة' : 'انخفاض'} ${amount(main.diff)}.`, `The biggest move in ad ${key} came from ${main.name}: ${total > 0 ? 'up' : 'down'} ${amount(main.diff)}.`));
     const spend = change(now.ads.spend, before.ads.spend);
-    const roas = change(div(now.ads.sales, now.ads.spend), div(before.ads.sales, before.ads.spend));
+    const roas = change(valueOf('roas', now, q.platform), valueOf('roas', before, q.platform));
     if (spend !== null && Math.abs(spend) >= 5) out.push(L(`الصرف على الإعلانات: ${changeText(spend, 'ar')}.`, `Ad spend: ${changeText(spend, 'en').toLowerCase()}.`));
     if (roas !== null && Math.abs(roas) >= 5) out.push(L(`العائد على الإنفاق: ${changeText(roas, 'ar')}.`, `Return on ad spend: ${changeText(roas, 'en').toLowerCase()}.`));
     return out;

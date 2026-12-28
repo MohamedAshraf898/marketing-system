@@ -55,9 +55,9 @@ function HistoryList() {
   const list = useApi<Paged<Approval>>('/approvals', { decision, page });
   return (
     <div>
-      <FilterBar>
-        <FilterSelect value={decision} onChange={(v) => { setDecision(v); setPage(1); }} allLabel={t('approvals.allDecisions')} options={[{ value: 'APPROVED', label: t('decision.APPROVED') }, { value: 'CHANGES_REQUESTED', label: t('decision.CHANGES_REQUESTED') }]} />
-      </FilterBar>
+      {staff && <FilterBar>
+          <FilterSelect value={decision} onChange={(v) => { setDecision(v); setPage(1); }} allLabel={t('approvals.allDecisions')} options={[{ value: 'APPROVED', label: t('decision.APPROVED') }, { value: 'CHANGES_REQUESTED', label: t('decision.CHANGES_REQUESTED') }]} />
+        </FilterBar>}
       {list.isError ? <ErrorState onRetry={() => void list.refetch()} /> : list.isLoading ? <SkeletonRows /> : !list.data?.items.length ? (
         <EmptyState icon={ClipboardCheck} title={t('approvals.noHistory')} description={t('approvals.noHistoryHint')} />
       ) : (

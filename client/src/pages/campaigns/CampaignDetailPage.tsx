@@ -63,7 +63,7 @@ export function CampaignDetailPage() {
   const setStatus = useAction((status: string) => api.patch(`/campaigns/${id}`, { status }), { success: t('campaign.updated') });
   const remove = useAction(() => api.del(`/campaigns/${id}`), { success: t('campaign.deleted'), onSuccess: () => nav('/campaigns', { replace: true }) });
 
-  const back = <Link to="/campaigns" className="inline-flex items-center gap-1.5 text-sm font-medium text-zinc-500 hover:text-zinc-800"><ArrowLeft className="size-4 rtl:rotate-180" />{t('nav.campaigns')}</Link>;
+  const back = <Link to="/campaigns" className="inline-flex items-center gap-1.5 text-sm font-medium text-zinc-500 hover:text-zinc-800"><ArrowLeft className="size-4 rtl:rotate-180" />{t(user?.role === 'CLIENT' ? 'nav.client.ads' : 'nav.campaigns')}</Link>;
   if (q.isError) return <div><div className="mb-4">{back}</div><ErrorState onRetry={() => void q.refetch()} message={t('common.notFoundHint')} /></div>;
   const c = q.data?.item;
   if (!c) return <div className="space-y-4"><Skeleton className="h-20 w-full" /><Skeleton className="h-72 w-full" /></div>;

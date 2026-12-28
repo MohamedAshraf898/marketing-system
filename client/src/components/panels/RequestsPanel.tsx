@@ -8,7 +8,7 @@ import { useI18n } from '@/i18n';
 import { StatusBadge } from '@/components/ui/Badge';
 import { DataList } from '@/components/ui/DataList';
 import { EmptyState, ErrorState, SkeletonRows } from '@/components/ui/Feedback';
-import { FilterBar, FilterSelect, SearchInput, useDebounced, useEnumOptions } from '@/components/ui/Filters';
+import { FilterBar, FilterSelect, LongListSearch, SearchInput, useDebounced, useEnumOptions } from '@/components/ui/Filters';
 import { Pagination } from '@/components/ui/Pagination';
 import { useClientOptions } from '@/components/shared/options';
 
@@ -32,14 +32,16 @@ export function RequestsPanel({ campaignId, clientId: fixedClientId, toolbar }: 
 
   return (
     <div>
-      <FilterBar>
-        <SearchInput value={search} onChange={(v) => { setSearch(v); reset(); }} placeholder={t('request.search')} />
-        <FilterSelect value={status} onChange={(v) => { setStatus(v); reset(); }} allLabel={t('common.allStatuses')} options={statusOptions} />
-        <FilterSelect value={priority} onChange={(v) => { setPriority(v); reset(); }} allLabel={t('request.allPriorities')} options={priorityOptions} />
-        <FilterSelect value={type} onChange={(v) => { setType(v); reset(); }} allLabel={t('request.allTypes')} options={typeOptions} />
-        {staff && !campaignId && !fixedClientId && <FilterSelect value={clientId} onChange={(v) => { setClientId(v); reset(); }} allLabel={t('common.allClients')} options={clients.map((c) => ({ value: c.id, label: c.companyName }))} />}
-        {toolbar && <div className="col-span-2 sm:ms-auto">{toolbar}</div>}
-      </FilterBar>
+      {staff ? (
+        <FilterBar>
+          <SearchInput value={search} onChange={(v) => { setSearch(v); reset(); }} placeholder={t('request.search')} />
+          <FilterSelect value={status} onChange={(v) => { setStatus(v); reset(); }} allLabel={t('common.allStatuses')} options={statusOptions} />
+          <FilterSelect value={priority} onChange={(v) => { setPriority(v); reset(); }} allLabel={t('request.allPriorities')} options={priorityOptions} />
+          <FilterSelect value={type} onChange={(v) => { setType(v); reset(); }} allLabel={t('request.allTypes')} options={typeOptions} />
+          {staff && !campaignId && !fixedClientId && <FilterSelect value={clientId} onChange={(v) => { setClientId(v); reset(); }} allLabel={t('common.allClients')} options={clients.map((c) => ({ value: c.id, label: c.companyName }))} />}
+          {toolbar && <div className="col-span-2 sm:ms-auto">{toolbar}</div>}
+        </FilterBar>
+      ) : <>{toolbar && <div className="mb-5 flex justify-end">{toolbar}</div>}<LongListSearch value={search} onChange={(v) => { setSearch(v); reset(); }} placeholder={t('request.search')} total={list.data?.meta.total} /></>}
       {list.isError ? <ErrorState onRetry={() => void list.refetch()} /> : list.isLoading ? <SkeletonRows /> : !list.data?.items.length ? (
         <EmptyState icon={LifeBuoy} title={t('request.empty')} description={search || status || priority || type || clientId ? t('common.noResultsHint') : staff ? t('request.emptyStaffHint') : t('request.emptyHint')} />
       ) : (

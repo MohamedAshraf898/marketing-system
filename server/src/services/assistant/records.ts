@@ -79,18 +79,18 @@ export async function findByName(c: RecordCtx, strong = false): Promise<Out | nu
   };
   const list: Named[] = [
     ...tasks.map((t): Named => ({ kind: 'tasks', name: t.title, ...named(t.title), row: () => [L('مهمة', 'Task'), label(c, 'task', t.status), t.status === 'DONE' ? c.date(t.completedAt) : t.dueDate ? c.date(t.dueDate) : noDate(c)],
-      show: async () => ({ text: [L(`مهمة «${t.title}»: ${label(c, 'task', t.status)}.`, `Task "${t.title}": ${label(c, 'task', t.status).toLowerCase()}.`), t.status === 'DONE' ? L(`انتهت في ${c.date(t.completedAt)}.`, `Finished on ${c.date(t.completedAt)}.`) : dueLine(c, t.dueDate), ...(t.project ? [L(`المشروع: ${t.project.name}.`, `Project: ${t.project.name}.`)] : [])], link: { to: '/tasks', label: L('افتح المهام', 'Open tasks') } }) })),
+      show: async () => ({ text: [L(`مهمة «${t.title}»: ${label(c, 'task', t.status)}.`, `Task "${t.title}": ${label(c, 'task', t.status).toLowerCase()}.`), t.status === 'DONE' ? L(`انتهت في ${c.date(t.completedAt)}.`, `Finished on ${c.date(t.completedAt)}.`) : dueLine(c, t.dueDate), ...(t.project ? [L(`المشروع: ${t.project.name}.`, `Project: ${t.project.name}.`)] : [])], link: { to: `/tasks?open=${t.id}`, label: L('افتح المهمة', 'Open the task') } }) })),
     ...requests.map((r): Named => ({ kind: 'requests', name: r.title, ...named(r.title), row: () => [L('طلب', 'Request'), label(c, 'request', r.status), r.status === 'COMPLETED' ? c.date(r.completedAt) : r.dueDate ? c.date(r.dueDate) : noDate(c)],
       show: async () => ({ text: [L(`طلبك «${r.title}»: ${label(c, 'request', r.status)}.`, `Your request "${r.title}": ${label(c, 'request', r.status).toLowerCase()}.`), r.status === 'COMPLETED' ? L(`اكتمل في ${c.date(r.completedAt)}.`, `Completed on ${c.date(r.completedAt)}.`) : r.status === 'CANCELLED' ? '' : dueLine(c, r.dueDate), L(`أرسلته في ${c.date(r.createdAt)}.`, `You sent it on ${c.date(r.createdAt)}.`), ...(await lastNote({ requestId: r.id }))].filter(Boolean), link: { to: `/requests/${r.id}`, label: L('افتح الطلب', 'Open the request') } }) })),
     ...orders.map((o): Named => { const name = orderNames(o.items); return { kind: 'requests', name, ...named(name), row: () => [L('طلب خدمة', 'Service order'), label(c, 'order', o.status), '—'],
-      show: async () => ({ text: [L(`طلب الخدمة رقم ${o.number} «${name}»: ${label(c, 'order', o.status)}.`, `Service order ${o.number} "${name}": ${label(c, 'order', o.status).toLowerCase()}.`), L(`الإجمالي ${c.money(o.total)}.`, `Total ${c.money(o.total)}.`)], link: { to: '/orders', label: L('افتح طلبات الخدمات', 'Open service orders') } }) }; }),
+      show: async () => ({ text: [L(`طلب الخدمة رقم ${o.number} «${name}»: ${label(c, 'order', o.status)}.`, `Service order ${o.number} "${name}": ${label(c, 'order', o.status).toLowerCase()}.`), L(`الإجمالي ${c.money(o.total)}.`, `Total ${c.money(o.total)}.`)], link: { to: '/menu?tab=orders', label: L('افتح طلبات الخدمات', 'Open service orders') } }) }; }),
     ...deliverables.map((d): Named => ({ kind: 'work', name: d.name, ...named(d.name), row: () => [c.type(d.type), label(c, 'deliverable', d.status), c.date(d.submittedAt)],
       show: async () => ({ text: [L(`«${d.name}» (${c.type(d.type)}): ${label(c, 'deliverable', d.status)}.`, `"${d.name}" (${c.type(d.type)}): ${label(c, 'deliverable', d.status).toLowerCase()}.`), L(`أُرسل إليك في ${c.date(d.submittedAt)}${d.version > 1 ? `، والنسخة الحالية رقم ${d.version}` : ''}.`, `Sent to you on ${c.date(d.submittedAt)}${d.version > 1 ? `, now version ${d.version}` : ''}.`), ...(d.clientComment ? [L(`آخر ملاحظة منك: «${cut(d.clientComment)}»`, `Your last note: "${cut(d.clientComment)}"`)] : await lastNote({ deliverableId: d.id }))], link: { to: `/deliverables/${d.id}`, label: L('افتح العمل', 'Open it') } }) })),
     ...projects.map((p): Named => ({ kind: 'projects', name: p.name, ...named(p.name), row: () => [L('مشروع', 'Project'), label(c, 'project', p.status), p.dueDate ? c.date(p.dueDate) : noDate(c)], show: () => oneProject(c, p) })),
     ...campaigns.map((x): Named => ({ kind: 'campaigns', name: x.name, ...named(x.name), row: () => [L('حملة', 'Campaign'), label(c, 'campaign', x.status), x.endDate ? c.date(x.endDate) : noDate(c)],
       show: async () => ({ text: [L(`حملة «${x.name}» على ${c.platform(x.platform)}: ${label(c, 'campaign', x.status)}.`, `Campaign "${x.name}" on ${c.platform(x.platform)}: ${label(c, 'campaign', x.status).toLowerCase()}.`), x.endDate ? L(`تاريخ الانتهاء: ${c.date(x.endDate)}.`, `End date: ${c.date(x.endDate)}.`) : L('ليس لها تاريخ انتهاء محدد.', 'It has no end date set.'), ...(x.budget > 0 ? [L(`الميزانية: ${c.money(x.budget)}.`, `Budget: ${c.money(x.budget)}.`)] : [])], link: { to: `/campaigns/${x.id}`, label: L('افتح الحملة', 'Open the campaign') } }) })),
     ...content.map((x): Named => ({ kind: 'upcoming', name: x.title, ...named(x.title), row: () => [c.type(x.contentType), label(c, 'content', x.status), c.date(x.publishDate)],
-      show: async () => ({ text: [L(`«${x.title}»: ${label(c, 'content', x.status)}.`, `"${x.title}": ${label(c, 'content', x.status).toLowerCase()}.`), x.publishDate ? L(`موعد النشر: ${c.date(x.publishDate)}.`, `Publish date: ${c.date(x.publishDate)}.`) : L('لم يُحدَّد موعد النشر بعد.', 'No publish date yet.')], link: { to: '/content', label: L('تقويم المحتوى', 'Content calendar') } }) })),
+      show: async () => ({ text: [L(`«${x.title}»: ${label(c, 'content', x.status)}.`, `"${x.title}": ${label(c, 'content', x.status).toLowerCase()}.`), x.publishDate ? L(`موعد النشر: ${c.date(x.publishDate)}.`, `Publish date: ${c.date(x.publishDate)}.`) : L('لم يُحدَّد موعد النشر بعد.', 'No publish date yet.')], link: { to: '/content', label: L('خطة المحتوى', 'Content plan') } }) })),
   ];
   let hits = matchNames(c.q.about, list);
   if (strong) { const asked = [...new Set(c.q.about.map(stem))]; hits = hits.filter((h) => { const n = asked.filter((w) => h.words.some((x) => same(w, x))).length; return n >= 2 && n >= h.words.length * 0.6; }); }
@@ -154,7 +154,7 @@ export async function requestsAnswer(c: RecordCtx): Promise<Out> {
 export async function tasksAnswer(c: RecordCtx): Promise<Out> {
   const { scope, L, q } = c;
   const all = await prisma.task.findMany({ where: { AND: [clientTaskWhere(scope), topTask] }, orderBy: [{ dueDate: 'asc' }, { createdAt: 'desc' }], take: 300, select: { title: true, status: true, dueDate: true, completedAt: true } });
-  const link = { to: '/tasks', label: L('افتح المهام', 'Open tasks') };
+  const link = chatLink(c); // clients have no task list page
   if (!all.length) return { text: [L('لا توجد مهام مشتركة معك الآن.', 'No tasks are shared with you right now.')], link };
   const open = all.filter((t) => t.status !== 'DONE');
   const late = open.filter((t) => t.dueDate && iso(t.dueDate) < c.today);
@@ -170,7 +170,7 @@ export async function tasksAnswer(c: RecordCtx): Promise<Out> {
 export async function projectsAnswer(c: RecordCtx): Promise<Out> {
   const { scope, L } = c;
   const list = await prisma.project.findMany({ where: projectWhere(scope), orderBy: { createdAt: 'desc' }, take: 30, select: { id: true, name: true, status: true, dueDate: true, completedAt: true } });
-  const link = { to: '/projects', label: L('افتح المشاريع', 'Open projects') };
+  const link = chatLink(c); // clients have no project list page
   if (!list.length) return { text: [L('لا توجد مشاريع في حسابك الآن.', 'There are no projects in your account right now.')], link };
   const open = list.filter((p) => !['COMPLETED', 'CANCELLED'].includes(p.status));
   if (open.length === 1) return oneProject(c, open[0]);
@@ -182,7 +182,7 @@ export async function projectsAnswer(c: RecordCtx): Promise<Out> {
 export async function campaignsAnswer(c: RecordCtx): Promise<Out> {
   const { scope, L, q } = c;
   const list = await prisma.campaign.findMany({ where: { AND: [campaignWhere(scope), q.platform ? { platform: q.platform } : {}] }, orderBy: { createdAt: 'desc' }, take: 100, select: { name: true, platform: true, status: true, endDate: true, budget: true } });
-  const link = { to: '/campaigns', label: L('افتح الحملات', 'Open campaigns') };
+  const link = { to: '/meta', label: L('افتح نتائج الإعلانات', 'Open ad results') };
   if (!list.length) return { text: [L('لا توجد حملات في حسابك الآن.', 'There are no campaigns in your account right now.')], link };
   const running = list.filter((x) => x.status === 'RUNNING');
   const paused = list.filter((x) => x.status === 'PAUSED');
@@ -238,7 +238,7 @@ export async function filesAnswer(c: RecordCtx): Promise<Out> {
   const { scope, L, q } = c;
   const created = inPeriod(c);
   const all = await prisma.file.findMany({ where: { AND: [fileWhere(scope), created ? { createdAt: created } : {}] }, orderBy: { createdAt: 'desc' }, take: 300, select: { fileName: true, createdAt: true, deliverable: { select: { name: true } } } });
-  const link = { to: '/files', label: L('افتح الملفات', 'Open files') };
+  const link = { to: '/files?tab=files', label: L('افتح الملفات', 'Open files') };
   const hits = matchNames(q.about, all.map((f) => ({ ...f, ...named(`${f.fileName.replace(/[._-]+/g, ' ')} ${f.deliverable?.name ?? ''}`) })));
   const list = hits.length ? hits : all;
   if (!list.length) return { text: [L('لا توجد ملفات مشتركة معك حتى الآن.', 'No files are shared with you yet.')], link };
@@ -249,7 +249,7 @@ export async function postsAnswer(c: RecordCtx): Promise<Out> {
   const { clientId, L, q } = c;
   const latest = q.state === 'last' && !q.metrics.length;
   const posts = await prisma.socialPost.findMany({ where: { clientId, ...(q.periodGiven ? { postedAt: inPeriod(c) } : {}) }, orderBy: { postedAt: 'desc' }, take: 300, select: { channel: true, caption: true, postedAt: true, reach: true, likes: true, comments: true, engagement: true } });
-  const link = { to: '/meta', label: L('افتح صفحة ميتا', 'Open the Meta page') };
+  const link = { to: '/meta', label: L('افتح نتائج الإعلانات', 'Open ad results') };
   if (!posts.length) return { text: [q.periodGiven ? L('لا توجد منشورات مسجلة في هذه الفترة.', 'There are no posts recorded in that period.') : L('لا توجد منشورات مسجلة بعد. تظهر هنا بعد ربط حساباتك.', 'There are no posts recorded yet. They show up once your accounts are connected.')], link };
   const list = latest ? posts : [...posts].sort((a, b) => (q.worst ? a.engagement - b.engagement : b.engagement - a.engagement));
   const top = list[0];

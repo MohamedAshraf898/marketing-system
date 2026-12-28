@@ -14,7 +14,7 @@ import { UpcomingContentCard } from '@/pages/dashboard/widgets';
 
 export interface ClientHomeData {
   range: { from: string; to: string; days: number };
-  sales: number; salesSource: 'store' | 'ads'; spend: number; perDirham: number | null;
+  sales: number; salesSource: 'store' | 'ads'; spend: number; perDirham: number | null; currencyMismatch: boolean;
   weekTarget: { from: string; to: string; target: number | null; achieved: number; percent: number | null };
   work: { from: string; total: number; byType: Record<string, number>; items: Array<{ id: string; name: string; type: string; status: string; submittedAt: string }> };
   pendingApprovals: number;
@@ -59,7 +59,7 @@ export function ClientHome({ onRequest }: { onRequest: () => void }) {
         <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
           <BigNumber icon={ShoppingBag} label={t('home.sales')} value={money(d.sales)} hint={d.salesSource === 'store' ? t('home.salesFromStore') : t('home.salesFromAds')} />
           <BigNumber icon={Megaphone} label={t('home.spend')} value={money(d.spend)} hint={t('home.spendHint')} />
-          <BigNumber icon={Coins} label={t('home.perDirham')} value={d.perDirham === null ? '—' : money(d.perDirham, { decimals: 2 })} hint={d.perDirham === null ? t('home.perDirhamNone') : t('home.perDirhamHint')} />
+          <BigNumber icon={Coins} label={t('home.perDirham')} value={d.perDirham === null ? '—' : money(d.perDirham, { decimals: 2 })} hint={d.currencyMismatch ? t('shopify.roasCurrency') : d.perDirham === null ? t('home.perDirhamNone') : t('home.perDirhamHint')} />
           <BigNumber icon={Target} label={t('home.target')} value={d.weekTarget.target === null ? t('home.targetNone') : `${fmt.number(d.weekTarget.percent ?? 0)}%`}
             hint={d.weekTarget.target === null ? t('home.targetNoneHint') : undefined}>
             {d.weekTarget.target !== null && (

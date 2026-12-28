@@ -38,6 +38,13 @@ export function SearchInput({ value, onChange, placeholder }: { value: string; o
   );
 }
 
+/** Clients: no filters, just the list. A search box joins it once the list is long. */
+export function LongListSearch({ value, onChange, placeholder, total }: { value: string; onChange: (v: string) => void; placeholder?: string; total?: number }) {
+  const [long, setLong] = useState(false);
+  useEffect(() => { if ((total ?? 0) > 10) setLong(true); }, [total]); // stays while a search narrows the list
+  return long || value ? <FilterBar><SearchInput value={value} onChange={onChange} placeholder={placeholder} /></FilterBar> : null;
+}
+
 export function FilterSelect({ value, onChange, allLabel, options, className }: { value: string; onChange: (v: string) => void; allLabel: string; options: Array<{ value: string; label: string }>; className?: string }) {
   return (
     <Select value={value} onChange={(e) => onChange(e.target.value)} className={cx('sm:w-auto sm:min-w-40', className)} aria-label={allLabel}>

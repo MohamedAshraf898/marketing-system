@@ -15,6 +15,7 @@ import { EmptyState, ErrorState, SkeletonRows } from '@/components/ui/Feedback';
 import { Checkbox, Field, Input, Select, Textarea } from '@/components/ui/Form';
 import { ConfirmDialog, Modal } from '@/components/ui/Modal';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { OrdersPage } from './OrdersPage';
 import { Tabs } from '@/components/ui/Tabs';
 import { useToast } from '@/components/ui/Toast';
 import { useClientOptions } from '@/components/shared/options';
@@ -267,20 +268,26 @@ function ManageTab() {
   );
 }
 
-type Tab = 'order' | 'availability' | 'manage';
+type Tab = 'order' | 'orders' | 'availability' | 'manage';
 
 export function MenuPage() {
   const { t } = useI18n();
   const navigate = useNavigate();
   const menu = useApi<MenuResponse>('/service-items');
-  const [params] = useSearchParams();
-  const [tab, setTab] = useState<Tab>(params.get('tab') === 'availability' ? 'availability' : 'order');
+  const { user } = useAuth();
+  const isClient = user?.role === 'CLIENT';
+  const [params, setParams] = useSearchParams();
+  const [staffTab, setStaffTab] = useState<Tab>(params.get('tab') === 'availability' ? 'availability' : 'order');
+  // a client's service orders are a tab here (the address keeps it: the payment page comes back to it)
+  const tab: Tab = isClient ? (params.get('tab') === 'orders' ? 'orders' : 'order') : staffTab;
+  const setTab = (id: Tab) => (isClient ? setParams(id === 'orders' ? { tab: 'orders' } : {}, { replace: true }) : setStaffTab(id));
   const items = useMemo(() => menu.data?.items ?? [], [menu.data]);
   return (
     <div className="space-y-6">
-      <PageHeader title={t('svc.menuTitle')} subtitle={t('svc.menuSubtitle')} actions={<Button variant="secondary" onClick={() => navigate('/orders')}>{t('svc.viewOrders')}</Button>} />
-      {menu.data?.canSetAvailability && <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: 'order' as const, label: t('svc.tab.order') }, { id: 'availability' as const, label: t('svc.tab.availability') }, ...(menu.data.canManage ? [{ id: 'manage' as const, label: t('svc.tab.manage') }] : [])]} />}
-      {tab === 'manage' && menu.data?.canManage ? <ManageTab /> : tab === 'availability' && menu.data?.canSetAvailability ? <AvailabilityTab items={items} /> : menu.isError ? <ErrorState onRetry={() => void menu.refetch()} /> : menu.isLoading ? <SkeletonRows rows={4} /> : <OrderTab items={items} />}
+      <PageHeader title={t('svc.menuTitle')} subtitle={t('svc.menuSubtitle')} actions={!isClient && <Button variant="secondary" onClick={() => navigate('/orders')}>{t('svc.viewOrders')}</Button>} />
+      {isClient && <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: 'order', label: t('svc.tab.order') }, { id: 'orders', label: t('svc.tab.myOrders') }]} />}
+      {!isClient && menu.data?.canSetAvailability && <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: 'order' as const, label: t('svc.tab.order') }, { id: 'availability' as const, label: t('svc.tab.availability') }, ...(menu.data.canManage ? [{ id: 'manage' as const, label: t('svc.tab.manage') }] : [])]} />}
+      {tab === 'orders' ? <OrdersPage embedded /> : tab === 'manage' && menu.data?.canManage ? <ManageTab /> : tab === 'availability' && menu.data?.canSetAvailability ? <AvailabilityTab items={items} /> : menu.isError ? <ErrorState onRetry={() => void menu.refetch()} /> : menu.isLoading ? <SkeletonRows rows={4} /> : <OrderTab items={items} />}
     </div>
   );
 }

@@ -10,7 +10,7 @@ import { defaultPermissionsFor } from '@shared/permissions';
 import type { TKey } from '@/i18n';
 
 /** `perm`: staff need this permission to see the item (UI only - the API enforces it). CLIENT users ignore `perm`. */
-export interface NavItem { to: string; icon: LucideIcon; label: TKey; end?: boolean; perm?: string; anyPerm?: string[]; roles?: Role[]; ecommerceClient?: boolean; onboardingClient?: boolean }
+export interface NavItem { to: string; icon: LucideIcon; label: TKey; end?: boolean; perm?: string; anyPerm?: string[]; roles?: Role[]; onboardingClient?: boolean }
 export interface NavSection { title?: TKey; items: NavItem[] }
 
 const I = (to: string, icon: LucideIcon, label: TKey, extra: Partial<NavItem> = {}): NavItem => ({ to, icon, label, ...extra });
@@ -41,18 +41,14 @@ const teamTasks = I('/team-tasks', UsersRound, 'nav.teamTasks', { perm: 'tasks.v
 const attendance = I('/attendance', CalendarCheck2, 'nav.attendance', { anyPerm: ['attendance.track', 'attendance.view_all', 'leave.approve'] });
 const teamOverview = I('/team-overview', Radar, 'nav.teamOverview', { anyPerm: ['attendance.view_all', 'workload.view', 'tasks.view_team'] });
 const teamReports = I('/team-reports', FileBarChart, 'nav.teamReports', { anyPerm: ['attendance.view_all', 'tasks.view_team'] });
-const clientTasks = I('/tasks', ClipboardList, 'nav.tasks');
 const users = I('/users', UserCog, 'nav.users', { roles: ['ADMIN'] });
 const meta = I('/meta', Activity, 'nav.meta', { perm: 'meta.view' });
-const clientMeta = I('/meta', Activity, 'nav.meta');
 const shopify = I('/shopify', ShoppingBag, 'nav.shopify', { perm: 'shopify.view' });
-const clientShopify = I('/shopify', ShoppingBag, 'nav.shopify');
 const performance = I('/performance', TrendingUp, 'nav.performance', { perm: 'performance.view' });
 const chat = I('/chat', MessagesSquare, 'nav.chat'); // catalogChat: client <-> agency chat (unread badge in AppShell)
 const teamChat = I('/team-chat', MessageCircleMore, 'nav.teamChat', { roles: ['ADMIN', 'TEAM'] }); // teamChat: internal staff chat (unread badge in AppShell)
 const profit = I('/profit', Calculator, 'nav.profit', { anyPerm: ['profit.view', 'shopify.view'] });
 const clientIntake = I('/welcome', ClipboardCheck, 'nav.intake', { onboardingClient: true }); // the registration form: new clients (ONBOARDING) only
-const clientProfit = I('/profit', Calculator, 'nav.profit', { ecommerceClient: true }); // CLIENT users with an e-commerce store only
 const accounting = I('/accounting', Calculator, 'nav.accounting', { anyPerm: ['profit.view', 'expenses.view', 'budgets.manage'] });
 const myRequests = I('/my-requests', Inbox, 'nav.myRequests', { roles: ['TEAM'] });
 const serviceMenu = I('/menu', UtensilsCrossed, 'nav.menu', { perm: 'clients.view' }); // catalogMenu: order services (clients: always)
@@ -60,6 +56,15 @@ const leads = I('/leads', Magnet, 'nav.leads', { roles: ['ADMIN', 'TEAM'] }); //
 const serviceOrders = I('/orders', ShoppingCart, 'nav.orders', { perm: 'clients.view' });
 const notificationsNav = I('/notifications', Bell, 'nav.notifications');
 const settingsNav = I('/settings', Settings, 'nav.settings');
+/**
+ * The client's whole menu: nine sections in this order (plus the registration form while they are new). Everything else is
+ * inside one of them; App.tsx (`ClientMoved`) sends the old addresses there.
+ */
+const CLIENT_MENU: NavItem[] = [
+  I('/', LayoutDashboard, 'nav.client.home', { end: true }), clientIntake, approvals, requests, chat,
+  I('/shopify', ShoppingBag, 'nav.client.store'), I('/meta', Activity, 'nav.client.ads'), I('/content', CalendarRange, 'nav.client.content'),
+  serviceMenu, I('/files', FolderOpen, 'nav.client.files'),
+];
 export const auditNav = I('/audit-log', ScrollText, 'nav.auditLog', { roles: ['ADMIN'] });
 void Building2;
 
@@ -154,7 +159,7 @@ export function navSections(role: Role, can: (perm: string) => boolean, jobRoles
     sections = [...EXECUTOR_MENU, ...(extra.length ? [{ title: 'nav.section.more' as TKey, items: extra }] : [])];
   } else sections =
     role === 'CLIENT'
-      ? [{ items: [dashboard, clientIntake, chat, clientMeta, clientShopify, clientProfit, projects, clientTasks, campaigns, content, approvals, requests, calendar, reports, files, contracts, invoices, serviceMenu, serviceOrders] }]
+      ? [{ items: CLIENT_MENU }]
       : role === 'TEAM' && jobRoles.length
         ? mergedJobMenu(jobRoles)
         : [
@@ -187,9 +192,8 @@ export function navSections(role: Role, can: (perm: string) => boolean, jobRoles
     const withBook = sections.find((s) => s.items.some((i) => i.to === jobBook.to));
     if (withBook && !withBook.items.some((i) => i.to === complaints.to)) sections = sections.map((s) => (s === withBook ? { ...s, items: [...s.items, complaints] } : s));
   }
-  const ecommerce = !!client?.hasShopify && (!client.businessModel || client.businessModel === 'ECOMMERCE');
   const onboardingNow = client?.status === 'ONBOARDING';
-  const allowed = (i: NavItem) => (role === 'CLIENT' && (!i.ecommerceClient || ecommerce) && (!i.onboardingClient || onboardingNow)) || (role !== 'CLIENT' && (!i.perm || can(i.perm)) && (!i.anyPerm || i.anyPerm.some((p) => can(p))));
+  const allowed = (i: NavItem) => (role === 'CLIENT' && (!i.onboardingClient || onboardingNow)) || (role !== 'CLIENT' && (!i.perm || can(i.perm)) && (!i.anyPerm || i.anyPerm.some((p) => can(p))));
   return sections
     .map((s) => ({ ...s, items: s.items.filter((i) => (!i.roles || i.roles.includes(role)) && allowed(i)) }))
     .filter((s) => s.items.length > 0);
@@ -210,7 +214,7 @@ export const JOB_BOTTOM: Record<JobRole, string[]> = {
 
 /** Items shown in the phone bottom bar (the rest live behind "More"). */
 export const BOTTOM: Record<Role, string[]> = {
-  CLIENT: ['/', '/tasks', '/approvals', '/requests'],
+  CLIENT: ['/', '/chat', '/approvals', '/requests'],
   TEAM: ['/', '/my-tasks', '/attendance', '/approvals'],
   ADMIN: ['/', '/tasks', '/team-overview', '/approvals'],
 };

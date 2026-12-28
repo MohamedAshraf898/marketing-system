@@ -99,6 +99,19 @@ function Only({ roles, children }: { roles: Role[]; children: React.ReactNode })
   return <>{children}</>;
 }
 
+/** Pages that now live inside one of the client's nine sections: clients go there (`open`, `paid` ... kept), staff see the page. */
+function ClientMoved({ to, unless, children }: { to: string; unless?: string; children: React.ReactNode }) {
+  const { user } = useAuth();
+  const { search } = useLocation();
+  const from = new URLSearchParams(search);
+  if (user?.role !== 'CLIENT' || (unless && from.has(unless))) return <>{children}</>;
+  const [path, own] = to.split('?');
+  const next = new URLSearchParams(own);
+  from.forEach((v, k) => { if (!next.has(k)) next.set(k, v); });
+  const query = next.toString();
+  return <Navigate to={query ? `${path}?${query}` : path} replace />;
+}
+
 /** Home: executors (designers, video editors, content creators, web developers, media buyers) land on My Tasks. */
 function Home() {
   const { user, can } = useAuth();
@@ -118,9 +131,9 @@ export function App() {
         <Route path="clients" element={<Needs perm="clients.view"><ClientsPage /></Needs>} />
         <Route path="clients/:id" element={<Needs perm="clients.view"><ClientDetailPage /></Needs>} />
         <Route path="onboarding" element={<Needs perm="clients.view"><OnboardingPage /></Needs>} />
-        <Route path="projects" element={<ProjectsPage />} />
+        <Route path="projects" element={<ClientMoved to="/"><ProjectsPage /></ClientMoved>} />
         <Route path="projects/:id" element={<ProjectDetailPage />} />
-        <Route path="tasks" element={<StaffOrClient perm="tasks.view"><TasksPage /></StaffOrClient>} />
+        <Route path="tasks" element={<StaffOrClient perm="tasks.view"><ClientMoved to="/" unless="open"><TasksPage /></ClientMoved></StaffOrClient>} />
         <Route path="tasks/settings" element={<NeedsAny perms={['tasks.templates', 'tasks.automations', 'tasks.manage_spaces']}><TaskSettingsPage /></NeedsAny>} />
         <Route path="my-tasks" element={<Needs perm="tasks.view"><MyTasksPage /></Needs>} />
         <Route path="team-tasks" element={<Needs perm="tasks.view_team"><TeamTasksPage /></Needs>} />
@@ -134,16 +147,16 @@ export function App() {
         <Route path="performance" element={<Needs perm="performance.view"><PerformancePage /></Needs>} />
         <Route path="meta" element={<StaffOrClient perm="meta.view"><MetaPage /></StaffOrClient>} />
         <Route path="shopify" element={<StaffOrClient perm="shopify.view"><ShopifyPage /></StaffOrClient>} />
-        <Route path="profit" element={<ProfitPage />} />
+        <Route path="profit" element={<ClientMoved to="/"><ProfitPage /></ClientMoved>} />
         <Route path="accounting" element={<NeedsAny perms={['profit.view', 'expenses.view', 'budgets.manage']}><AccountingPage /></NeedsAny>} />
         <Route path="content" element={<ContentPage />} />
-        <Route path="calendar" element={<CalendarPage />} />
-        <Route path="contracts" element={<ContractsPage />} />
-        <Route path="invoices" element={<InvoicesPage />} />
+        <Route path="calendar" element={<ClientMoved to="/content"><CalendarPage /></ClientMoved>} />
+        <Route path="contracts" element={<ClientMoved to="/files?tab=contracts"><ContractsPage /></ClientMoved>} />
+        <Route path="invoices" element={<ClientMoved to="/files?tab=invoices"><InvoicesPage /></ClientMoved>} />
         <Route path="search" element={<SearchPage />} />
         <Route path="reports/print" element={<ReportPrintPage />} />
         <Route path="users" element={<Only roles={['ADMIN']}><UsersPage /></Only>} />
-        <Route path="campaigns" element={<CampaignsPage />} />
+        <Route path="campaigns" element={<ClientMoved to="/meta"><CampaignsPage /></ClientMoved>} />
         <Route path="campaigns/:id" element={<CampaignDetailPage />} />
         <Route path="deliverables" element={<DeliverablesPage />} />
         <Route path="deliverables/:id" element={<DeliverableReviewPage />} />
@@ -153,13 +166,13 @@ export function App() {
         <Route path="my-requests" element={<Only roles={['ADMIN', 'TEAM']}><MyRequestsPage /></Only>} />
         <Route path="complaints" element={<Only roles={['ADMIN', 'TEAM']}><ComplaintsPage /></Only>} />
         <Route path="leads" element={<Only roles={['ADMIN', 'TEAM']}><LeadsPage /></Only>} />
-        <Route path="reports" element={<ReportsPage />} />
+        <Route path="reports" element={<ClientMoved to="/files?tab=reports"><ReportsPage /></ClientMoved>} />
         <Route path="files" element={<FilesPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="chat" element={<ChatPage />} />
         <Route path="team-chat" element={<Only roles={['ADMIN', 'TEAM']}><TeamChatPage /></Only>} />
         <Route path="menu" element={<MenuPage />} />
-        <Route path="orders" element={<OrdersPage />} />
+        <Route path="orders" element={<ClientMoved to="/menu?tab=orders"><OrdersPage /></ClientMoved>} />
         <Route path="welcome" element={<Only roles={['CLIENT']}><IntakePage /></Only>} />
         <Route path="audit-log" element={<Only roles={['ADMIN']}><AuditLogPage /></Only>} />
         <Route path="settings" element={<SettingsPage />} />

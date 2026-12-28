@@ -175,7 +175,8 @@ function usePaymentReturn(params: URLSearchParams, setParams: (p: URLSearchParam
   }, [open, paid, failed]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-export function OrdersPage() {
+/** `embedded`: the client's tab on the service menu. */
+export function OrdersPage({ embedded }: { embedded?: boolean }) {
   const { t } = useI18n();
   const { user } = useAuth();
   const staff = user?.role !== 'CLIENT';
@@ -191,11 +192,11 @@ export function OrdersPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t('svc.ordersTitle')} subtitle={staff ? t('svc.ordersSubtitle') : t('svc.ordersSubtitleClient')} actions={<Link to="/menu" className="text-sm font-medium text-brand-600 hover:underline">{t('nav.menu')}</Link>} />
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {!embedded && <PageHeader title={t('svc.ordersTitle')} subtitle={staff ? t('svc.ordersSubtitle') : t('svc.ordersSubtitleClient')} actions={<Link to="/menu" className="text-sm font-medium text-brand-600 hover:underline">{t('nav.menu')}</Link>} />}
+      {staff && <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="text-xs text-zinc-500">{list.data?.awaitingConfirmation ? t('svc.awaitingConfirmation', { n: list.data.awaitingConfirmation }) : null}</span>
         <FilterSelect value={status} onChange={(v) => { setStatus(v); setPage(1); }} allLabel={t('common.allStatuses')} options={statusOptions} />
-      </div>
+      </div>}
       {list.isError ? <ErrorState onRetry={() => void list.refetch()} /> : list.isLoading ? <SkeletonRows rows={3} /> : !rows.length ? (
         <Card><EmptyState icon={Receipt} title={t('svc.noOrders')} /></Card>
       ) : (

@@ -10,7 +10,7 @@ import { useI18n } from '@/i18n';
 import { Button } from '@/components/ui/Button';
 import { DataList } from '@/components/ui/DataList';
 import { EmptyState, ErrorState, SkeletonRows } from '@/components/ui/Feedback';
-import { FilterBar, FilterSelect, SearchInput, useDebounced, useEnumOptions } from '@/components/ui/Filters';
+import { FilterBar, FilterSelect, LongListSearch, SearchInput, useDebounced, useEnumOptions } from '@/components/ui/Filters';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { StatusBadge } from '@/components/ui/Badge';
@@ -20,7 +20,8 @@ import { ContractFormModal } from '@/components/finance/ContractFormModal';
 import { ExpiryHint, SharedBadge } from '@/components/finance/FinanceShared';
 import { EntityLink } from '@/components/ui/EntityLink';
 
-export function ContractsPage() {
+/** `embedded`: a tab of the client's "Files & invoices", without its own page title. */
+export function ContractsPage({ embedded }: { embedded?: boolean }) {
   const { t, fmt } = useI18n();
   const { user, can } = useAuth();
   const staff = user?.role !== 'CLIENT';
@@ -48,17 +49,19 @@ export function ContractsPage() {
 
   return (
     <div>
-      <PageHeader
-        title={t('nav.contracts')} subtitle={staff ? t('finance.contractsSubtitle') : t('finance.contractsSubtitleClient')}
-        actions={staff && manage && <Button variant="brand" icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>{t('finance.newContract')}</Button>}
-      />
-      <FilterBar>
-        <SearchInput value={search} onChange={(v) => { setSearch(v); reset(); }} placeholder={t('finance.searchContracts')} />
-        <FilterSelect value={status} onChange={(v) => { setStatus(v); reset(); }} allLabel={t('common.allStatuses')} options={statusOptions} />
-        {staff && <FilterSelect value={clientId} onChange={(v) => { setClientId(v); reset(); }} allLabel={t('common.allClients')} options={clients.map((c) => ({ value: c.id, label: c.companyName }))} />}
-        <FilterSelect value={expiring} onChange={(v) => { setExpiring(v); reset(); }} allLabel={t('finance.anyEndDate')} options={[30, 60, 90].map((n) => ({ value: String(n), label: t('finance.expiringIn', { n }) }))} />
-        <FilterSelect value={sort} onChange={(v) => { setSort(v); reset(); }} allLabel={t('finance.sortNewest')} options={[{ value: 'endDate', label: t('finance.sortEnding') }, { value: '-value', label: t('finance.sortValue') }, { value: 'name', label: t('finance.sortName') }]} />
-      </FilterBar>
+      {!embedded && <PageHeader
+          title={t('nav.contracts')} subtitle={staff ? t('finance.contractsSubtitle') : t('finance.contractsSubtitleClient')}
+          actions={staff && manage && <Button variant="brand" icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>{t('finance.newContract')}</Button>}
+        />}
+      {staff ? (
+        <FilterBar>
+          <SearchInput value={search} onChange={(v) => { setSearch(v); reset(); }} placeholder={t('finance.searchContracts')} />
+          <FilterSelect value={status} onChange={(v) => { setStatus(v); reset(); }} allLabel={t('common.allStatuses')} options={statusOptions} />
+          {staff && <FilterSelect value={clientId} onChange={(v) => { setClientId(v); reset(); }} allLabel={t('common.allClients')} options={clients.map((c) => ({ value: c.id, label: c.companyName }))} />}
+          <FilterSelect value={expiring} onChange={(v) => { setExpiring(v); reset(); }} allLabel={t('finance.anyEndDate')} options={[30, 60, 90].map((n) => ({ value: String(n), label: t('finance.expiringIn', { n }) }))} />
+          <FilterSelect value={sort} onChange={(v) => { setSort(v); reset(); }} allLabel={t('finance.sortNewest')} options={[{ value: 'endDate', label: t('finance.sortEnding') }, { value: '-value', label: t('finance.sortValue') }, { value: 'name', label: t('finance.sortName') }]} />
+        </FilterBar>
+      ) : <LongListSearch value={search} onChange={(v) => { setSearch(v); reset(); }} placeholder={t('finance.searchContracts')} total={list.data?.meta.total} />}
 
       {list.isError ? <ErrorState onRetry={() => void list.refetch()} /> : list.isLoading ? <SkeletonRows /> : !list.data?.items.length ? (
         <EmptyState
