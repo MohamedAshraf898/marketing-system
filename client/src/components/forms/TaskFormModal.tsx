@@ -133,7 +133,7 @@ export function TaskFormModal({ open, onClose, defaultClientId, defaultProjectId
         <Field label={t('common.dueDate')} required={needsPlan} error={err('dueDate') ?? err('dueTime')} hint={needsPlan ? t('tasks.dueTimeNeeded') : t('common.optional')}>{(id) => (
           <div className="flex gap-2">
             <Input id={id} type="date" value={f.dueDate} min={f.startDate || undefined} onChange={(e) => set('dueDate', e.target.value)} invalid={!!errs.dueDate} className="min-w-0 flex-1" />
-            <Input type="time" aria-label={t('tasks.dueTime')} value={f.dueTime} disabled={!f.dueDate} onChange={(e) => set('dueTime', e.target.value)} className="w-28 shrink-0" dir="ltr" />
+            <div className="w-32 shrink-0 max-sm:w-36"><Input type="time" aria-label={t('tasks.dueTime')} value={f.dueTime} disabled={!f.dueDate} onChange={(e) => set('dueTime', e.target.value)} dir="ltr" /></div>
           </div>
         )}</Field>
         <Field label={t('work.task.estimatedHours')} error={err('estimatedHours')} hint={t('common.optional')}>{(id) => <Input id={id} type="number" min={0} step="0.25" dir="ltr" value={f.estimatedHours} onChange={(e) => set('estimatedHours', e.target.value)} invalid={!!errs.estimatedHours} className="text-start" />}</Field>

@@ -120,7 +120,7 @@ export function TaskProperties({ task, onPatch, busy }: { task: Task; onPatch: P
         {(id) => (
           <div className="flex gap-2">
             <Input id={id} type="date" value={task.dueDate?.slice(0, 10) ?? ''} disabled={!a.canEditFields || busy} onChange={(e) => onPatch({ dueDate: e.target.value || null })} className="min-w-0 flex-1" />
-            <Input type="time" aria-label={t('tasks.dueTime')} value={task.dueTime ?? ''} disabled={!a.canEditFields || busy || !task.dueDate} onChange={(e) => onPatch({ dueTime: e.target.value || null })} className="w-28 shrink-0" dir="ltr" />
+            <div className="w-32 shrink-0 max-sm:w-36"><Input type="time" aria-label={t('tasks.dueTime')} value={task.dueTime ?? ''} disabled={!a.canEditFields || busy || !task.dueDate} onChange={(e) => onPatch({ dueTime: e.target.value || null })} dir="ltr" /></div>
           </div>
         )}
       </Field>
