@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { TaskGate } from '@/components/tasks/TaskGate';
 import { MoreHorizontal, X, Menu, Sparkles } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
 import { useI18n } from '@/i18n';
@@ -156,6 +157,7 @@ export function AppShell() {
 
         <main className="mx-auto max-w-[88rem] px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-12 lg:pt-8">
           <Outlet />
+          <TaskGate />
         </main>
       </div>
 

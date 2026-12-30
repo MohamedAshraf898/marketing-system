@@ -2,6 +2,7 @@
 // Tasks are agency work. Every route needs a staff permission (CLIENT users hold none => 403) and every query goes through
 // taskWhere(scope), which matches nothing for a CLIENT (defence in depth). Clients reach the few tasks shared with them
 // only through routes/clientTasks.ts.
+import { countPieces, piecesBy, piecesByAssignee } from '../services/taskPieces';
 import { pastDueWhere } from '../services/taskDue';
 import { Router, type Request } from 'express';
 import { z } from 'zod';
@@ -68,7 +69,7 @@ const createSchema = z
     blockOnDependencies: z.boolean().optional(),
     customFields: fieldValues.optional(),
     workType: z.enum(WORK_TYPES).nullish(),
-    units: z.number().min(0).max(1000).nullish(),
+    units: z.number().int().min(1).max(500).nullish(), // pieces: how many tasks it counts as for its assignees
   })
   .strict();
 
@@ -100,7 +101,7 @@ const updateSchema = z
     archived: z.boolean(),
     customFields: fieldValues,
     workType: z.enum(WORK_TYPES).nullable(),
-    units: z.number().min(0).max(1000).nullable(),
+    units: z.number().int().min(1).max(500).nullable(),
   })
   .partial()
   .strict();
@@ -348,15 +349,15 @@ tasksRouter.get(
     const entries = Object.entries(buckets) as Array<[keyof typeof buckets, Prisma.TaskWhereInput]>;
     const dueTodayAll = and<Prisma.TaskWhereInput>(base, { dueDate: { gte: today, lt: tomorrow } });
     const [counts, rows, assigned, completedCount, completedRows, dueTodayTotal, dueTodayDone, notReceived] = await Promise.all([
-      Promise.all(entries.map(([, where]) => prisma.task.count({ where }))),
+      Promise.all(entries.map(([, where]) => countPieces(where))),
       Promise.all(entries.map(([, where]) => prisma.task.findMany({ where, include: taskInclude, orderBy: order, take }))),
-      prisma.task.count({ where: open({}) }),
-      prisma.task.count({ where: completed }),
+      countPieces(open({})),
+      countPieces(completed),
       prisma.task.findMany({ where: completed, include: taskInclude, orderBy: { completedAt: 'desc' }, take }),
       // executor counter: "3 of 5" = today's tasks done / today's tasks; plus received vs not received (open tasks)
-      prisma.task.count({ where: dueTodayAll }),
-      prisma.task.count({ where: and<Prisma.TaskWhereInput>(dueTodayAll, { status: 'DONE' }) }),
-      prisma.task.count({ where: open({ receivedAt: null }) }),
+      countPieces(dueTodayAll),
+      countPieces(and<Prisma.TaskWhereInput>(dueTodayAll, { status: 'DONE' })),
+      countPieces(open({ receivedAt: null })),
     ]);
     const all = [...rows.flat(), ...completedRows];
     const meta = await loadTaskMeta([...new Set(all.map((r) => r.id))]);
@@ -400,8 +401,8 @@ tasksRouter.get(
 
     let groups: G[];
     if (by === 'assignee') {
-      const q = (w: Prisma.TaskWhereInput) => prisma.taskAssignee.groupBy({ by: ['userId'], where: { task: w }, _count: { _all: true } }).then((r) => r.map((x) => ({ key: x.userId as string | null, n: x._count._all })));
-      const un = (w: Prisma.TaskWhereInput) => prisma.task.count({ where: and<Prisma.TaskWhereInput>(w, { assignees: { none: {} }, assignedToId: null }) }).then((n) => (n ? [{ key: null, n }] : []));
+      const q = piecesByAssignee;
+      const un = (w: Prisma.TaskWhereInput) => countPieces(and<Prisma.TaskWhereInput>(w, { assignees: { none: {} }, assignedToId: null })).then((n) => (n ? [{ key: null, n }] : []));
       const lists = await Promise.all([where, openW, overdueW, doneW].map(async (w) => [...(await q(w)), ...(await un(w))]));
       groups = merge(lists);
       const users = await prisma.user.findMany({ where: { id: { in: groups.map((g) => g.key).filter((k): k is string => !!k) } }, select: { id: true, name: true } });
@@ -409,8 +410,7 @@ tasksRouter.get(
       groups.forEach((g) => { g.label = g.key ? (names.get(g.key) ?? null) : null; });
     } else {
       const field = ({ project: 'projectId', client: 'clientId', status: 'status', list: 'listId' } as const)[by];
-      const q = (w: Prisma.TaskWhereInput) =>
-        prisma.task.groupBy({ by: [field], where: w, _count: { _all: true } }).then((r) => r.map((x) => ({ key: (x as Record<string, unknown>)[field] as string | null, n: x._count._all })));
+      const q = (w: Prisma.TaskWhereInput) => piecesBy(field, w);
       groups = merge(await Promise.all([where, openW, overdueW, doneW].map(q)));
       const ids = groups.map((g) => g.key).filter((k): k is string => !!k);
       const labels =
@@ -492,7 +492,7 @@ async function createTaskFor(ctx: Ctx, body: z.infer<typeof createSchema>, opts:
       startDate: body.startDate ?? null, dueDate: body.dueDate ?? null, dueTime: body.dueDate ? (body.dueTime ?? null) : null, estimatedHours: body.estimatedHours ?? null, visibility: body.visibility,
       links, deliverableId: work.deliverableId ?? null, requestId: work.requestId ?? null, reviewerId: body.reviewerId ?? null, reviewer2Id: body.reviewer2Id ?? null,
       assigneeIds: assignees, primaryAssigneeId: body.assignedToId ?? null, tagNames: body.tags ?? [], blockOnDependencies: body.blockOnDependencies ?? false,
-      createdById: ctx.user.id, fieldValues: values, workType: body.workType ?? null, units: body.units ?? null,
+      createdById: ctx.user.id, fieldValues: values, workType: body.workType ?? null, units: body.units ?? (links.parentId ? null : 1),
     }),
   );
   await afterCreate(ctx, id);
@@ -505,11 +505,14 @@ tasksRouter.post(
   asyncHandler(async (req, res) => {
     const ctx = ctxOf(req);
     const body = parse(createSchema, req.body);
-    // a top-level task a person creates must say who does it and by when (subtasks, templates and recurring copies are exempt)
+    // a top-level task a person creates must say who does it, who reviews it, and the day and hour it is due (subtasks, templates and recurring copies are exempt)
     if (!body.parentId) {
       const missing: Record<string, string> = {};
       if (!body.assignedToId && !body.assigneeIds?.length) missing[body.assigneeIds ? 'assigneeIds' : 'assignedToId'] = 'required';
       if (!body.dueDate) missing.dueDate = 'required';
+      if (!body.dueTime) missing.dueTime = 'required';
+      if (!body.reviewerId) missing.reviewerId = 'required';
+      if (body.status === 'DONE') missing.status = 'not_allowed'; // closing needs proof, so it happens after the task exists
       if (Object.keys(missing).length) throw Errors.validation(missing);
     }
     const id = await createTaskFor(ctx, body, { requireProject: true });

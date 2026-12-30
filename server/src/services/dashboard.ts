@@ -1,3 +1,4 @@
+import { countPieces } from './taskPieces';
 import type { Prisma } from '@prisma/client';
 import { isPastDue, pastDueWhere } from './taskDue';
 import {
@@ -238,18 +239,18 @@ async function buildStaffWidgets(ctx: Ctx) {
     job(async () => {
       const mine = (extra?: Prisma.TaskWhereInput) => and<Prisma.TaskWhereInput>(tw(extra), assignedTo(s.userId));
       const [open, overdue, dueToday, dueSoon, completedThisWeek, next, overdueTotal, upcoming] = await Promise.all([
-        prisma.task.count({ where: mine() }),
-        prisma.task.count({ where: mine(pastDueWhere()) }),
-        prisma.task.count({ where: mine({ dueDate: { gte: today, lt: tomorrow } }) }),
-        prisma.task.count({ where: mine({ dueDate: { gte: tomorrow, lt: in8 } }) }),
-        prisma.task.count({ where: and<Prisma.TaskWhereInput>(taskWhere(s), assignedTo(s.userId), { status: 'DONE', completedAt: { gte: weekStart } }) }),
+        countPieces(mine()),
+        countPieces(mine(pastDueWhere())),
+        countPieces(mine({ dueDate: { gte: today, lt: tomorrow } })),
+        countPieces(mine({ dueDate: { gte: tomorrow, lt: in8 } })),
+        countPieces(and<Prisma.TaskWhereInput>(taskWhere(s), assignedTo(s.userId), { status: 'DONE', completedAt: { gte: weekStart } })),
         prisma.task.findMany({
           where: mine({ dueDate: { not: null } }),
           orderBy: [{ dueDate: 'asc' }, { createdAt: 'asc' }],
           take: 5,
           select: { id: true, title: true, dueDate: true, dueTime: true, priority: true, status: true, project: { select: { id: true, name: true } }, client: { select: { id: true, companyName: true } } },
         }),
-        prisma.task.count({ where: tw(pastDueWhere()) }),
+        countPieces(tw(pastDueWhere())),
         prisma.task.findMany({
           where: tw({ dueDate: { gte: today, lt: in30 } }),
           orderBy: { dueDate: 'asc' },

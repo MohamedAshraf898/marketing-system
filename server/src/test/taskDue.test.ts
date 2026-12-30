@@ -46,7 +46,7 @@ describe('task due hour', () => {
 
   it('New task and task detail take an hour; the task shows overdue after it', async () => {
     const today = localDateKey(new Date(), TASK_TZ);
-    const base = { title: 'Timed', projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: today };
+    const base = { title: 'Timed', projectId: w.projA.id, assigneeIds: [w.teamA.id], reviewerId: w.admin.id, dueDate: today };
     expect((await admin.post('/api/tasks').send({ ...base, dueTime: '25:00' })).status).toBe(400);
     const early = (await admin.post('/api/tasks').send({ ...base, dueTime: '00:00' })).body.item;
     expect(early).toMatchObject({ dueTime: '00:00', overdue: true });

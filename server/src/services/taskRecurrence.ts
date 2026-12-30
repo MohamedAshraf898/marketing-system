@@ -96,7 +96,7 @@ async function createOccurrence(sourceId: string, occurrence: string): Promise<s
       deliverableId: null, requestId: src.requestId, reviewerId: src.reviewerId, reviewer2Id: src.reviewer2Id,
       assigneeIds: src.assignees.map((a) => a.userId), primaryAssigneeId: src.assignedToId,
       tagNames: src.tagLinks.map((l) => l.tag.name), blockOnDependencies: false, createdById: src.createdById,
-      checklist: src.checklist.map((c) => c.text), recurrenceSourceId: src.id, occurrenceDate: due,
+      checklist: src.checklist.map((c) => c.text), recurrenceSourceId: src.id, occurrenceDate: due, workType: src.workType, units: src.units,
     });
     await afterCreate(SYSTEM, id, { extraAudit: { recurring: true, sourceId: src.id, occurrence } });
     return id;

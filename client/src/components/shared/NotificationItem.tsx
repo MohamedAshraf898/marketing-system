@@ -20,6 +20,8 @@ const ICONS: Record<string, { icon: LucideIcon; tone: string }> = {
   TASK_REVIEW_PASSED: { icon: Eye, tone: 'bg-violet-50 text-violet-700' },
   TASK_UPDATED: { icon: Pencil, tone: 'bg-violet-50 text-violet-700' },
   ATTENDANCE_PAUSED: { icon: Pause, tone: 'bg-amber-50 text-amber-700' },
+  CHECKOUT_REMINDER: { icon: AlarmClock, tone: 'bg-amber-50 text-amber-700' },
+  CHECKOUT_MISSED: { icon: AlarmClock, tone: 'bg-rose-50 text-rose-700' },
   TASK_DEPENDENCY_DONE: { icon: GitBranch, tone: 'bg-emerald-50 text-emerald-700' },
   TASK_DUE_SOON: { icon: AlarmClock, tone: 'bg-amber-50 text-amber-700' },
   TASK_OVERDUE: { icon: AlarmClock, tone: 'bg-rose-50 text-rose-700' },

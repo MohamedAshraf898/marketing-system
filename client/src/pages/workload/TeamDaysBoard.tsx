@@ -8,11 +8,12 @@ import { Badge, StatusBadge, type Tone } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { EmptyState, ErrorState, SkeletonRows } from '@/components/ui/Feedback';
 import { ProgressBar } from '@/components/ui/Progress';
+import { PiecesBadge } from '@/components/tasks/Pieces';
 import { cx } from '@/components/ui/cx';
 import { useTimeFormat } from '@/components/shared/timer';
 
 type DayState = 'OFF' | 'FREE' | 'ROOM' | 'FULL' | 'OVER';
-interface DayTask { id: string; title: string; status: string; dueDate: string | null; dueTime: string | null; hours: number | null; overdue: boolean; client: { id: string; companyName: string } | null }
+interface DayTask { id: string; title: string; status: string; dueDate: string | null; dueTime: string | null; hours: number | null; units?: number; overdue: boolean; client: { id: string; companyName: string } | null }
 interface Day { date: string; state: DayState; off: 'WEEKEND' | 'HOLIDAY' | 'LEAVE' | null; capacityHours: number; hours: number; freeHours: number; tasks: number; noEstimate: number; overdue: number; items: DayTask[] }
 interface Row { user: { id: string; name: string; role: string; jobTitle: string | null; avatar: string | null }; today: Day; tomorrow: Day }
 interface DaysResponse { today: string; tomorrow: string; items: Row[] }
@@ -60,7 +61,7 @@ function TaskList({ title, d }: { title: string; d: Day }) {
             <li key={x.id}>
               <Link to={`/tasks?open=${x.id}`} className="flex items-center gap-2 rounded-lg border border-line bg-white px-2.5 py-1.5 text-sm hover:border-zinc-300">
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-zinc-800">{x.title}</span>
+                  <span className="block truncate text-zinc-800">{x.title}<PiecesBadge task={x} /></span>
                   <span className="block truncate text-xs text-zinc-400">
                     {x.overdue && <span className="font-medium text-rose-600">{t('common.overdue')}{x.client ? ' · ' : ''}</span>}{x.client?.companyName}
                   </span>

@@ -2,6 +2,7 @@
 //
 // Task reports for team leads (`tasks.view_team`). Transparent counts and hours only - never a "productivity score".
 // Everything is limited to tasks / time entries the caller may see (taskWhere / timeEntryWhere).
+import { piecesOf } from '../services/taskPieces';
 import { doneOnTime, isPastDue } from '../services/taskDue';
 import { Router } from 'express';
 import type { Prisma } from '@prisma/client';
@@ -59,7 +60,7 @@ teamReportsRouter.get(
       qs(req.query, 'clientId') ? { clientId: qs(req.query, 'clientId') } : undefined,
     );
     const select = {
-      id: true, status: true, dueDate: true, dueTime: true, createdAt: true, completedAt: true, estimatedHours: true, actualHours: true, archivedAt: true,
+      id: true, status: true, dueDate: true, dueTime: true, createdAt: true, completedAt: true, estimatedHours: true, actualHours: true, archivedAt: true, units: true,
       clientId: true, projectId: true, assignedToId: true, assignees: { select: { userId: true } },
     } satisfies Prisma.TaskSelect;
     const [tasks, entries] = await Promise.all([
@@ -91,18 +92,19 @@ teamReportsRouter.get(
     const todayDate = todayUtc();
     for (const t of tasks) {
       const keys = by === 'assignee' ? (assigneeIdsOf(t).length ? assigneeIdsOf(t) : [null]) : [by === 'client' ? t.clientId : t.projectId];
+      const n = piecesOf(t);
       for (const k of keys) {
         const r = get(k);
-        if (t.createdAt >= from && t.createdAt <= to) r.created++;
+        if (t.createdAt >= from && t.createdAt <= to) r.created += n;
         if (t.completedAt && t.completedAt >= from && t.completedAt <= to) {
-          r.completed++;
-          if (doneOnTime(t, t.completedAt)) r.completedOnTime++;
+          r.completed += n;
+          if (doneOnTime(t, t.completedAt)) r.completedOnTime += n;
           r.estimatedHours += t.estimatedHours ?? 0;
           r.trackedOnCompleted += t.actualHours;
         }
         if (t.status !== 'DONE' && !t.archivedAt) {
-          r.open++;
-          if (isPastDue(t)) r.overdue++;
+          r.open += n;
+          if (isPastDue(t)) r.overdue += n;
         }
       }
     }

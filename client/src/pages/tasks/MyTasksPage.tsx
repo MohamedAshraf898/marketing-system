@@ -17,6 +17,7 @@ import { cx } from '@/components/ui/cx';
 import { tzOffsetMin } from '@/components/shared/timer';
 import { TaskTimerButton } from '@/components/shared/TaskTimerButton';
 import { TaskFormModal } from '@/components/forms/TaskFormModal';
+import { PiecesBadge } from '@/components/tasks/Pieces';
 import { TaskDrawer } from '@/components/tasks/TaskDrawer';
 import { TaskStatusPill } from '@/components/tasks/taskUi';
 import { DeliverButton, ReceiveButton, ReceivedBadge } from '@/components/tasks/TaskReceive';
@@ -32,7 +33,7 @@ function TaskRow({ task, onOpen }: { task: Task; onOpen: () => void }) {
     <li className="flex items-center gap-3 px-4 py-3 sm:px-5">
       <input type="checkbox" className="size-5 accent-[var(--color-brand-600)]" checked={task.status === 'DONE'} disabled={!task.permissions.canWork || done.isPending} onChange={() => done.mutate(undefined)} aria-label={t('tasks.markDone')} />
       <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-start">
-        <p className={cx('truncate text-sm font-medium', task.status === 'DONE' ? 'text-zinc-400 line-through' : 'text-zinc-900')}>{task.title}</p>
+        <p className={cx('truncate text-sm font-medium', task.status === 'DONE' ? 'text-zinc-400 line-through' : 'text-zinc-900')}>{task.title}<PiecesBadge task={task} /></p>
         <p className="truncate text-xs text-zinc-500"><EntityTrail parts={[{ kind: 'client', id: task.client?.id, name: task.client?.companyName }, { kind: 'project', id: task.project?.id, name: task.project?.name }]} />{task.parent ? ` · ↳ ${task.parent.title}` : ''}</p>
         <span className="mt-1 hidden flex-wrap items-center gap-1.5 sm:flex"><TaskStatusPill status={task.status} custom={task.customStatus} /><ReceivedBadge task={task} compact /></span>
       </button>

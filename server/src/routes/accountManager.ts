@@ -4,6 +4,7 @@
 //   ACCOUNT_MANAGER job role -> always their own clients (clients.accountManagerId = me)
 //   ADMIN / OPERATIONS_MANAGER -> any account manager (?managerId=...), default: every client they can see
 // Everything is still narrowed by the caller's normal scope (clientWhere / taskWhere / ...), so nothing leaks.
+import { piecesOf } from '../services/taskPieces';
 import { isPastDue, pastDueWhere } from '../services/taskDue';
 import { Router } from 'express';
 import type { Prisma } from '@prisma/client';
@@ -78,7 +79,7 @@ async function capacityOf(scope: Scope, ids: string[]) {
     prisma.user.findMany({ where: { id: { in: ids }, status: 'ACTIVE' }, select: { id: true, name: true, avatar: true, jobTitle: true, role: true, weeklyCapacityHours: true }, orderBy: { name: 'asc' } }),
     prisma.task.findMany({
       where: and<Prisma.TaskWhereInput>(taskWhere(scope), { archivedAt: null, status: { not: 'DONE' } }, { OR: [{ assignedToId: { in: ids } }, { assignees: { some: { userId: { in: ids } } } }] }),
-      select: { assignedToId: true, assignees: { select: { userId: true } }, dueDate: true, dueTime: true, estimatedHours: true, actualHours: true },
+      select: { assignedToId: true, assignees: { select: { userId: true } }, dueDate: true, dueTime: true, estimatedHours: true, actualHours: true, units: true },
       take: 20_000,
     }),
     prisma.timeEntry.groupBy({
@@ -93,8 +94,8 @@ async function capacityOf(scope: Scope, ids: string[]) {
     const share = people.length > 0 ? 1 / people.length : 1;
     for (const p of people.filter((x) => ids.includes(x))) {
       const a = acc.get(p) ?? { open: 0, overdue: 0, planned: 0 };
-      a.open += 1;
-      if (isPastDue(t)) a.overdue += 1;
+      a.open += piecesOf(t);
+      if (isPastDue(t)) a.overdue += piecesOf(t);
       // planned = remaining estimate of open tasks due this week or overdue carry-over
       if (t.dueDate && t.dueDate <= to && t.estimatedHours !== null) a.planned += Math.max(0, t.estimatedHours - (t.actualHours ?? 0)) * share;
       acc.set(p, a);

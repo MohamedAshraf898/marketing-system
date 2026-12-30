@@ -52,7 +52,7 @@ const templateFields = {
   reviewerId: idField.nullish(),
   reviewer2Id: idField.nullish(),
   workType: z.enum(WORK_TYPES).nullish(),
-  units: z.number().min(0).max(1000).nullish(),
+  units: z.number().int().min(1).max(500).nullish(),
 };
 const templateSchema = z.object(templateFields).strict();
 const templateUpdateSchema = z.object(templateFields).partial().strict();
@@ -254,6 +254,7 @@ taskTemplatesRouter.post(
     const parentId = await createTaskFor(ctx, {
       title: b.title ?? tpl.taskTitle, description: tpl.taskDescription, priority: tpl.priority, status: 'TODO', visibility: b.visibility ?? 'INTERNAL',
       listId: b.listId, projectId: b.projectId, clientId: b.clientId, campaignId: b.campaignId, parentId: b.parentId,
+      dueTime: '18:00', // the working day's end, unless changed on the task
       startDate: start, dueDate: b.dueDate ?? (lastOffset ? new Date(start.getTime() + lastOffset * 86_400_000) : null),
       estimatedHours: tpl.estimatedHours, assigneeIds: b.assigneeIds, tags: json(tpl.tags),
       workType: (tpl.workType as (typeof WORK_TYPES)[number] | null) ?? null, units: tpl.units ?? null,

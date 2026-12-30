@@ -25,7 +25,7 @@ import {
 } from '../services/attendance';
 import { audit } from '../services/audit';
 import { notify } from '../services/notifications';
-import { csvRow } from '../services/time';
+import { csvRow, resumeTimer, stopRunning } from '../services/time';
 
 export const attendanceRouter = Router();
 attendanceRouter.use(authenticate);
@@ -211,6 +211,9 @@ attendanceRouter.post(
         rid = created.id;
       }
       await recompute(tx, rid, now);
+      // the task that was still in progress at the last check-out goes on counting
+      const last = await tx.attendance.findFirst({ where: { userId: ctx.user.id, checkOutAt: { not: null } }, orderBy: { checkOutAt: 'desc' }, select: { checkOutAt: true } });
+      if (last?.checkOutAt) await resumeTimer(tx, ctx.user.id, last.checkOutAt, now);
       return rid;
     });
     const dto = await dtoOf(await loadRow(id), book, now);
@@ -235,6 +238,7 @@ attendanceRouter.post(
         data: { checkOutAt: now, ...(body.notes !== undefined ? { notes: body.notes } : {}) },
       });
       if (done.count === 0) throw Errors.conflict('NOT_CHECKED_IN', 'You are not checked in.');
+      await stopRunning(tx, ctx.user.id, now);
       await recompute(tx, open.id, now);
     });
     const dto = await dtoOf(await loadRow(open.id), await loadSchedules(), now);
@@ -260,6 +264,7 @@ attendanceRouter.post(
     if (body.backAt.getTime() <= now.getTime() || body.backAt.getTime() > openDayCap(s, keyOf(open.date)).getTime()) throw Errors.validation({ backAt: 'invalid' });
     await prisma.$transaction(async (tx) => {
       await tx.attendanceBreak.create({ data: { attendanceId: open.id, startAt: now, reason: body.reason, backAt: body.backAt } });
+      await stopRunning(tx, ctx.user.id, now);
       await recompute(tx, open.id, now);
     });
     await audit(ctx, 'ATTENDANCE_BREAK_STARTED', 'attendance', open.id, { date: keyOf(open.date), reason: body.reason, backAt: body.backAt.toISOString() });
@@ -282,6 +287,7 @@ attendanceRouter.post(
     if (!open || !running) throw Errors.conflict('NO_BREAK_RUNNING', 'You are not on a break.');
     await prisma.$transaction(async (tx) => {
       await tx.attendanceBreak.update({ where: { id: running.id }, data: { endAt: now } });
+      await resumeTimer(tx, ctx.user.id, running.startAt, now);
       await recompute(tx, open.id, now);
     });
     const minutes = Math.round((now.getTime() - running.startAt.getTime()) / 60_000);

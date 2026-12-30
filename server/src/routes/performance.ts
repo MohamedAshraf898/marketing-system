@@ -3,6 +3,7 @@
 // Transparent numbers per person over a period - no hidden score. A person is flagged "needs attention" only by
 // simple, visible rules (many overdue tasks, low on-time rate, frequent late arrivals, far over / under capacity),
 // and each flag says which rule fired, so the manager can talk to the person about something concrete.
+import { sumPieces } from '../services/taskPieces';
 import { doneOnTime, isPastDue } from '../services/taskDue';
 import { Router } from 'express';
 import { authenticate } from '../auth/middleware';
@@ -44,7 +45,7 @@ performanceRouter.get(
     const [assigned, time, attendance, approvals] = await Promise.all([
       prisma.taskAssignee.findMany({
         where: { userId: { in: ids }, task: { archivedAt: null, OR: [{ completedAt: { gte: from, lte: to } }, { status: { not: 'DONE' } }] } },
-        select: { userId: true, task: { select: { status: true, dueDate: true, dueTime: true, completedAt: true } } },
+        select: { userId: true, task: { select: { status: true, dueDate: true, dueTime: true, completedAt: true, units: true } } },
       }),
       prisma.timeEntry.groupBy({ by: ['userId'], where: { userId: { in: ids }, endedAt: { not: null }, startedAt: { gte: from, lte: to } }, _sum: { durationSec: true } }),
       prisma.attendance.findMany({ where: { userId: { in: ids }, date: { gte: from, lte: to } }, select: { userId: true, status: true, lateMinutes: true, workedMinutes: true } }),
@@ -58,9 +59,10 @@ performanceRouter.get(
     const items = people.map((p) => {
       const mine = assigned.filter((a) => a.userId === p.id).map((a) => a.task);
       const done = mine.filter((t) => t.completedAt && t.completedAt >= from && t.completedAt <= to);
-      const onTime = done.filter((t) => doneOnTime(t, t.completedAt!)).length;
+      const completed = sumPieces(done); // 2 videos in one task = 2 tasks
+      const onTime = sumPieces(done.filter((t) => doneOnTime(t, t.completedAt!)));
       const open = mine.filter((t) => t.status !== 'DONE');
-      const overdue = open.filter((t) => isPastDue(t)).length;
+      const overdue = sumPieces(open.filter((t) => isPastDue(t)));
       const hours = round2((time.find((x) => x.userId === p.id)?._sum.durationSec ?? 0) / 3600);
       const capacity = round2((p.weeklyCapacityHours * days) / 7); // contracted weekly hours spread over the period
       const att = attendance.filter((a) => a.userId === p.id);
@@ -69,7 +71,7 @@ performanceRouter.get(
       const dec = approvals.filter((a) => a.deliverable.createdById === p.id);
       const changes = dec.filter((a) => a.decision === 'CHANGES_REQUESTED').length;
 
-      const onTimeRate = done.length ? Math.round((onTime / done.length) * 100) : null;
+      const onTimeRate = completed ? Math.round((onTime / completed) * 100) : null;
       const utilization = capacity > 0 ? Math.round((hours / capacity) * 100) : null;
       const changesRate = dec.length ? Math.round((changes / dec.length) * 100) : null;
       const flags: string[] = [];
@@ -83,7 +85,7 @@ performanceRouter.get(
 
       return {
         user: { id: p.id, name: p.name, avatar: p.avatar, jobRole: p.jobRole, jobRoles: jobRolesOf(p), jobTitle: p.jobTitle },
-        completed: done.length, onTimeRate, open: open.length, overdue,
+        completed, onTimeRate, open: sumPieces(open), overdue,
         hours, capacity, utilization,
         workedDays: att.filter((a) => a.workedMinutes > 0).length, lateDays, absentDays,
         reviews: dec.length, changesRate, flags,

@@ -14,4 +14,10 @@ export const catalogTasksEn = {
   'tasks.pickProjectToMove': 'Pick this client\'s project to move the task here',
   'notif.TASK_RECEIVED': '{by} received "{title}"',
   'notif.TASK_NOT_RECEIVED': '"{title}" was assigned to {assignee} more than 4 hours ago and is still not received',
+  'tasks.dueTimeNeeded': 'Every task needs a day and an hour.',
+  'tasks.proofTitle': 'Proof before closing', 'tasks.proofHint': 'Upload the file or add the link to the work, then the task closes.', 'tasks.proofLink': 'Link to the work', 'tasks.proofFile': 'Or upload the file', 'tasks.proofClose': 'Save and close task',
+  'tasks.needReviewerTitle': 'Who will review this task?', 'tasks.needReviewerHint': 'A reviewer must be chosen before work starts.', 'tasks.needReviewerGo': 'Save and start',
+  'tasks.bulkNoProof': '{n} without a file or link.', 'tasks.bulkNoReviewer': '{n} without a reviewer.',
+  'error.TASK_PROOF_REQUIRED': 'Upload the file or add the link before closing this task.', 'error.TASK_REVIEWER_REQUIRED': 'Choose who reviews this task before starting it.',
+  'notif.CHECKOUT_REMINDER': 'Your shift has ended and you have not checked out yet. Check out before you leave.', 'notif.CHECKOUT_MISSED': '{date} has no check-out. Ask your manager to correct it.',
 };

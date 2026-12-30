@@ -132,8 +132,13 @@ export function closeData(e: { startedAt: Date }, now: Date): { endedAt: Date; d
 }
 
 /** Stops every running entry of the user (normally at most one) inside the given transaction. */
-export async function stopRunning(tx: Tx, userId: string, now: Date) {
-  const running = await tx.timeEntry.findMany({ where: { userId, endedAt: null }, orderBy: { startedAt: 'desc' }, include: entryInclude });
+export const stopRunning = (tx: Tx, userId: string, now: Date) => stopWhere(tx, { userId }, now);
+
+/** Stops everyone's timer on one task (it was delivered, closed or put on hold). */
+export const stopTaskTimers = (tx: Tx, taskId: string, now: Date) => stopWhere(tx, { taskId }, now);
+
+async function stopWhere(tx: Tx, where: Prisma.TimeEntryWhereInput, now: Date) {
+  const running = await tx.timeEntry.findMany({ where: { ...where, endedAt: null }, orderBy: { startedAt: 'desc' }, include: entryInclude });
   const stopped: Array<{ entry: EntryRow; capped: boolean }> = [];
   for (const r of running) {
     const c = closeData(r, now);
@@ -142,6 +147,23 @@ export async function stopRunning(tx: Tx, userId: string, now: Date) {
   }
   await syncActualHours(tx, running.map((r) => r.taskId));
   return stopped;
+}
+
+/** Starts the user's timer on a task (one running timer per user: the previous one is saved first). */
+export async function startTaskTimer(tx: Tx, userId: string, task: { id: string; projectId: string | null; clientId: string | null }, now: Date) {
+  if (await tx.timeEntry.findFirst({ where: { userId, taskId: task.id, endedAt: null }, select: { id: true } })) return;
+  await stopRunning(tx, userId, now);
+  await tx.timeEntry.create({ data: { userId, taskId: task.id, projectId: task.projectId, clientId: task.clientId, startedAt: now, endedAt: null, durationSec: 0 } });
+}
+
+/** Back from a pause / a new day: the timer that the pause or check-out itself stopped (same instant) runs again, if the task is still in progress. */
+export async function resumeTimer(tx: Tx, userId: string, stoppedAt: Date, now: Date) {
+  if (await tx.timeEntry.findFirst({ where: { userId, endedAt: null }, select: { id: true } })) return;
+  const last = await tx.timeEntry.findFirst({
+    where: { userId, endedAt: stoppedAt, task: { is: { status: 'IN_PROGRESS', archivedAt: null } } },
+    select: { task: { select: { id: true, projectId: true, clientId: true } } },
+  });
+  if (last?.task) await startTaskTimer(tx, userId, last.task, now);
 }
 
 // ───────────────────────── dates ─────────────────────────

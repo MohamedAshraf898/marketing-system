@@ -1,3 +1,4 @@
+import { countPieces, piecesBy } from './taskPieces';
 import type { Prisma } from '@prisma/client';
 import { isPastDue, pastDueWhere } from './taskDue';
 import { TASK_STATUSES, type TaskStatus } from '../../../shared/src/enums';
@@ -325,17 +326,17 @@ export async function taskSummary(scope: Scope, extra?: Prisma.TaskWhereInput): 
   const today = todayUtc();
   const open: Prisma.TaskWhereInput = { status: { not: 'DONE' } };
   const [rows, overdue, dueToday, dueThisWeek] = await Promise.all([
-    prisma.task.groupBy({ by: ['status'], where: base, _count: { _all: true } }),
-    prisma.task.count({ where: and<Prisma.TaskWhereInput>(base, open, pastDueWhere()) }),
-    prisma.task.count({ where: and<Prisma.TaskWhereInput>(base, open, { dueDate: { gte: today, lt: addDaysUtc(today, 1) } }) }),
+    piecesBy('status', base),
+    countPieces(and<Prisma.TaskWhereInput>(base, open, pastDueWhere())),
+    countPieces(and<Prisma.TaskWhereInput>(base, open, { dueDate: { gte: today, lt: addDaysUtc(today, 1) } })),
     // "this week" = the next 7 days including today
-    prisma.task.count({ where: and<Prisma.TaskWhereInput>(base, open, { dueDate: { gte: today, lt: addDaysUtc(today, 7) } }) }),
+    countPieces(and<Prisma.TaskWhereInput>(base, open, { dueDate: { gte: today, lt: addDaysUtc(today, 7) } })),
   ]);
   const byStatus = emptyStatusCounts();
   let openCount = 0;
   for (const r of rows) {
-    if ((TASK_STATUSES as readonly string[]).includes(r.status)) byStatus[r.status] = r._count._all;
-    if (r.status !== 'DONE') openCount += r._count._all;
+    if ((TASK_STATUSES as readonly string[]).includes(r.key ?? '')) byStatus[r.key as TaskStatus] = r.n;
+    if (r.key !== 'DONE') openCount += r.n;
   }
   return { overdue, dueToday, dueThisWeek, open: openCount, byStatus };
 }

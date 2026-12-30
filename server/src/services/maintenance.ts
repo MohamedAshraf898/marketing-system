@@ -10,7 +10,9 @@ import { runOfferReminders } from './leadOffer';
 import { runLeadAudience } from './leadAudience';
 import { taskDeadline } from './taskDue';
 import { prisma } from '../db';
-import { closePastDays } from './attendance';
+import { keyOf, localDateKey, zonedToUtc } from '../lib/zoned';
+import { closePastDays, loadSchedules, openDayCap, scheduleOf } from './attendance';
+import { syncActualHours } from './time';
 import { audit } from './audit';
 import { runOverdueAutomations } from './taskAutomations';
 import { generateRecurringTasks } from './taskRecurrence';
@@ -34,6 +36,8 @@ export interface MaintenanceResult {
   taskReminders: number;
   tasksNotReceived: number;
   attendanceDaysClosed: number;
+  checkoutReminders: number;
+  timersClosed: number;
   recurringTasksCreated: number;
   automationsRun: number;
   metaClientsSynced: number;
@@ -163,6 +167,49 @@ async function attendanceStep(r: MaintenanceResult): Promise<void> {
   r.attendanceDaysClosed += await closePastDays();
 }
 
+/**
+ * Forgotten check-out. Half an hour after the shift ended the person is reminded once; when the day is over without a
+ * check-out they are told once more, so it can be corrected. No time is ever invented for them.
+ */
+async function checkoutStep(r: MaintenanceResult): Promise<void> {
+  const now = Date.now();
+  const open = await prisma.attendance.findMany({
+    where: { checkInAt: { not: null }, checkOutAt: null, date: { gte: new Date(now - 4 * 86_400_000) }, user: { is: { status: 'ACTIVE' } } },
+    select: { id: true, userId: true, date: true, scheduleId: true, checkInAt: true, user: { select: { workScheduleId: true } } },
+  });
+  if (!open.length) return;
+  const book = await loadSchedules();
+  for (const a of open) {
+    const s = scheduleOf(book, a.scheduleId ?? a.user.workScheduleId);
+    const key = keyOf(a.date);
+    const end = Math.max(zonedToUtc(key, s.endMin, s.timezone).getTime(), a.checkInAt!.getTime());
+    const cap = openDayCap(s, key).getTime();
+    const type = now >= cap ? (now < cap + 24 * 3_600_000 ? 'CHECKOUT_MISSED' : null) : now >= end + 30 * 60_000 ? 'CHECKOUT_REMINDER' : null;
+    if (type) r.checkoutReminders += await notifyDedup([a.userId], { type, entity: 'attendance', entityId: a.id, data: { date: key } });
+  }
+}
+
+/** A timer left running overnight is closed at the end of that day's shift (or after an hour when it started later), so forgotten hours never count. */
+async function forgottenTimerStep(r: MaintenanceResult): Promise<void> {
+  const now = Date.now();
+  const running = await prisma.timeEntry.findMany({ where: { endedAt: null, startedAt: { lt: new Date(now - 3_600_000) } }, select: { id: true, taskId: true, startedAt: true, user: { select: { workScheduleId: true } } } });
+  if (!running.length) return;
+  const book = await loadSchedules();
+  for (const e of running) {
+    const s = scheduleOf(book, e.user.workScheduleId);
+    // before 6 in the morning it still belongs to the day before
+    const key = localDateKey(new Date(e.startedAt.getTime() - 6 * 3_600_000), s.timezone);
+    if (now < openDayCap(s, key).getTime()) continue;
+    const shiftEnd = zonedToUtc(key, s.endMin, s.timezone).getTime();
+    const endedAt = new Date(shiftEnd > e.startedAt.getTime() ? shiftEnd : e.startedAt.getTime() + 3_600_000);
+    await prisma.$transaction(async (tx) => {
+      const hit = await tx.timeEntry.updateMany({ where: { id: e.id, endedAt: null }, data: { endedAt, durationSec: Math.floor((endedAt.getTime() - e.startedAt.getTime()) / 1000) } });
+      r.timersClosed += hit.count;
+      await syncActualHours(tx, [e.taskId]);
+    });
+  }
+}
+
 /** Recurring tasks: every due occurrence becomes a task (duplicate-proof, see taskRecurrence.ts). */
 async function recurringStep(r: MaintenanceResult): Promise<void> {
   r.recurringTasksCreated += await generateRecurringTasks();
@@ -207,12 +254,12 @@ async function assistantStep(): Promise<void> {
 }
 
 export async function runMaintenance(): Promise<MaintenanceResult> {
-  const r: MaintenanceResult = { contractsExpiring: 0, contractsExpired: 0, invoicesOverdue: 0, taskReminders: 0, tasksNotReceived: 0, attendanceDaysClosed: 0, recurringTasksCreated: 0, automationsRun: 0, metaClientsSynced: 0, shopifyStoresSynced: 0, leadFollowUpsSent: 0, leadsDeferred: 0, leadOfferReminders: 0, leadMeetingReminders: 0, leadAudienceUploaded: 0 };
+  const r: MaintenanceResult = { contractsExpiring: 0, contractsExpired: 0, invoicesOverdue: 0, taskReminders: 0, tasksNotReceived: 0, attendanceDaysClosed: 0, checkoutReminders: 0, timersClosed: 0, recurringTasksCreated: 0, automationsRun: 0, metaClientsSynced: 0, shopifyStoresSynced: 0, leadFollowUpsSent: 0, leadsDeferred: 0, leadOfferReminders: 0, leadMeetingReminders: 0, leadAudienceUploaded: 0 };
   if (running) return r;
   running = true;
   try {
     // each step is isolated: one failing step never stops the others, and nothing sensitive is logged
-    for (const [name, step] of [['contracts', contractStep], ['invoices', invoiceStep], ['tasks', taskStep], ['notReceived', notReceivedStep], ['attendance', attendanceStep], ['recurring', recurringStep], ['automations', automationStep], ['meta', metaStep], ['shopify', shopifyStep], ['capacity', capacityStep], ['leads', leadsStep], ['assistant', assistantStep]] as const) {
+    for (const [name, step] of [['contracts', contractStep], ['invoices', invoiceStep], ['tasks', taskStep], ['notReceived', notReceivedStep], ['attendance', attendanceStep], ['checkout', checkoutStep], ['timers', forgottenTimerStep], ['recurring', recurringStep], ['automations', automationStep], ['meta', metaStep], ['shopify', shopifyStep], ['capacity', capacityStep], ['leads', leadsStep], ['assistant', assistantStep]] as const) {
       try {
         await step(r);
       } catch (err) {

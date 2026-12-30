@@ -2,6 +2,7 @@
 //
 // This is a CAPACITY indicator (how much planned work sits on a person compared with their weekly hours), NOT a
 // performance score: people are listed alphabetically and never ranked by productivity.
+import { piecesOf } from '../services/taskPieces';
 import { isPastDue } from '../services/taskDue';
 import { Router, type Request } from 'express';
 import type { Prisma } from '@prisma/client';
@@ -84,12 +85,12 @@ workloadRouter.get(
       // open tasks the caller may see. A colleague's task the caller has no access to is not counted (no leaking of hidden work).
       prisma.task.findMany({
         where: and<Prisma.TaskWhereInput>(workFilter, anyOf, { status: { not: 'DONE' } }),
-        select: { ...assigneeSelect, dueDate: true, dueTime: true, estimatedHours: true, actualHours: true },
+        select: { ...assigneeSelect, dueDate: true, dueTime: true, estimatedHours: true, actualHours: true, units: true },
         take: TASK_CAP,
       }),
       prisma.task.findMany({
         where: and<Prisma.TaskWhereInput>(workFilter, anyOf, { status: 'DONE', completedAt: { gte: w.from, lte: w.to } }),
-        select: { ...assigneeSelect, actualHours: true },
+        select: { ...assigneeSelect, actualHours: true, units: true },
         take: TASK_CAP,
       }),
       prisma.project.groupBy({
@@ -118,17 +119,18 @@ workloadRouter.get(
       // a shared task counts for every assignee; its remaining estimate is split evenly between them
       const people = assigneeIdsOf(t);
       const share = people.length > 0 ? 1 / people.length : 1;
+      const n = piecesOf(t); // 2 videos in one task = 2 tasks
       for (const key of people.filter((p) => ids.includes(p))) {
         const a = acc.get(key) ?? blank();
-        a.open += 1;
+        a.open += n;
         if (t.dueDate) {
-          if (isPastDue(t)) a.overdue += 1;
-          if (t.dueDate >= w.today && t.dueDate < tomorrow) a.dueToday += 1;
-          if (t.dueDate >= w.from && t.dueDate <= w.to) a.dueInWindow += 1;
+          if (isPastDue(t)) a.overdue += n;
+          if (t.dueDate >= w.today && t.dueDate < tomorrow) a.dueToday += n;
+          if (t.dueDate >= w.from && t.dueDate <= w.to) a.dueInWindow += n;
           // Planned hours = REMAINING estimate (estimatedHours - hours already logged, never below 0) of open tasks that are
           // due in the window or are overdue carry-over (due before it). Tasks without a due date are unscheduled: counted as open only.
           if (t.dueDate <= w.to) {
-            if (t.estimatedHours === null) a.unestimated += 1;
+            if (t.estimatedHours === null) a.unestimated += n;
             else a.plannedHours += Math.max(0, t.estimatedHours - (t.actualHours ?? 0)) * share;
           }
         }
@@ -138,7 +140,7 @@ workloadRouter.get(
     for (const t of completed) {
       for (const key of assigneeIdsOf(t).filter((p) => ids.includes(p))) {
         const a = acc.get(key) ?? blank();
-        a.completed += 1;
+        a.completed += piecesOf(t);
         acc.set(key, a);
       }
     }
@@ -212,7 +214,7 @@ workloadRouter.get(
       prisma.task.findMany({
         where: and<Prisma.TaskWhereInput>(taskWhere(scope), anyOf, { archivedAt: null, status: { not: 'DONE' }, dueDate: { lt: dayAfter } }),
         select: {
-          id: true, title: true, status: true, dueDate: true, dueTime: true, estimatedHours: true, actualHours: true,
+          id: true, title: true, status: true, dueDate: true, dueTime: true, estimatedHours: true, actualHours: true, units: true,
           assignedToId: true, assignees: { select: { userId: true } }, client: { select: { id: true, companyName: true } },
         },
         orderBy: [{ dueDate: 'asc' }, { dueTime: 'asc' }],
@@ -224,7 +226,7 @@ workloadRouter.get(
     const holidayOn = new Map(holidays.map((h) => [isoDay(h.date), h.name]));
     const perWeek = await defaultWorkDaysPerWeek();
 
-    type TaskRow = { id: string; title: string; status: string; dueDate: string | null; dueTime: string | null; hours: number | null; overdue: boolean; client: { id: string; companyName: string } | null };
+    type TaskRow = { id: string; title: string; status: string; dueDate: string | null; dueTime: string | null; hours: number | null; units: number; overdue: boolean; client: { id: string; companyName: string } | null };
     type Day = { date: string; state: DayState; off: 'WEEKEND' | 'HOLIDAY' | 'LEAVE' | null; capacityHours: number; hours: number; freeHours: number; tasks: number; noEstimate: number; overdue: number; items: TaskRow[] };
     const blankDay = (date: string): Day => ({ date, state: 'FREE', off: null, capacityHours: 0, hours: 0, freeHours: 0, tasks: 0, noEstimate: 0, overdue: 0, items: [] });
     const days = new Map(ids.map((id) => [id, { today: blankDay(todayKey), tomorrow: blankDay(tomorrowKey) }]));
@@ -238,11 +240,11 @@ workloadRouter.get(
       const left = t.estimatedHours === null ? null : Math.max(0, t.estimatedHours - (t.actualHours ?? 0)) * share;
       for (const p of people) {
         const d = days.get(p)![which];
-        d.tasks += 1;
-        if (overdue) d.overdue += 1;
-        if (left === null) d.noEstimate += 1;
+        d.tasks += piecesOf(t);
+        if (overdue) d.overdue += piecesOf(t);
+        if (left === null) d.noEstimate += piecesOf(t);
         else d.hours += left;
-        if (d.items.length < 15) d.items.push({ id: t.id, title: t.title, status: t.status, dueDate: isoDay(t.dueDate), dueTime: t.dueTime, hours: left === null ? null : round2(left), overdue, client: t.client });
+        if (d.items.length < 15) d.items.push({ id: t.id, title: t.title, status: t.status, dueDate: isoDay(t.dueDate), dueTime: t.dueTime, hours: left === null ? null : round2(left), units: piecesOf(t), overdue, client: t.client });
       }
     }
 
@@ -279,7 +281,7 @@ workloadRouter.get(
     const rows = await prisma.task.findMany({
       where: and<Prisma.TaskWhereInput>(taskWhere(scope), assignedTo(userId), { archivedAt: null, status: { not: 'DONE' } }),
       select: {
-        id: true, title: true, status: true, priority: true, dueDate: true, dueTime: true, estimatedHours: true, actualHours: true,
+        id: true, title: true, status: true, priority: true, dueDate: true, dueTime: true, estimatedHours: true, actualHours: true, units: true,
         project: { select: { id: true, name: true } }, client: { select: { id: true, companyName: true } },
       },
       take: 500,

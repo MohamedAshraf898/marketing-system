@@ -3,6 +3,7 @@
  * leads ... Every read goes through the same scope filter and permission as the page that shows it (authz/scope.ts), so nobody
  * learns here what they cannot open there. A topic a person may not see gets a plain "not available to you".
  */
+import { countPieces, piecesOf, sumPieces } from '../taskPieces';
 import type { Prisma } from '@prisma/client';
 import type { JobRole } from '../../../../shared/src/enums';
 import { ACTIVE_PROJECT_STATUSES, ACTIVE_TASK_STATUSES, OPEN_REQUEST_STATUSES, OUTSTANDING_INVOICE_STATUSES } from '../../../../shared/src/enums';
@@ -230,37 +231,37 @@ export async function staffAnswer(question: string, user: AuthUser, scope: Scope
     const base: Prisma.TaskWhereInput = { AND: [taskWhere(scope), { archivedAt: null }, own, whose] };
     const filter: Prisma.TaskWhereInput = done ? { status: 'DONE', completedAt: within(p) } : { status: { in: review ? ['REVIEW'] : blocked ? ['BLOCKED'] : ACTIVE_TASK_STATUSES }, AND: [
       late ? pastDueWhere() : {}, due ? { dueDate: { gte: parseDateOnly(due.from), lte: endOfDayUtc(due.to) } } : {}, urgent ? { priority: { in: ['URGENT', 'HIGH'] } } : {}, nobody ? { assignedToId: null, assignees: { none: {} } } : {}] };
-    const rows = await prisma.task.findMany({ where: { AND: [base, filter] }, orderBy: done ? { completedAt: 'desc' } : [{ dueDate: { sort: 'asc', nulls: 'last' } }], take: 3000, select: { title: true, status: true, dueDate: true, completedAt: true, clientId: true, client: { select: { companyName: true } }, assignedToId: true, assignees: { select: { userId: true } } } });
+    const rows = await prisma.task.findMany({ where: { AND: [base, filter] }, orderBy: done ? { completedAt: 'desc' } : [{ dueDate: { sort: 'asc', nulls: 'last' } }], take: 3000, select: { title: true, units: true, status: true, dueDate: true, completedAt: true, clientId: true, client: { select: { companyName: true } }, assignedToId: true, assignees: { select: { userId: true } } } });
     const owners = (t: (typeof rows)[number]) => [...new Set([t.assignedToId, ...t.assignees.map((a) => a.userId)].filter((x): x is string => !!x))];
     const kind = done ? L(`المهام المنجزة ${p === week ? 'هذا الأسبوع' : single ? when : `في ${when}`}`, `Tasks finished ${p === week ? 'this week' : inWhen}`)
       : late ? L('المهام المتأخرة', 'Overdue tasks') : review ? L('المهام قيد المراجعة', 'Tasks in review') : blocked ? L('المهام المعلّقة', 'Tasks on hold') : nobody ? L('المهام بدون مسؤول', 'Tasks without an owner') : urgent ? L('المهام العاجلة والمهمة', 'Urgent and high-priority tasks')
         : due ? L(`المهام المطلوبة ${span(due)}`, `Tasks due ${span(due)}`) : L('المهام المفتوحة', 'Open tasks');
     const link = to(me ? '/my-tasks' : '/tasks', 'افتح المهام', 'Open tasks');
-    const title = `${kind}${me ? L(' عندك', ' of yours') : forWho}: ${rows.length}.`;
+    const title = `${kind}${me ? L(' عندك', ' of yours') : forWho}: ${sumPieces(rows)}.`;
     // a day with nothing due can still have late work behind it
-    const overdue = !late && !done && !review && !blocked && !nobody ? await prisma.task.count({ where: { AND: [base, { status: { in: ACTIVE_TASK_STATUSES } }, pastDueWhere()] } }) : 0;
+    const overdue = !late && !done && !review && !blocked && !nobody ? await countPieces({ AND: [base, { status: { in: ACTIVE_TASK_STATUSES } }, pastDueWhere()] }) : 0;
     const lateLine = overdue ? L(`المتأخر منها حتى الآن: ${overdue}.`, `Overdue right now: ${overdue}.`) : '';
     if (!rows.length) return reply([title, lateLine], { ...link, suggestions: suggest(overdue > 0 && L(me ? 'مهامي المتأخرة' : 'المهام المتأخرة', me ? 'My overdue tasks' : 'Overdue tasks')) });
     if (u.by && !u.personId) {
       const count = new Map<string, number>();
-      for (const t of rows) for (const k of u.by === 'person' ? owners(t).length ? owners(t) : [''] : [t.clientId ?? '']) count.set(k, (count.get(k) ?? 0) + 1);
+      for (const t of rows) for (const k of u.by === 'person' ? owners(t).length ? owners(t) : [''] : [t.clientId ?? '']) count.set(k, (count.get(k) ?? 0) + piecesOf(t));
       const few = q.worst || /اقل|least|fewest/.test(text);
       const list = [...count].map(([id, n]) => ({ name: id ? (u.by === 'person' ? nameOf.get(id) : companyOf.get(id)) ?? L('غير ظاهر', 'Hidden') : u.by === 'person' ? L('بدون مسؤول', 'No owner') : L('بدون عميل', 'No client'), id, n })).sort((a, b) => (few ? a.n - b.n : b.n - a.n));
       const first = list.find((x) => x.id) ?? list[0];
       return reply([title, L(`${few ? 'الأقل' : 'الأكثر'}: ${first.name} (${first.n}).`, `${few ? 'Fewest' : 'Most'}: ${first.name} (${first.n}).`)], { ...table([u.by === 'person' ? L('الاسم', 'Name') : L('العميل', 'Client'), L('عدد المهام', 'Tasks')], list.map((x) => [x.name, String(x.n)])), ...link });
     }
     return reply([title, due && lateLine, rest(rows.length)], { ...table([L('المهمة', 'Task'), done ? L('انتهت', 'Finished') : L('الموعد', 'Due'), ...(person ? [] : [L('المسؤول', 'Owner')]), ...(client ? [] : [L('العميل', 'Client')]), ...(done ? [] : [L('الحالة', 'Status')])],
-      rows.map((t) => [cut(t.title, 60), date(done ? t.completedAt : t.dueDate), ...(person ? [] : [owners(t).map((o) => nameOf.get(o) ?? '').filter(Boolean).join(' + ') || '—']), ...(client ? [] : [t.client?.companyName ?? '—']), ...(done ? [] : [label('task', t.status)])])), ...link, suggestions: suggest(!late && overdue > 0 && L(me ? 'مهامي المتأخرة' : 'المهام المتأخرة', me ? 'My overdue tasks' : 'Overdue tasks'), !person && L('المهام المتأخرة لكل موظف', 'Overdue tasks per person')) });
+      rows.map((t) => [`${cut(t.title, 60)}${piecesOf(t) > 1 ? ` ×${piecesOf(t)}` : ''}`, date(done ? t.completedAt : t.dueDate), ...(person ? [] : [owners(t).map((o) => nameOf.get(o) ?? '').filter(Boolean).join(' + ') || '—']), ...(client ? [] : [t.client?.companyName ?? '—']), ...(done ? [] : [label('task', t.status)])])), ...link, suggestions: suggest(!late && overdue > 0 && L(me ? 'مهامي المتأخرة' : 'المهام المتأخرة', me ? 'My overdue tasks' : 'Overdue tasks'), !person && L('المهام المتأخرة لكل موظف', 'Overdue tasks per person')) });
   }
 
   async function workload(): Promise<Reply> {
     const members = (await visibleMembers(scope)).filter((m) => m.role === 'TEAM' && nameOf.has(m.id) && (!pid || m.id === pid));
-    const rows = await prisma.task.findMany({ where: { AND: [taskWhere(scope), { archivedAt: null, status: { in: ACTIVE_TASK_STATUSES } }, own] }, take: 5000, select: { id: true, dueDate: true, estimatedHours: true, assignedToId: true, assignees: { select: { userId: true } } } });
+    const rows = await prisma.task.findMany({ where: { AND: [taskWhere(scope), { archivedAt: null, status: { in: ACTIVE_TASK_STATUSES } }, own] }, take: 5000, select: { id: true, units: true, dueDate: true, estimatedHours: true, assignedToId: true, assignees: { select: { userId: true } } } });
     const lateIds = new Set((await prisma.task.findMany({ where: { AND: [{ id: { in: rows.map((r) => r.id) } }, pastDueWhere()] }, select: { id: true } })).map((t) => t.id));
     const soon = plus(today, 7);
     const list = members.map((m) => {
       const mine = rows.filter((t) => t.assignedToId === m.id || t.assignees.some((a) => a.userId === m.id));
-      return { name: m.name, open: mine.length, late: mine.filter((t) => lateIds.has(t.id)).length, week: mine.filter((t) => t.dueDate && dayKey(t.dueDate) >= today && dayKey(t.dueDate) <= soon).length };
+      return { name: m.name, open: sumPieces(mine), late: sumPieces(mine.filter((t) => lateIds.has(t.id))), week: sumPieces(mine.filter((t) => t.dueDate && dayKey(t.dueDate) >= today && dayKey(t.dueDate) <= soon)) };
     });
     if (!list.length) return reply([L('لا يوجد أعضاء فريق ظاهرون لك هنا.', 'There are no team members you can see here.')]);
     const free = /فاضي|(is|are) free|وقت|اقل|اديله|ياخد|capacity|more work|least/.test(text);
@@ -420,18 +421,18 @@ export async function staffAnswer(question: string, user: AuthUser, scope: Scope
     const whose = { client: { select: { companyName: true } } } as const;
     const open: Prisma.TaskWhereInput = { AND: [taskWhere(scope), own, { archivedAt: null, status: { in: ACTIVE_TASK_STATUSES } }] };
     const [tk, de, co, rq, openTasks, late, ads] = await Promise.all([
-      has('tasks.view') ? prisma.task.findMany({ where: { AND: [taskWhere(scope), own, { archivedAt: null, status: 'DONE', completedAt: within(p) }] }, orderBy: { completedAt: 'desc' }, take: 3000, select: { title: true, completedAt: true, assignedTo: { select: { name: true } }, ...whose } }) : [],
+      has('tasks.view') ? prisma.task.findMany({ where: { AND: [taskWhere(scope), own, { archivedAt: null, status: 'DONE', completedAt: within(p) }] }, orderBy: { completedAt: 'desc' }, take: 3000, select: { title: true, units: true, completedAt: true, assignedTo: { select: { name: true } }, ...whose } }) : [],
       prisma.deliverable.findMany({ where: { AND: [deliverableWhere(scope), own, { submittedAt: within(p) }] }, orderBy: { submittedAt: 'desc' }, take: 1000, select: { name: true, submittedAt: true, createdBy: { select: { name: true } }, ...whose } }),
       has('content.view') ? prisma.contentItem.findMany({ where: { AND: [contentWhere(scope), own, { status: 'PUBLISHED', publishDate: { gte: parseDateOnly(p.from), lte: endOfDayUtc(p.to) } }] }, orderBy: { publishDate: 'desc' }, take: 1000, select: { title: true, publishDate: true, ...whose } }) : [],
       prisma.request.findMany({ where: { AND: [requestWhere(scope), own, { status: 'COMPLETED', completedAt: within(p) }] }, orderBy: { completedAt: 'desc' }, take: 1000, select: { title: true, completedAt: true, assignedTo: { select: { name: true } }, ...whose } }),
-      has('tasks.view') ? prisma.task.count({ where: open }) : 0, has('tasks.view') ? prisma.task.count({ where: { AND: [open, pastDueWhere()] } }) : 0,
+      has('tasks.view') ? countPieces(open) : 0, has('tasks.view') ? countPieces({ AND: [open, pastDueWhere()] }) : 0,
       u.clientId && has('reports.view') ? prisma.report.aggregate({ where: { AND: [reportWhere(scope), own, { date: within(p) }] }, _sum: { spend: true, conversionValue: true, conversions: true } }) : null,
     ]);
     const done = [
-      ...de.map((x) => ({ type: L('عمل أُرسل', 'Sent work'), name: x.name, at: x.submittedAt, by: x.createdBy?.name, of: x.client.companyName, k: 1 })), ...tk.map((x) => ({ type: L('مهمة', 'Task'), name: x.title, at: x.completedAt, by: x.assignedTo?.name, of: x.client?.companyName ?? L('بدون عميل', 'No client'), k: 0 })),
+      ...de.map((x) => ({ type: L('عمل أُرسل', 'Sent work'), name: x.name, at: x.submittedAt, by: x.createdBy?.name, of: x.client.companyName, k: 1 })), ...tk.map((x) => ({ type: L('مهمة', 'Task'), name: `${x.title}${piecesOf(x) > 1 ? ` ×${piecesOf(x)}` : ''}`, at: x.completedAt, by: x.assignedTo?.name, of: x.client?.companyName ?? L('بدون عميل', 'No client'), k: 0, pieces: piecesOf(x) })),
       ...co.map((x) => ({ type: L('منشور', 'Post'), name: x.title, at: x.publishDate, by: undefined, of: x.client.companyName, k: 2 })), ...rq.map((x) => ({ type: L('طلب', 'Request'), name: x.title, at: x.completedAt, by: x.assignedTo?.name, of: x.client.companyName, k: 3 })),
     ].sort((a, b) => +(b.at ?? 0) - +(a.at ?? 0));
-    const counts = [has('tasks.view') && L(`مهام منجزة ${tk.length}`, `${tk.length} tasks finished`), L(`أعمال أُرسلت للعميل ${de.length}`, `${de.length} items sent to the client`), has('content.view') && L(`منشورات نُشرت ${co.length}`, `${co.length} posts published`), L(`طلبات اكتملت ${rq.length}`, `${rq.length} requests completed`)].filter(Boolean).join(L('، ', ', '));
+    const counts = [has('tasks.view') && L(`مهام منجزة ${sumPieces(tk)}`, `${sumPieces(tk)} tasks finished`), L(`أعمال أُرسلت للعميل ${de.length}`, `${de.length} items sent to the client`), has('content.view') && L(`منشورات نُشرت ${co.length}`, `${co.length} posts published`), L(`طلبات اكتملت ${rq.length}`, `${rq.length} requests completed`)].filter(Boolean).join(L('، ', ', '));
     const text = [L(`تقرير ما تم${forWho} ${title}:`, `Work done${forWho} ${title}:`), `${counts}.`];
     if (ads?._sum.spend) {
       const cur = (await prisma.metaLink.findUnique({ where: { clientId: u.clientId! }, select: { currency: true } }))?.currency || 'AED';
@@ -440,7 +441,7 @@ export async function staffAnswer(question: string, user: AuthUser, scope: Scope
     if (has('tasks.view')) text.push(L(`المتبقي الآن: مهام مفتوحة ${openTasks}، المتأخر منها ${late}.`, `Still open: ${openTasks} tasks, ${late} of them overdue.`));
     if (u.clientId) return reply([...text, rest(done.length)], { ...table([L('البند', 'Item'), L('النوع', 'Type'), L('التاريخ', 'Date'), L('المسؤول', 'By')], done.map((x) => [cut(x.name, 60), x.type, date(x.at), x.by ?? '—'])), ...to(`/clients/${u.clientId}`, 'افتح صفحة العميل', 'Open the client'), suggestions: suggest(L(`المهام المتأخرة لـ${client}`, `Overdue tasks for ${client}`), has('reports.view') && L(`أداء ${client} هذا الشهر`, `${client} results this month`)) });
     const g = new Map<string, number[]>();
-    for (const x of done) { const n = g.get(x.of) ?? [0, 0, 0, 0]; n[x.k]++; g.set(x.of, n); }
+    for (const x of done) { const n = g.get(x.of) ?? [0, 0, 0, 0]; n[x.k] += (x as { pieces?: number }).pieces ?? 1; g.set(x.of, n); }
     const rows = [...g].sort((a, b) => sum(b[1], (x) => x) - sum(a[1], (x) => x));
     return reply([...text, rest(rows.length)], table([L('العميل', 'Client'), L('مهام', 'Tasks'), L('أعمال', 'Sent'), L('منشورات', 'Posts'), L('طلبات', 'Requests')], rows.map(([name, n]) => [name, ...n.map(String)])));
   }
@@ -520,7 +521,7 @@ export async function staffAnswer(question: string, user: AuthUser, scope: Scope
     const month: Period = { from: `${today.slice(0, 8)}01`, to: today };
     const open: Prisma.TaskWhereInput = { AND: [taskWhere(scope), { clientId: id, archivedAt: null, status: { in: ACTIVE_TASK_STATUSES } }] };
     const [openTasks, late, pending, reqs, running, spend, unpaid, contract] = await Promise.all([
-      has('tasks.view') ? prisma.task.count({ where: open }) : null, has('tasks.view') ? prisma.task.count({ where: { AND: [open, pastDueWhere()] } }) : null,
+      has('tasks.view') ? countPieces(open) : null, has('tasks.view') ? countPieces({ AND: [open, pastDueWhere()] }) : null,
       prisma.deliverable.count({ where: { AND: [deliverableWhere(scope), { clientId: id, status: 'PENDING_APPROVAL' }] } }),
       prisma.request.count({ where: { AND: [requestWhere(scope), { clientId: id, status: { in: OPEN_REQUEST_STATUSES } }] } }),
       has('campaigns.view') ? prisma.campaign.count({ where: { AND: [campaignWhere(scope), { clientId: id, status: 'RUNNING' }] } }) : null,
@@ -727,7 +728,7 @@ export async function staffAnswer(question: string, user: AuthUser, scope: Scope
     const base: Prisma.TaskWhereInput = { AND: [taskWhere(scope), { archivedAt: null, status: { in: ACTIVE_TASK_STATUSES } }] };
     const gulf = (d: string) => new Date(parseDateOnly(d).getTime() - 4 * 3_600_000);
     const [late, dueToday, pending, newReq, newLeads, noOwner, calls, overdueInv, leaveWait] = await Promise.all([
-      prisma.task.count({ where: { AND: [base, pastDueWhere()] } }), prisma.task.count({ where: { AND: [base, { dueDate: parseDateOnly(today) }] } }),
+      countPieces({ AND: [base, pastDueWhere()] }), countPieces({ AND: [base, { dueDate: parseDateOnly(today) }] }),
       prisma.deliverable.count({ where: { AND: [deliverableWhere(scope), { status: 'PENDING_APPROVAL' }] } }), prisma.request.count({ where: { AND: [requestWhere(scope), { status: 'NEW' }] } }),
       prisma.lead.count({ where: { createdAt: { gte: gulf(today) } } }), prisma.lead.count({ where: { stage: 'NEW', accountManagerId: null } }),
       prisma.lead.findMany({ where: { meetingAt: { gte: gulf(today), lt: gulf(plus(today, 1)) } }, orderBy: { meetingAt: 'asc' }, select: { brand: true, meetingAt: true } }),

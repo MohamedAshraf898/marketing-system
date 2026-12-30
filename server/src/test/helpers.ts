@@ -82,3 +82,9 @@ export async function buildWorld() {
 }
 
 export type World = Awaited<ReturnType<typeof buildWorld>>;
+
+/** A link to the work, as a comment: a top-level task closes only with proof from the person who did or closes it. */
+export async function proof(agent: Agent, taskId: string): Promise<void> {
+  const res = await agent.post(`/api/tasks/${taskId}/comments`).send({ comment: 'https://drive.example.com/work' });
+  if (res.status !== 201) throw new Error(`proof: ${res.status} ${JSON.stringify(res.body)}`);
+}

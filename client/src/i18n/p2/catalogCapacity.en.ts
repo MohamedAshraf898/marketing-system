@@ -4,7 +4,7 @@ export const catalogCapacityEn = {
 
   'workType.REEL': 'Reel', 'workType.STATIC': 'Static', 'workType.CAROUSEL': 'Carousel', 'workType.SHOPIFY_STORE': 'Shopify store',
   'workType.LANDING_PAGE': 'Landing page', 'workType.PAGE_EDIT': 'Page edit', 'workType.CONTENT_PLAN': 'Content plan', 'workType.FREE_AUDIT': 'Free Audit',
-  'cat.workType': 'Work type', 'cat.reelShort': 'Reel under 1 minute (1 hour)', 'cat.reelLong': 'Reel over 1 minute (2 hours)', 'cat.estimateFromTemplate': 'Estimated time: {h}', 'cat.oneHour': '1 hour', 'cat.twoHours': '2 hours', 'cat.nHours': '{n} hours', 'cat.noWorkType': 'Not set', 'cat.units': 'Pieces', 'cat.unitsHint': 'How many pieces this counts for in capacity (empty = 1).',
+  'cat.workType': 'Work type', 'cat.reelShort': 'Reel under 1 minute (1 hour)', 'cat.reelLong': 'Reel over 1 minute (2 hours)', 'cat.estimateFromTemplate': 'Estimated time: {h}', 'cat.oneHour': '1 hour', 'cat.twoHours': '2 hours', 'cat.nHours': '{n} hours', 'cat.noWorkType': 'Not set', 'cat.units': 'Pieces', 'cat.unitsHint': 'Each piece counts as one task for the person doing it (2 videos = 2).', 'cat.unitsAsk': 'How many pieces? (2 videos = 2)', 'cat.countsAs': 'Tasks counted for the employee: {n}', 'cat.pieceLess': 'One piece less', 'cat.pieceMore': 'One piece more',
   'cat.defaultReviewer': 'Default reviewer', 'cat.noReviewer': 'No reviewer', 'cat.secondReviewer': 'Second reviewer', 'cat.secondReviewerHint': 'Reviews after the first one approves (e.g. content creator first, then the account manager)',
   'cat.addStandard': 'Add the 9 standard templates', 'cat.standardAdded': '{n} standard templates added', 'cat.standardNone': 'All 9 standard templates already exist',
 

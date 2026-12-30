@@ -6,7 +6,7 @@ import { hashPassword } from '../auth/password';
 import { DEFAULT_TEAM_PERMISSIONS } from '../../../shared/src/permissions';
 import { generateRecurringTasks, nextOccurrence } from '../services/taskRecurrence';
 import { runMaintenance } from '../services/maintenance';
-import { PASSWORD, buildWorld, loginAs, tinyPng, type Agent, type World } from './helpers';
+import { PASSWORD, buildWorld, loginAs, tinyPng, type Agent, type World, proof } from './helpers';
 
 let w: World;
 let admin: Agent;
@@ -60,11 +60,11 @@ describe('spaces / folders / lists', () => {
   });
 
   it('a task created in a list inherits the list project + client; a foreign client is refused', async () => {
-    const t = await teamA.post('/api/tasks').send({ title: 'Design post', listId: listA, assignedToId: w.teamA.id, dueDate: '2099-12-31' });
+    const t = await teamA.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Design post', listId: listA, assignedToId: w.teamA.id, dueDate: '2099-12-31' });
     expect(t.status).toBe(201);
     expect(t.body.item).toMatchObject({ listId: listA, projectId: projectA, clientId: w.clientA.id, list: { spaceId: spaceA } });
-    expect((await admin.post('/api/tasks').send({ title: 'x', listId: listA, clientId: w.clientB.id, assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.error.fields.clientId).toBe('invalid_choice');
-    expect((await teamB.post('/api/tasks').send({ title: 'x', listId: listA, assignedToId: w.teamB.id, dueDate: '2099-12-31' })).body.error.fields.listId).toBe('invalid_choice');
+    expect((await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'x', listId: listA, clientId: w.clientB.id, assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.error.fields.clientId).toBe('invalid_choice');
+    expect((await teamB.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'x', listId: listA, assignedToId: w.teamB.id, dueDate: '2099-12-31' })).body.error.fields.listId).toBe('invalid_choice');
     const tree = await teamA.get('/api/spaces/tree');
     const list = tree.body.items.find((s: { id: string }) => s.id === spaceA).folders[0].lists[0];
     expect(list.openTasks).toBe(1);
@@ -79,7 +79,7 @@ describe('spaces / folders / lists', () => {
     });
     expect(res.status).toBe(200);
     const review = res.body.items.find((s: { name: string }) => s.name === 'Client review');
-    const t = (await admin.post('/api/tasks').send({ title: 'Custom flow', listId: listA, assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.item;
+    const t = (await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Custom flow', listId: listA, assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.item;
     expect(t.customStatus.name).toBe('Backlog');
     const moved = await admin.post(`/api/tasks/${t.id}/move`).send({ customStatusId: review.id });
     expect(moved.body.item).toMatchObject({ status: 'REVIEW', customStatusId: review.id });
@@ -90,7 +90,7 @@ describe('spaces / folders / lists', () => {
 
   it('deleting a list keeps its tasks (they just leave the list)', async () => {
     const tmp = (await lead.post(`/api/spaces/${spaceA}/lists`).send({ name: 'Temp' })).body.item.id;
-    const t = (await admin.post('/api/tasks').send({ title: 'Survivor', listId: tmp, projectId: w.projA.id, assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
+    const t = (await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Survivor', listId: tmp, projectId: w.projA.id, assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
     expect((await teamA.delete(`/api/spaces/lists/${tmp}`)).status).toBe(403);
     expect((await lead.delete(`/api/spaces/lists/${tmp}`)).body).toEqual({ ok: true });
     expect((await prisma.task.findUniqueOrThrow({ where: { id: t } })).listId).toBeNull();
@@ -105,15 +105,15 @@ describe('client visibility', () => {
   let sharedB: string;
 
   beforeAll(async () => {
-    internal = (await admin.post('/api/tasks').send({ title: 'INTERNAL-ONLY-TASK', projectId: w.projA.id, description: 'secret margin', assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
-    shared = (await admin.post('/api/tasks').send({ title: 'Homepage copy', projectId: w.projA.id, visibility: 'CLIENT_VISIBLE', estimatedHours: 7, tags: ['SECRET-TAG'], assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
-    sharedB = (await admin.post('/api/tasks').send({ title: 'Beta shared', projectId: w.projB.id, visibility: 'CLIENT_VISIBLE', assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
+    internal = (await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'INTERNAL-ONLY-TASK', projectId: w.projA.id, description: 'secret margin', assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
+    shared = (await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Homepage copy', projectId: w.projA.id, visibility: 'CLIENT_VISIBLE', estimatedHours: 7, tags: ['SECRET-TAG'], assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
+    sharedB = (await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Beta shared', projectId: w.projB.id, visibility: 'CLIENT_VISIBLE', assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
   });
 
   it('tasks default to INTERNAL; a client-less task cannot be shared', async () => {
     expect((await admin.get(`/api/tasks/${internal}`)).body.item.visibility).toBe('INTERNAL');
     // a task with no client is refused outright now: every task lives under a client + project
-    expect((await admin.post('/api/tasks').send({ title: 'x', visibility: 'CLIENT_VISIBLE', assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.error.fields.projectId).toBe('required');
+    expect((await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'x', visibility: 'CLIENT_VISIBLE', assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.error.fields.projectId).toBe('required');
   });
 
   it('the staff API stays closed to clients', async () => {
@@ -137,7 +137,7 @@ describe('client visibility', () => {
 
   it('a shared task inside an internal-only project stays hidden', async () => {
     const p = (await admin.post('/api/projects').send({ clientId: w.clientA.id, name: 'Internal P', visibleToClient: false })).body.item.id;
-    const t = (await admin.post('/api/tasks').send({ title: 'Hidden by project', projectId: p, visibility: 'CLIENT_VISIBLE', assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
+    const t = (await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Hidden by project', projectId: p, visibility: 'CLIENT_VISIBLE', assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
     expect((await alice.get(`/api/client-tasks/${t}`)).status).toBe(404);
   });
 
@@ -169,14 +169,14 @@ describe('multiple assignees, subtasks and dependencies', () => {
   let parent: string;
 
   it('multiple assignees: all notified, all may work, all are validated', async () => {
-    const res = await admin.post('/api/tasks').send({ title: 'Campaign', projectId: w.projA.id, assigneeIds: [w.teamA.id, leadId], priority: 'HIGH', dueDate: '2099-12-31' });
+    const res = await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Campaign', projectId: w.projA.id, assigneeIds: [w.teamA.id, leadId], priority: 'HIGH', dueDate: '2099-12-31' });
     expect(res.status).toBe(201);
     parent = res.body.item.id;
     expect(res.body.item.assignees.map((a: { id: string }) => a.id).sort()).toEqual([w.teamA.id, leadId].sort());
     expect(await prisma.notification.count({ where: { type: 'TASK_ASSIGNED', entityId: parent } })).toBe(2);
     expect((await teamA.patch(`/api/tasks/${parent}`).send({ status: 'IN_PROGRESS' })).status).toBe(200);
     // only an administrator or task manager may put someone outside the client's team on its task (that adds them to the team)
-    expect((await teamA.post('/api/tasks').send({ title: 'x', projectId: w.projA.id, assigneeIds: [w.teamB.id], dueDate: '2099-12-31' })).body.error.fields.assigneeIds).toBe('invalid_choice');
+    expect((await teamA.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'x', projectId: w.projA.id, assigneeIds: [w.teamB.id], dueDate: '2099-12-31' })).body.error.fields.assigneeIds).toBe('invalid_choice');
     // "mine" includes secondary assignees
     expect(ids((await lead.get('/api/tasks?mine=1&pageSize=100')).body)).toContain(parent);
   });
@@ -188,9 +188,9 @@ describe('multiple assignees, subtasks and dependencies', () => {
     expect((await lead.get(`/api/team-members?clientId=${w.clientA.id}&all=1`)).body.items.map((u: { id: string }) => u.id)).toContain(tech.id);
     expect((await teamA.get(`/api/team-members?clientId=${w.clientA.id}&all=1`)).body.items.map((u: { id: string }) => u.id)).not.toContain(tech.id);
     // a task manager can't use this to reach a client they can't see
-    expect((await lead.post('/api/tasks').send({ title: 'x', projectId: w.projB.id, assigneeIds: [tech.id], dueDate: '2099-12-31' })).status).not.toBe(201);
+    expect((await lead.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'x', projectId: w.projB.id, assigneeIds: [tech.id], dueDate: '2099-12-31' })).status).not.toBe(201);
     expect(await prisma.clientAssignment.count({ where: { userId: tech.id } })).toBe(0);
-    const res = await lead.post('/api/tasks').send({ title: 'Pixel setup', projectId: w.projA.id, assigneeIds: [tech.id], dueDate: '2099-12-31' });
+    const res = await lead.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Pixel setup', projectId: w.projA.id, assigneeIds: [tech.id], dueDate: '2099-12-31' });
     expect(res.status).toBe(201);
     expect(await prisma.clientAssignment.count({ where: { userId: tech.id, clientId: w.clientA.id } })).toBe(1);
     await prisma.taskAssignee.deleteMany({ where: { userId: tech.id } });
@@ -216,16 +216,17 @@ describe('multiple assignees, subtasks and dependencies', () => {
   });
 
   it('dependencies: blocked-by / blocking, no cycles, optional hard block, notification on completion', async () => {
-    const design = (await admin.post('/api/tasks').send({ title: 'Design', projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: '2099-12-31' })).body.item.id;
-    const copy = (await admin.post('/api/tasks').send({ title: 'Copy', projectId: w.projA.id, assigneeIds: [leadId], blockOnDependencies: true, dueDate: '2099-12-31' })).body.item.id;
+    const design = (await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Design', projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: '2099-12-31' })).body.item.id;
+    const copy = (await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Copy', projectId: w.projA.id, assigneeIds: [leadId], blockOnDependencies: true, dueDate: '2099-12-31' })).body.item.id;
     const dep = await admin.post(`/api/tasks/${copy}/dependencies`).send({ taskId: design, type: 'BLOCKED_BY' });
     expect(dep.status).toBe(201);
     expect((await admin.post(`/api/tasks/${design}/dependencies`).send({ taskId: copy, type: 'BLOCKED_BY' })).body.error.code).toBe('DEPENDENCY_EXISTS');
-    const third = (await admin.post('/api/tasks').send({ title: 'Approval', projectId: w.projA.id, assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
+    const third = (await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Approval', projectId: w.projA.id, assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
     await admin.post(`/api/tasks/${third}/dependencies`).send({ taskId: copy, type: 'BLOCKED_BY' });
     expect((await admin.post(`/api/tasks/${design}/dependencies`).send({ taskId: third, type: 'BLOCKED_BY' })).body.error.code).toBe('DEPENDENCY_CYCLE');
     expect((await admin.get(`/api/tasks/${copy}`)).body.item).toMatchObject({ blocked: true });
     expect((await lead.patch(`/api/tasks/${copy}`).send({ status: 'IN_PROGRESS' })).body.error.code).toBe('TASK_BLOCKED');
+    await proof(teamA, design);
     await teamA.patch(`/api/tasks/${design}`).send({ status: 'DONE' });
     expect(await prisma.notification.count({ where: { userId: leadId, type: 'TASK_DEPENDENCY_DONE', entityId: copy } })).toBe(1);
     expect((await lead.patch(`/api/tasks/${copy}`).send({ status: 'IN_PROGRESS' })).status).toBe(200);
@@ -241,7 +242,7 @@ describe('multiple assignees, subtasks and dependencies', () => {
     const p = await prisma.auditLog.findFirstOrThrow({ where: { action: 'TASK_PRIORITY_CHANGED', entityId: parent } });
     expect(JSON.parse(p.metadata!)).toMatchObject({ from: 'HIGH', to: 'URGENT' });
     const d = await prisma.auditLog.findFirstOrThrow({ where: { action: 'TASK_DUE_DATE_CHANGED', entityId: parent } });
-    expect(JSON.parse(d.metadata!)).toMatchObject({ from: '2099-12-31', to: day(3) }); // a due date is required on create
+    expect(JSON.parse(d.metadata!)).toMatchObject({ from: '2099-12-31 18:00', to: `${day(3)} 18:00` }); // a due date is required on create
     const act = await teamA.get(`/api/tasks/${parent}/activity`);
     expect(act.body.items.map((r: { action: string }) => r.action)).toEqual(expect.arrayContaining(['TASK_CREATED', 'TASK_PRIORITY_CHANGED', 'TASK_STATUS_CHANGED']));
     expect((await admin.patch(`/api/tasks/${parent}`).send({ dueDate: day(0), startDate: day(5) })).body.error.fields.dueDate).toBe('end_before_start');
@@ -252,12 +253,12 @@ describe('multiple assignees, subtasks and dependencies', () => {
 
 describe('comments: mentions, attachments, edit / delete', () => {
   let t: string;
-  beforeAll(async () => { t = (await admin.post('/api/tasks').send({ title: 'Discussed', projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: '2099-12-31' })).body.item.id; });
+  beforeAll(async () => { t = (await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Discussed', projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: '2099-12-31' })).body.item.id; });
 
   it('mentions reach any staff member; one outside the client\'s team may then see this task only', async () => {
     expect((await teamA.post(`/api/tasks/${t}/comments`).send({ comment: '@Alice', mentionIds: [w.userA.id] })).status).toBe(400); // a client user
     expect((await teamA.post(`/api/tasks/${t}/comments`).send({ comment: '@x', mentionIds: ['doesnotexist123'] })).status).toBe(400);
-    const other = (await admin.post('/api/tasks').send({ title: 'Not shared', projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: '2099-12-31' })).body.item.id;
+    const other = (await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Not shared', projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: '2099-12-31' })).body.item.id;
     expect((await teamB.get(`/api/tasks/${t}`)).status).toBe(404);
     const b = await teamA.post(`/api/tasks/${t}/comments`).send({ comment: '@Team B look', mentionIds: [w.teamB.id] });
     expect(b.status).toBe(201);
@@ -281,7 +282,7 @@ describe('comments: mentions, attachments, edit / delete', () => {
 
   it('attachments must be files of this task', async () => {
     const f = (await admin.post('/api/files').field('taskId', t).attach('file', tinyPng(), 'shot.png')).body.item.id;
-    const other = (await admin.post('/api/tasks').send({ title: 'Other', projectId: w.projA.id, assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
+    const other = (await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Other', projectId: w.projA.id, assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
     const g = (await admin.post('/api/files').field('taskId', other).attach('file', tinyPng(), 'x.png')).body.item.id;
     expect((await teamA.post(`/api/tasks/${t}/comments`).send({ comment: 'see', attachmentIds: [g] })).body.error.fields.attachmentIds).toBe('invalid_choice');
     const ok = await teamA.post(`/api/tasks/${t}/comments`).send({ comment: 'see attached', attachmentIds: [f] });
@@ -303,8 +304,8 @@ describe('comments: mentions, attachments, edit / delete', () => {
 
 describe('views, my tasks, team tasks, search, bulk', () => {
   it('my-overview counts the caller only', async () => {
-    const mine = (await admin.post('/api/tasks').send({ title: 'Due today', projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: day(0) })).body.item.id;
-    await admin.post('/api/tasks').send({ title: 'Late one', projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: day(-2) });
+    const mine = (await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Due today', projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: day(0) })).body.item.id;
+    await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Late one', projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: day(-2) });
     const res = await teamA.get('/api/tasks/my-overview');
     expect(res.status).toBe(200);
     expect(res.body.counts.dueToday).toBeGreaterThanOrEqual(1);
@@ -325,7 +326,7 @@ describe('views, my tasks, team tasks, search, bulk', () => {
   });
 
   it('search covers assignee, client, project and tags', async () => {
-    await admin.post('/api/tasks').send({ title: 'Plain title', projectId: w.projA.id, tags: ['Q4-Launch'], assigneeIds: [leadId], dueDate: '2099-12-31' });
+    await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Plain title', projectId: w.projA.id, tags: ['Q4-Launch'], assigneeIds: [leadId], dueDate: '2099-12-31' });
     expect((await admin.get('/api/tasks?q=q4-launch')).body.items.map((t: { title: string }) => t.title)).toContain('Plain title');
     expect((await admin.get('/api/tasks?q=Lead&pageSize=100')).body.items.map((t: { title: string }) => t.title)).toContain('Plain title');
     expect((await teamB.get('/api/tasks?q=Q4-Launch')).body.items).toHaveLength(0);
@@ -344,9 +345,9 @@ describe('views, my tasks, team tasks, search, bulk', () => {
   });
 
   it('bulk actions authorise every task separately', async () => {
-    const mineA = (await teamA.post('/api/tasks').send({ title: 'Bulk mine', projectId: w.projA.id, assignedToId: w.teamA.id, dueDate: '2099-12-31' })).body.item.id;
-    const notMine = (await admin.post('/api/tasks').send({ title: 'Bulk other', projectId: w.projA.id, assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
-    const foreign = (await admin.post('/api/tasks').send({ title: 'Bulk B', projectId: w.projB.id, assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
+    const mineA = (await teamA.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Bulk mine', projectId: w.projA.id, assignedToId: w.teamA.id, dueDate: '2099-12-31' })).body.item.id;
+    const notMine = (await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Bulk other', projectId: w.projA.id, assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
+    const foreign = (await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Bulk B', projectId: w.projB.id, assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
     const res = await teamA.post('/api/tasks/bulk').send({ ids: [mineA, notMine, foreign], action: 'priority', priority: 'URGENT' });
     expect(res.body.updated).toBe(1);
     expect(res.body.skipped.map((s: { reason: string }) => s.reason).sort()).toEqual(['FORBIDDEN', 'NOT_FOUND']);
@@ -360,11 +361,12 @@ describe('views, my tasks, team tasks, search, bulk', () => {
   });
 
   it('kanban / list ordering is persisted server-side', async () => {
-    const mk = async (title: string) => (await admin.post('/api/tasks').send({ title, projectId: w.projA.id, status: 'REVIEW', assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
+    const mk = async (title: string) => (await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title, projectId: w.projA.id, status: 'REVIEW', assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
     const [a, b, c] = [await mk('Ord A'), await mk('Ord B'), await mk('Ord C')];
     await admin.post(`/api/tasks/${c}/move`).send({ afterId: a, beforeId: b, status: 'REVIEW' });
     const rows = (await admin.get('/api/tasks?status=REVIEW&sort=position&pageSize=100')).body.items.map((t: { id: string }) => t.id).filter((id: string) => [a, b, c].includes(id));
     expect(rows).toEqual([a, c, b]);
+    await proof(admin, a);
     await admin.post(`/api/tasks/${a}/move`).send({ status: 'DONE' });
     expect(await prisma.auditLog.count({ where: { action: 'TASK_STATUS_CHANGED', entityId: a } })).toBe(1);
   });
@@ -401,7 +403,7 @@ describe('templates / recurring / automations', () => {
   });
 
   it('a recurring task generates each occurrence exactly once', async () => {
-    const t = (await admin.post('/api/tasks').send({ title: 'Daily standup notes', projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: day(-3) })).body.item.id;
+    const t = (await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Daily standup notes', projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: day(-3) })).body.item.id;
     const r = await admin.put(`/api/tasks/${t}/recurrence`).send({ frequency: 'DAILY', interval: 1 });
     expect(r.body.item.recurring).toBe(true);
     expect((await teamB.put(`/api/tasks/${t}/recurrence`).send({ frequency: 'DAILY' })).status).toBe(404);
@@ -423,7 +425,8 @@ describe('templates / recurring / automations', () => {
     expect((await lead.post('/api/task-automations').send({ ...rule, action: 'NOTIFY_USER', config: {} })).body.error.fields['config.userId']).toBe('required');
     const created = await lead.post('/api/task-automations').send(rule);
     expect(created.status).toBe(201);
-    const t = (await admin.post('/api/tasks').send({ title: 'Design banner', projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: '2099-12-31' })).body.item.id;
+    const t = (await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Design banner', projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: '2099-12-31' })).body.item.id;
+    await proof(teamA, t);
     await teamA.patch(`/api/tasks/${t}`).send({ status: 'DONE' });
     const follow = await prisma.task.findFirst({ where: { title: 'Publish: Design banner' }, include: { assignees: true } });
     expect(follow).toBeTruthy();
@@ -435,13 +438,13 @@ describe('templates / recurring / automations', () => {
 
   it('overdue rules run once per task via maintenance; REVIEW notifies the reviewer', async () => {
     await lead.post('/api/task-automations').send({ name: 'Escalate overdue', trigger: 'TASK_OVERDUE', action: 'SET_PRIORITY', config: { priority: 'URGENT' } });
-    const late = (await admin.post('/api/tasks').send({ title: 'Very late', projectId: w.projA.id, dueDate: day(-5), priority: 'LOW', assignedToId: w.admin.id })).body.item.id;
+    const late = (await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Very late', projectId: w.projA.id, dueDate: day(-5), priority: 'LOW', assignedToId: w.admin.id })).body.item.id;
     await runMaintenance();
     expect((await prisma.task.findUniqueOrThrow({ where: { id: late } })).priority).toBe('URGENT');
     await prisma.task.update({ where: { id: late }, data: { priority: 'LOW' } });
     await runMaintenance();
     expect((await prisma.task.findUniqueOrThrow({ where: { id: late } })).priority).toBe('LOW'); // not re-run
-    const r = (await admin.post('/api/tasks').send({ title: 'Needs review', projectId: w.projA.id, assigneeIds: [w.teamA.id], reviewerId: leadId, dueDate: '2099-12-31' })).body.item.id;
+    const r = (await admin.post('/api/tasks').send({ dueTime: '18:00', title: 'Needs review', projectId: w.projA.id, assigneeIds: [w.teamA.id], reviewerId: leadId, dueDate: '2099-12-31' })).body.item.id;
     await teamA.patch(`/api/tasks/${r}`).send({ status: 'REVIEW' });
     expect(await prisma.notification.count({ where: { userId: leadId, type: 'TASK_REVIEW', entityId: r } })).toBe(1);
   });
@@ -456,7 +459,7 @@ describe('two reviewers, in order', () => {
   });
 
   it('the first reviewer approves, then it waits for the second; sending it back starts over', async () => {
-    const r = (await admin.post('/api/tasks').send({ title: 'Design post', projectId: w.projA.id, assigneeIds: [w.teamA.id], reviewerId: leadId, reviewer2Id: w.admin.id, dueDate: '2099-12-31' })).body.item;
+    const r = (await admin.post('/api/tasks').send({ dueTime: '18:00', title: 'Design post', projectId: w.projA.id, assigneeIds: [w.teamA.id], reviewerId: leadId, reviewer2Id: w.admin.id, dueDate: '2099-12-31' })).body.item;
     expect(r).toMatchObject({ reviewerId: leadId, reviewer2Id: w.admin.id, reviewStep: 1, reviewer2: { id: w.admin.id } });
     const reviews = (userId: string) => prisma.notification.count({ where: { userId, type: 'TASK_REVIEW', entityId: r.id } });
 
@@ -464,6 +467,7 @@ describe('two reviewers, in order', () => {
     expect(await reviews(leadId)).toBe(1);
     expect(await reviews(w.admin.id)).toBe(0);
 
+    await proof(teamA, r.id);
     // first reviewer approves: still in review, now with the second one
     const passed = (await lead.patch(`/api/tasks/${r.id}`).send({ status: 'DONE' })).body.item;
     expect(passed).toMatchObject({ status: 'REVIEW', reviewStep: 2 });
@@ -483,15 +487,16 @@ describe('two reviewers, in order', () => {
   });
 
   it('the second reviewer approving at step 1 finishes it straight away', async () => {
-    const r = (await admin.post('/api/tasks').send({ title: 'Quick ok', projectId: w.projA.id, assigneeIds: [w.teamA.id], reviewerId: leadId, reviewer2Id: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
+    const r = (await admin.post('/api/tasks').send({ dueTime: '18:00', title: 'Quick ok', projectId: w.projA.id, assigneeIds: [w.teamA.id], reviewerId: leadId, reviewer2Id: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
     await teamA.patch(`/api/tasks/${r}`).send({ status: 'REVIEW' });
+    await proof(teamA, r);
     expect((await admin.patch(`/api/tasks/${r}`).send({ status: 'DONE' })).body.item.status).toBe('DONE');
   });
 });
 
 describe('moving a task to the right client / project', () => {
   it('a task filed under the wrong client moves, with its subtasks, attachments and history', async () => {
-    const t = (await admin.post('/api/tasks').send({ title: 'Filed wrong', projectId: w.projA.id, assigneeIds: [w.teamA.id], deliverableId: w.delA.id, dueDate: '2099-12-31' })).body.item.id;
+    const t = (await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Filed wrong', projectId: w.projA.id, assigneeIds: [w.teamA.id], deliverableId: w.delA.id, dueDate: '2099-12-31' })).body.item.id;
     const sub = (await admin.post('/api/tasks').send({ title: 'Wrong child', parentId: t })).body.item.id;
     const file = await prisma.file.create({ data: { fileName: 'a.png', filePath: 'a.png', fileType: 'image/png', size: 1, clientId: w.clientA.id, projectId: w.projA.id, taskId: t, version: 1, visibleToClient: false, uploadedById: w.admin.id } });
 
@@ -514,7 +519,7 @@ describe('moving a task to the right client / project', () => {
 
 describe('delete, reports, workload', () => {
   it('deleting a parent removes the whole subtree', async () => {
-    const p = (await admin.post('/api/tasks').send({ title: 'Tree', projectId: w.projA.id, assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
+    const p = (await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Tree', projectId: w.projA.id, assignedToId: w.admin.id, dueDate: '2099-12-31' })).body.item.id;
     const c = (await admin.post('/api/tasks').send({ title: 'Branch', parentId: p })).body.item.id;
     const g = (await admin.post('/api/tasks').send({ title: 'Leaf', parentId: c })).body.item.id;
     expect((await admin.delete(`/api/tasks/${p}`)).body).toEqual({ ok: true });
@@ -533,7 +538,7 @@ describe('delete, reports, workload', () => {
 
   it('workload counts every assignee of a shared task and splits the estimate', async () => {
     await prisma.user.update({ where: { id: w.admin.id }, data: { permissions: null } });
-    const t = (await admin.post('/api/tasks').send({ title: 'Shared estimate', projectId: w.projA.id, assigneeIds: [w.teamA.id, leadId], dueDate: day(1), estimatedHours: 10 })).body.item.id;
+    const t = (await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Shared estimate', projectId: w.projA.id, assigneeIds: [w.teamA.id, leadId], dueDate: day(1), estimatedHours: 10 })).body.item.id;
     const res = await admin.get(`/api/workload?from=${day(0)}&to=${day(6)}`);
     const a = res.body.items.find((i: { user: { id: string } }) => i.user.id === w.teamA.id);
     const l = res.body.items.find((i: { user: { id: string } }) => i.user.id === leadId);
@@ -549,12 +554,13 @@ describe('delete, reports, workload', () => {
 
 describe('revision counter', () => {
   it('counts every time a task is sent back from In review; approving it does not count', async () => {
-    const r = (await admin.post('/api/tasks').send({ title: 'Revisions', projectId: w.projA.id, assigneeIds: [w.teamA.id], reviewerId: leadId, dueDate: '2099-12-31' })).body.item;
+    const r = (await admin.post('/api/tasks').send({ dueTime: '18:00', title: 'Revisions', projectId: w.projA.id, assigneeIds: [w.teamA.id], reviewerId: leadId, dueDate: '2099-12-31' })).body.item;
     expect(r.revisionCount).toBe(0);
     await teamA.patch(`/api/tasks/${r.id}`).send({ status: 'REVIEW' });
     expect((await lead.patch(`/api/tasks/${r.id}`).send({ status: 'TODO' })).body.item.revisionCount).toBe(1);
     await teamA.patch(`/api/tasks/${r.id}`).send({ status: 'REVIEW' });
     expect((await lead.patch(`/api/tasks/${r.id}`).send({ status: 'IN_PROGRESS' })).body.item.revisionCount).toBe(2);
+    await proof(teamA, r.id);
     await teamA.patch(`/api/tasks/${r.id}`).send({ status: 'TODO' }); // not from review: no change
     await teamA.patch(`/api/tasks/${r.id}`).send({ status: 'REVIEW' });
     await lead.patch(`/api/tasks/${r.id}`).send({ status: 'DONE' });
@@ -563,7 +569,7 @@ describe('revision counter', () => {
 
   it('the migration fills the count for older tasks from their history', async () => {
     const { readFileSync } = await import('node:fs');
-    const t = (await admin.post('/api/tasks').send({ title: 'Older task', projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: '2099-12-31' })).body.item;
+    const t = (await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Older task', projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: '2099-12-31' })).body.item;
     await teamA.patch(`/api/tasks/${t.id}`).send({ status: 'REVIEW' });
     await admin.patch(`/api/tasks/${t.id}`).send({ status: 'TODO' });
     await prisma.task.update({ where: { id: t.id }, data: { revisionCount: 0 } }); // as before the column existed

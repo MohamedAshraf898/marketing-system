@@ -22,6 +22,7 @@ import { cx } from '@/components/ui/cx';
 import { AssigneeStack, PeoplePicker, STATUS_TONE, TaskStatusPill, useAssignable, useHours } from './taskUi';
 import { EntityLink, EntityTrail } from '@/components/ui/EntityLink';
 import { ReceivedBadge } from './TaskReceive';
+import { PiecesBadge, piecesOf } from './Pieces';
 
 export type SortKey = 'title' | 'priority' | 'status' | 'startDate' | 'dueDate' | 'createdAt' | 'position';
 export const COLUMNS = ['assignee', 'priority', 'status', 'startDate', 'dueDate', 'tracked', 'estimate', 'list', 'tags'] as const;
@@ -51,7 +52,7 @@ function Row({ task, cols, onOpen, depth = 0, selected, onSelect }: { task: Task
               <button type="button" onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }} className="rounded p-0.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700">{open ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4 rtl:rotate-180" />}</button>
             ) : <span className="w-5" />}
             <div className="min-w-0">
-              <p className={cx('truncate font-medium', task.status === 'DONE' ? 'text-zinc-400 line-through' : 'text-zinc-900')}>{task.title}</p>
+              <p className={cx('truncate font-medium', task.status === 'DONE' ? 'text-zinc-400 line-through' : 'text-zinc-900')}>{task.title}<PiecesBadge task={task} /></p>
               <p className="flex items-center gap-2 truncate text-xs text-zinc-500">
                 <EntityTrail parts={[{ kind: 'client', id: task.client?.id, name: task.client?.companyName }, { kind: 'project', id: task.project?.id, name: task.project?.name }]} />
                 {task.subtaskCount > 0 && <span className="inline-flex items-center gap-0.5"><GitBranch className="size-3" />{task.subtaskCounts.done}/{task.subtaskCounts.total}</span>}
@@ -138,7 +139,7 @@ export function TaskTable({ items, cols, sort, dir, onSort, selected, onSelect, 
           <li key={task.id} className="flex items-start gap-3 rounded-2xl border border-line bg-white p-3.5 shadow-card" onClick={() => onOpen(task.id)}>
             <input type="checkbox" className="mt-1 size-4 accent-[var(--color-brand-600)]" checked={selected.has(task.id)} onClick={(e) => e.stopPropagation()} onChange={(e) => onSelect([task.id], e.target.checked)} aria-label={task.title} />
             <div className="min-w-0 flex-1">
-              <p className="font-medium text-zinc-900">{task.title}</p>
+              <p className="font-medium text-zinc-900">{task.title}<PiecesBadge task={task} /></p>
               <p className="truncate text-xs text-zinc-500"><EntityTrail parts={[{ kind: 'client', id: task.client?.id, name: task.client?.companyName }, { kind: 'project', id: task.project?.id, name: task.project?.name }]} /></p>
               <div className="mt-2 flex flex-wrap items-center gap-2"><TaskStatusPill status={task.status} custom={task.customStatus} /><ReceivedBadge task={task} /><StatusBadge group="priority" value={task.priority} />{task.dueDate && <span className={cx('text-xs tabular', task.overdue ? 'text-rose-600' : 'text-zinc-500')}>{fmt.due(task.dueDate, task.dueTime)}</span>}<span className="ms-auto"><AssigneeStack task={task} /></span></div>
             </div>
@@ -159,7 +160,8 @@ export function BulkBar({ ids, onDone, clientId }: { ids: string[]; onDone: () =
   const [confirm, setConfirm] = useState(false);
   const [assignee, setAssignee] = useState<string[]>([]);
   const run = useAction((body: Record<string, unknown>) => api.post<BulkResult>('/tasks/bulk', { ids, ...body }), {
-    onSuccess: (r) => { r.skipped.length ? toast.error(t('tasks.bulkPartial', { ok: r.updated, skipped: r.skipped.length })) : toast.success(t('tasks.bulkDone', { n: r.updated })); setConfirm(false); onDone(); },
+    onSuccess: (r) => { const n = (code: string) => r.skipped.filter((s) => s.reason === code).length; const [proof, reviewer] = [n('TASK_PROOF_REQUIRED'), n('TASK_REVIEWER_REQUIRED')];
+      r.skipped.length ? toast.error([t('tasks.bulkPartial', { ok: r.updated, skipped: r.skipped.length }), proof ? t('tasks.bulkNoProof', { n: proof }) : '', reviewer ? t('tasks.bulkNoReviewer', { n: reviewer }) : ''].filter(Boolean).join(' ')) : toast.success(t('tasks.bulkDone', { n: r.updated })); setConfirm(false); onDone(); },
   });
   if (ids.length === 0) return null;
   return (
@@ -186,7 +188,7 @@ function BoardCard({ task, onOpen }: { task: Task; onOpen: () => void }) {
   const { t, fmt } = useI18n();
   return (
     <button type="button" onClick={onOpen} className="w-full rounded-xl border border-line bg-white p-3 text-start shadow-card transition hover:shadow-[var(--shadow-pop)]">
-      <p className="text-[13px] font-semibold leading-snug text-zinc-900">{task.title}</p>
+      <p className="text-[13px] font-semibold leading-snug text-zinc-900">{task.title}<PiecesBadge task={task} /></p>
       {(task.project?.name || task.client?.companyName) && <p className="mt-0.5 truncate text-[11px] text-zinc-500"><EntityTrail parts={[{ kind: 'client', id: task.client?.id, name: task.client?.companyName }, { kind: 'project', id: task.project?.id, name: task.project?.name }]} /></p>}
       {task.tags.length > 0 && <div className="mt-1.5 flex flex-wrap gap-1">{task.tags.slice(0, 3).map((tg) => <span key={tg.id} className="rounded-full px-1.5 py-0.5 text-[10px] font-medium" style={{ backgroundColor: `${tg.color}22`, color: tg.color }}>{tg.name}</span>)}</div>}
       <div className="mt-2 flex items-center justify-between gap-2">
@@ -244,7 +246,7 @@ export function TaskBoard({ items, statuses, onOpen, onChanged }: { items: Task[
             <header className="flex items-center gap-2 px-1.5 pb-2.5 pt-1">
               <span className={cx('size-2 rounded-full', !col.color && DOT[STATUS_TONE[col.category]])} style={col.color ? { backgroundColor: col.color } : undefined} />
               <h3 className="text-[13px] font-semibold text-zinc-800">{col.title}</h3>
-              <span className="ms-auto rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-500 tabular">{list.length}</span>
+              <span className="ms-auto rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-500 tabular">{list.reduce((n, x) => n + piecesOf(x), 0)}</span>
             </header>
             <div className="flex min-h-16 flex-1 flex-col gap-2.5">
               {list.length === 0 && <div className="rounded-xl border border-dashed border-line-strong px-3 py-6 text-center text-xs text-zinc-400">{t('work.task.emptyBoardColumn')}</div>}

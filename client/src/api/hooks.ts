@@ -3,6 +3,7 @@ import { api } from './client';
 import { useI18n } from '@/i18n';
 import { useToast } from '@/components/ui/Toast';
 import { errorText } from '@/i18n/errors';
+import { openTaskGate } from '@/components/tasks/taskGateEvent';
 
 type Params = Record<string, string | number | boolean | null | undefined>;
 
@@ -32,6 +33,7 @@ export function useAction<TVars, TRes = unknown>(
       opts.onSuccess?.(res, vars);
     },
     onError: (err) => {
+      if (openTaskGate(err)) return;
       if (!opts.silentError) toast.error(errorText(t, err));
     },
   });

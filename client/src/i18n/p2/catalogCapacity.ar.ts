@@ -6,7 +6,7 @@ export const catalogCapacityAr: Record<keyof typeof catalogCapacityEn, string> =
 
   'workType.REEL': 'ريل', 'workType.STATIC': 'ستاتيك', 'workType.CAROUSEL': 'كاروسيل', 'workType.SHOPIFY_STORE': 'متجر Shopify',
   'workType.LANDING_PAGE': 'صفحة هبوط', 'workType.PAGE_EDIT': 'تعديل صفحة', 'workType.CONTENT_PLAN': 'خطة محتوى', 'workType.FREE_AUDIT': 'Free Audit',
-  'cat.workType': 'نوع العمل', 'cat.reelShort': 'ريل أقل من دقيقة (ساعة)', 'cat.reelLong': 'ريل أكتر من دقيقة (ساعتين)', 'cat.estimateFromTemplate': 'الوقت التقديري: {h}', 'cat.oneHour': 'ساعة', 'cat.twoHours': 'ساعتين', 'cat.nHours': '{n} ساعة', 'cat.noWorkType': 'غير محدد', 'cat.units': 'القطع', 'cat.unitsHint': 'عدد القطع التي تُحسب بها هذه المهمة في الطاقة الاستيعابية (فارغ = 1).',
+  'cat.workType': 'نوع العمل', 'cat.reelShort': 'ريل أقل من دقيقة (ساعة)', 'cat.reelLong': 'ريل أكتر من دقيقة (ساعتين)', 'cat.estimateFromTemplate': 'الوقت التقديري: {h}', 'cat.oneHour': 'ساعة', 'cat.twoHours': 'ساعتين', 'cat.nHours': '{n} ساعة', 'cat.noWorkType': 'غير محدد', 'cat.units': 'عدد القطع', 'cat.unitsHint': 'كل قطعة تتحسب مهمة للموظف (فيديوهين = 2).', 'cat.unitsAsk': 'كام قطعة مطلوبة؟ (فيديوهين = 2)', 'cat.countsAs': 'عدد المهام التي تُحسب للموظف: {n}', 'cat.pieceLess': 'قطعة أقل', 'cat.pieceMore': 'قطعة أكثر',
   'cat.defaultReviewer': 'المراجع الافتراضي', 'cat.noReviewer': 'بدون مراجع', 'cat.secondReviewer': 'المراجع التاني', 'cat.secondReviewerHint': 'بيراجع بعد موافقة الأول (مثلاً صانع المحتوى الأول، وبعده الأكاونت مانجر)',
   'cat.addStandard': 'إضافة القوالب القياسية التسعة', 'cat.standardAdded': 'تمت إضافة {n} من القوالب القياسية', 'cat.standardNone': 'القوالب القياسية التسعة موجودة بالفعل',
 

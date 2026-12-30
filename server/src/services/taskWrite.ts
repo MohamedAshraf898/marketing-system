@@ -4,13 +4,14 @@ import { isPastDue } from './taskDue';
 import type { Prisma, Priority, TaskStatus, TaskVisibility } from '@prisma/client';
 import { prisma } from '../db';
 import type { Ctx } from '../lib/context';
-import { Errors } from '../lib/errors';
+import { ApiError, Errors } from '../lib/errors';
 import { storage } from '../storage';
 import { audit } from './audit';
 import { notify } from './notifications';
 import { addToClientTeamIfAllowed, assertStaffForClient, todayUtc } from './projects';
 import { runAutomations } from './taskAutomations';
 import { normalizeFieldValues, setTaskTags, type FieldInput } from './taskFields';
+import { startTaskTimer, stopTaskTimers } from './time';
 import {
   assigneeIdsOf, descendantIds, MAX_TASK_DEPTH, openBlockers, resolveCustomStatus, resolveTaskLinks, resolveWorkLinks, taskAccess, type TaskLinks, type TaskRow,
 } from './tasks';
@@ -29,6 +30,22 @@ export const taskAuditOpts = (t: { clientId: string | null; projectId: string | 
 const STARTED: TaskStatus[] = ['IN_PROGRESS', 'REVIEW', 'DONE'];
 
 export const MAX_ASSIGNEES = 10;
+
+const LINK = /(https?:\/\/|www\.)\S+/i;
+/**
+ * Proof that the work exists: a file, or a comment with a link, added by someone who did the task or by the person
+ * closing it (the brief's own links do not count) - or a linked deliverable.
+ */
+async function hasProof(taskId: string, people: string[], deliverableId: string | null): Promise<boolean> {
+  if (deliverableId) return true;
+  if (await prisma.file.findFirst({ where: { taskId, uploadedById: { in: people } }, select: { id: true } })) return true;
+  const comments = await prisma.taskComment.findMany({ where: { taskId, userId: { in: people }, OR: [{ comment: { contains: 'http', mode: 'insensitive' } }, { comment: { contains: 'www.', mode: 'insensitive' } }] }, select: { comment: true } });
+  return comments.some((c) => LINK.test(c.comment));
+}
+
+/** The app opens a small window for these two (it knows the task and the status that was asked for) and tries again. */
+const needsReviewer = (taskId: string, status: TaskStatus) => new ApiError(409, 'TASK_REVIEWER_REQUIRED', 'Choose who reviews this task before starting it.', { taskId, status });
+const needsProof = (taskId: string, status: TaskStatus) => new ApiError(409, 'TASK_PROOF_REQUIRED', 'Upload the file or add the link before closing this task.', { taskId, status });
 
 // ───────────────────────── create ─────────────────────────
 
@@ -185,7 +202,9 @@ const same = (a: unknown, b: unknown) => (a instanceof Date || b instanceof Date
 export async function applyTaskPatch(ctx: Ctx, existing: TaskRow, body: TaskPatch, opts: { automationDepth?: number } = {}): Promise<void> {
   const access = taskAccess(ctx.scope, existing);
   if (!access.canWork) throw Errors.forbidden();
-  if (PLANNING_FIELDS.some((k) => k in body) && !access.canEditFields) throw Errors.forbidden();
+  // a task without a reviewer: whoever works on it may name one (someone else), so that it can start
+  const namesReviewer = !existing.reviewerId && !!body.reviewerId && body.reviewerId !== ctx.user.id;
+  if (PLANNING_FIELDS.some((k) => k in body && !(k === 'reviewerId' && namesReviewer)) && !access.canEditFields) throw Errors.forbidden();
 
   // ── where the task lives ──
   const links: TaskLinks = {
@@ -316,6 +335,13 @@ export async function applyTaskPatch(ctx: Ctx, existing: TaskRow, body: TaskPatc
     if (blockers.length) throw Errors.conflict('TASK_BLOCKED', `Waiting for: ${blockers.map((b) => b.dependsOn.title).join(', ')}`);
   }
 
+  // a top-level task starts only when its reviewer is known, and closes only with proof of the work
+  if (statusChanged && !links.parentId) {
+    if (STARTED.includes(status) && !STARTED.includes(existing.status) && !reviewer1) throw needsReviewer(existing.id, status);
+    const deliverableId = work.deliverableId !== undefined ? work.deliverableId : existing.deliverableId;
+    if (status === 'DONE' && !(await hasProof(existing.id, [...new Set([...before, ...nextAssignees, ctx.user.id])], deliverableId))) throw needsProof(existing.id, status);
+  }
+
   // ── dates / visibility ──
   const startDate = body.startDate !== undefined ? body.startDate : existing.startDate;
   const dueDate = body.dueDate !== undefined ? body.dueDate : existing.dueDate;
@@ -357,8 +383,14 @@ export async function applyTaskPatch(ctx: Ctx, existing: TaskRow, body: TaskPatc
   // read before the transaction: on SQLite a read through the global client inside it would wait on the transaction's own lock
   const desc = linksChanged || archiving ? await descendantIds([existing.id]) : [];
   const descRows = desc.length && links.depth !== existing.depth ? await prisma.task.findMany({ where: { id: { in: desc } }, select: { id: true, depth: true } }) : [];
+  const now = new Date();
   await prisma.$transaction(async (tx) => {
     await tx.task.update({ where: { id: existing.id }, data });
+    // the timer follows the work: it runs while the task is in progress and stops when it leaves that status
+    if (statusChanged) {
+      if (status !== 'IN_PROGRESS') await stopTaskTimers(tx, existing.id, now);
+      else if (nextAssignees.includes(ctx.user.id) && ctx.scope.permissions.has('time.track')) await startTaskTimer(tx, ctx.user.id, { id: existing.id, projectId: links.projectId, clientId: links.clientId }, now);
+    }
     if (removed.length) await tx.taskAssignee.deleteMany({ where: { taskId: existing.id, userId: { in: removed } } });
     if (added.length) await tx.taskAssignee.createMany({ data: added.map((userId) => ({ taskId: existing.id, userId })) });
     if (body.tags !== undefined) await setTaskTags(tx, existing.id, body.tags);
@@ -395,6 +427,7 @@ export async function applyTaskPatch(ctx: Ctx, existing: TaskRow, body: TaskPatc
   if (body.description !== undefined) track('description', existing.description ? '…' : null, body.description ? '…' : null);
   if (body.estimatedHours !== undefined) track('estimatedHours', existing.estimatedHours, body.estimatedHours);
   if (body.startDate !== undefined) track('startDate', existing.startDate, body.startDate);
+  if (body.units !== undefined) track('units', existing.units, body.units);
   if (body.visibility !== undefined) track('visibility', existing.visibility, body.visibility);
   if (body.reviewerId !== undefined) track('reviewerId', existing.reviewerId, body.reviewerId);
   if (body.reviewer2Id !== undefined) track('reviewer2Id', existing.reviewer2Id, body.reviewer2Id);

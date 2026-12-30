@@ -49,11 +49,13 @@ describe('task templates: reviewer, work type, pieces', () => {
   });
 
   it('a task\'s work type and units can be set on create and edit', async () => {
-    const t = await admin.post('/api/tasks').send({ title: 'Carousel', projectId: w.projA.id, assignedToId: w.teamA.id, dueDate: day(week.to), workType: 'CAROUSEL', units: 2 });
+    const t = await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Carousel', projectId: w.projA.id, assignedToId: w.teamA.id, dueDate: day(week.to), workType: 'CAROUSEL', units: 2 });
     expect(t.status, JSON.stringify(t.body)).toBe(201);
     expect(t.body.item).toMatchObject({ workType: 'CAROUSEL', units: 2 });
-    const p = await admin.patch(`/api/tasks/${t.body.item.id}`).send({ workType: null, units: 1.5 });
-    expect(p.body.item).toMatchObject({ workType: null, units: 1.5 });
+    const p = await admin.patch(`/api/tasks/${t.body.item.id}`).send({ workType: null, units: 3 });
+    expect(p.body.item).toMatchObject({ workType: null, units: 3 });
+    // whole pieces only, at least one
+    for (const units of [1.5, 0, -1]) expect((await admin.patch(`/api/tasks/${t.body.item.id}`).send({ units })).status).toBe(400);
     expect((await admin.patch(`/api/tasks/${t.body.item.id}`).send({ workType: 'NOPE' })).status).toBe(400);
   });
 

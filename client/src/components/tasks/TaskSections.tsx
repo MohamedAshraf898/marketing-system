@@ -9,6 +9,7 @@ import { useAction, useApi } from '@/api/hooks';
 import type { SpaceTree, StatusOption } from '@/api/types.tasks';
 import type { Task, TaskChecklistItem } from '@/api/types.work';
 import { useAuth } from '@/auth/AuthContext';
+import { PiecesBadge, PiecesInput, piecesOf } from './Pieces';
 import { useI18n } from '@/i18n';
 import { fieldErrors, fieldText } from '@/i18n/errors';
 import { Button, IconButton } from '@/components/ui/Button';
@@ -91,13 +92,22 @@ function TaskPlace({ task, onPatch, busy, editable }: { task: Task; onPatch: Pat
 }
 
 export function TaskProperties({ task, onPatch, busy }: { task: Task; onPatch: Patch; busy: boolean }) {
-  const { t, label } = useI18n();
+  const { t, label, fmt } = useI18n();
   const a = task.permissions;
-  const people = useAssignable(task.clientId, a.canEditFields, true);
+  const people = useAssignable(task.clientId, a.canEditFields || (a.canWork && !task.reviewerId), true);
   const tree = useApi<SpaceTree>(a.canEditFields && !task.parentId ? '/spaces/tree' : null);
   const lists = (tree.data?.items ?? []).flatMap((s) => [...s.lists, ...s.folders.flatMap((f) => f.lists)].map((l) => ({ id: l.id, name: `${s.name} / ${l.name}` })));
   const [tags, setTags] = useState(task.tags.map((x) => x.name));
   useEffect(() => setTags(task.tags.map((x) => x.name)), [task.id, task.tags]);
+  const [units, setUnits] = useState(String(piecesOf(task)));
+  useEffect(() => setUnits(String(piecesOf(task))), [task.id, task.units]);
+  // a reel's estimate is per piece, so it follows the number of pieces
+  const saveUnits = (n: number) => {
+    if (n === piecesOf(task)) return;
+    onPatch({ units: n, ...(task.workType === 'REEL' && task.estimatedHours ? { estimatedHours: Math.round((task.estimatedHours / piecesOf(task)) * n * 100) / 100 } : {}) });
+  };
+  // without a reviewer, whoever works on the task may name one
+  const mayPickReviewer = a.canEditFields || (a.canWork && !task.reviewerId);
 
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -106,7 +116,7 @@ export function TaskProperties({ task, onPatch, busy }: { task: Task; onPatch: P
       <Field label={t('common.priority')}>{(id) => <Select id={id} value={task.priority} disabled={!a.canEditFields || busy} onChange={(e) => onPatch({ priority: e.target.value })}>{PRIORITIES.map((s) => <option key={s} value={s}>{label('priority', s)}</option>)}</Select>}</Field>
       <Field label={t('tasks.visibility')}>{(id) => <Select id={id} value={task.visibility} disabled={!a.canEditFields || busy || !task.clientId} onChange={(e) => onPatch({ visibility: e.target.value })}>{TASK_VISIBILITIES.map((s) => <option key={s} value={s}>{label('taskVisibility', s)}</option>)}</Select>}</Field>
       <Field label={t('tasks.startDate')}>{(id) => <Input id={id} type="date" value={task.startDate?.slice(0, 10) ?? ''} disabled={!a.canEditFields || busy} onChange={(e) => onPatch({ startDate: e.target.value || null })} />}</Field>
-      <Field label={t('common.dueDate')} hint={task.dueDate && !task.dueTime ? t('tasks.dueTimeDefault') : undefined}>
+      <Field label={t('common.dueDate')} hint={task.dueDate && !task.dueTime ? t('tasks.dueTimeDefault') : undefined} className="col-span-2">
         {(id) => (
           <div className="flex gap-2">
             <Input id={id} type="date" value={task.dueDate?.slice(0, 10) ?? ''} disabled={!a.canEditFields || busy} onChange={(e) => onPatch({ dueDate: e.target.value || null })} className="min-w-0 flex-1" />
@@ -115,13 +125,14 @@ export function TaskProperties({ task, onPatch, busy }: { task: Task; onPatch: P
         )}
       </Field>
       <Field label={t('work.task.estimatedHours')}>{(id) => <Input id={id} type="number" min={0} step="0.25" dir="ltr" defaultValue={task.estimatedHours ?? ''} key={`${task.id}-${task.estimatedHours}`} disabled={!a.canEditFields || busy} onBlur={(e) => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== task.estimatedHours) onPatch({ estimatedHours: v }); }} className="text-start" />}</Field>
+      <Field label={t('cat.units')} hint={t('cat.countsAs', { n: fmt.number(piecesOf(task)) })}>{(id) => <PiecesInput id={id} value={units} onChange={setUnits} onCommit={saveUnits} disabled={!a.canEditFields || busy} />}</Field>
       <Field label={t('tasks.assignees')} className="col-span-2">
         {() => a.canEditFields
           ? <PeoplePicker value={task.assignees.map((p) => p.id)} people={people.length ? people : task.assignees} disabled={busy} onChange={(ids) => onPatch({ assigneeIds: ids })} />
           : <div className="flex h-10 items-center"><AssigneeStack task={task} max={6} /></div>}
       </Field>
       <Field label={t('tasks.reviewer')}>
-        {(id) => a.canEditFields
+        {(id) => mayPickReviewer
           ? <Select id={id} value={task.reviewerId ?? ''} disabled={busy} onChange={(e) => onPatch({ reviewerId: e.target.value || null })}><option value="">—</option>{(people.length ? people : task.reviewer ? [task.reviewer] : []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select>
           : <p className="flex h-10 items-center text-sm text-zinc-700">{task.reviewer?.name ?? '—'}</p>}
       </Field>
@@ -142,12 +153,11 @@ export function TaskProperties({ task, onPatch, busy }: { task: Task; onPatch: P
           {t('tasks.reviewStep', { step: task.reviewStep === 2 ? 2 : 1, name: (task.reviewStep === 2 ? task.reviewer2 : task.reviewer)?.name ?? '—' })}
         </p>
       )}
-      <Field label={t('cat.workType')}>{(id) => <Select id={id} value={task.workType === 'REEL' ? ((task.estimatedHours ?? 1) > 1 ? 'REEL_LONG' : 'REEL_SHORT') : (task.workType ?? '')} disabled={!a.canEditFields || busy}
-        onChange={(e) => { const v = e.target.value; onPatch(v === 'REEL_SHORT' || v === 'REEL_LONG' ? { workType: 'REEL', estimatedHours: v === 'REEL_SHORT' ? 1 : 2 } : { workType: v || null }); }}>
+      <Field label={t('cat.workType')}>{(id) => <Select id={id} value={task.workType === 'REEL' ? ((task.estimatedHours ?? 1) / piecesOf(task) > 1 ? 'REEL_LONG' : 'REEL_SHORT') : (task.workType ?? '')} disabled={!a.canEditFields || busy}
+        onChange={(e) => { const v = e.target.value; onPatch(v === 'REEL_SHORT' || v === 'REEL_LONG' ? { workType: 'REEL', estimatedHours: (v === 'REEL_SHORT' ? 1 : 2) * piecesOf(task) } : { workType: v || null }); }}>
         <option value="">{t('cat.noWorkType')}</option>
         {WORK_TYPES.flatMap((w) => (w === 'REEL' ? [<option key="REEL_SHORT" value="REEL_SHORT">{t('cat.reelShort')}</option>, <option key="REEL_LONG" value="REEL_LONG">{t('cat.reelLong')}</option>] : [<option key={w} value={w}>{label('workType', w)}</option>]))}
       </Select>}</Field>
-      <Field label={t('cat.units')}>{(id) => <Input id={id} type="number" min={0} step="0.5" dir="ltr" placeholder="1" title={t('cat.unitsHint')} defaultValue={task.units ?? ''} key={`${task.id}-u-${task.units}`} disabled={!a.canEditFields || busy} onBlur={(e) => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== (task.units ?? null)) onPatch({ units: v }); }} className="text-start" />}</Field>
       {!task.parentId && (
         <Field label={t('tasks.list')} className="col-span-2 sm:col-span-3">
           {(id) => a.canEditFields
@@ -198,7 +208,7 @@ export function TaskSubtasks({ task, onOpen }: { task: Task; onOpen: (id: string
           return (
             <li key={s.id} {...p} className={`flex items-center gap-2.5 px-3 py-2 ${p.className}`}>
               <input type="checkbox" className="size-4 accent-[var(--color-brand-600)]" checked={s.status === 'DONE'} disabled={!s.permissions.canWork} onChange={() => toggle.mutate(s)} aria-label={t('tasks.markDone')} />
-              <button type="button" onClick={() => onOpen(s.id)} className={`min-w-0 flex-1 truncate text-start text-sm ${s.status === 'DONE' ? 'text-zinc-400 line-through' : 'text-zinc-800 hover:text-brand-700'}`}>{s.title}</button>
+              <button type="button" onClick={() => onOpen(s.id)} className={`min-w-0 flex-1 truncate text-start text-sm ${s.status === 'DONE' ? 'text-zinc-400 line-through' : 'text-zinc-800 hover:text-brand-700'}`}>{s.title}<PiecesBadge task={s} /></button>
               {s.subtaskCount > 0 && <span className="text-[11px] text-zinc-400 tabular">{s.subtaskCounts.done}/{s.subtaskCounts.total}</span>}
               <AssigneeStack task={s} max={2} />
               {s.dueDate && <span className={`text-[11px] tabular ${s.overdue ? 'text-rose-600' : 'text-zinc-500'}`}>{fmt.due(s.dueDate, s.dueTime)}</span>}

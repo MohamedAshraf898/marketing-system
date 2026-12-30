@@ -11,6 +11,7 @@ import { EmptyState, ErrorState, SkeletonCards, Skeleton } from '@/components/ui
 import { PageHeader } from '@/components/ui/PageHeader';
 import { ProgressBar } from '@/components/ui/Progress';
 import { Segmented } from '@/components/ui/Tabs';
+import { PiecesBadge } from '@/components/tasks/Pieces';
 import { cx } from '@/components/ui/cx';
 import { FilterBar, FilterSelect } from '@/components/ui/Filters';
 import { useClientOptions, useProjectOptions } from '@/components/shared/options';
@@ -124,7 +125,7 @@ function MemberTasks({ userId, from, to }: { userId: string; from: string; to: s
       {q.data.items.map((task) => (
         <li key={task.id} className="rounded-xl border border-line bg-white p-3.5">
           <div className="flex items-start justify-between gap-3">
-            <p className="min-w-0 font-medium text-zinc-900">{task.title}</p>
+            <p className="min-w-0 font-medium text-zinc-900">{task.title}<PiecesBadge task={task} /></p>
             <StatusBadge group="taskStatus" value={task.status} />
           </div>
           <p className="mt-1 truncate text-xs text-zinc-500">{task.project || task.client ? <EntityTrail parts={[{ kind: 'project', id: task.project?.id, name: task.project?.name }, { kind: 'client', id: task.client?.id, name: task.client?.companyName }]} /> : '—'}</p>

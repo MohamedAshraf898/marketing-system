@@ -98,7 +98,7 @@ describe('system pop-up notifications (Web Push)', () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => { sent.push({ url, init }); return new Response('', { status }); }));
 
     // admin assigns teamA a task -> teamA's phone pops up
-    await admin.post('/api/tasks').send({ title: 'Pop me', projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: '2099-12-31' });
+    await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Pop me', projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: '2099-12-31' });
     const push = sent.filter((s) => s.url === ENDPOINT);
     expect(push).toHaveLength(1);
     const headers = push[0].init.headers as Record<string, string>;
@@ -115,7 +115,7 @@ describe('system pop-up notifications (Web Push)', () => {
 
     // the push service says the device is gone (app removed / permission revoked)
     status = 410;
-    await admin.post('/api/tasks').send({ title: 'Pop again', projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: '2099-12-31' });
+    await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Pop again', projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: '2099-12-31' });
     expect(await prisma.pushSubscription.count({ where: { endpoint: ENDPOINT } })).toBe(0);
   });
 });

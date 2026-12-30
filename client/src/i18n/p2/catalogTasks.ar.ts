@@ -16,4 +16,10 @@ export const catalogTasksAr: Record<keyof typeof catalogTasksEn, string> = {
   'tasks.pickProjectToMove': 'اختار مشروع العميل ده علشان التاسك تتنقل له',
   'notif.TASK_RECEIVED': 'استلم {by} المهمة "{title}"',
   'notif.TASK_NOT_RECEIVED': 'أُسندت "{title}" إلى {assignee} منذ أكثر من 4 ساعات ولم تُستلم بعد',
+  'tasks.dueTimeNeeded': 'اليوم والساعة مطلوبان لكل مهمة.',
+  'tasks.proofTitle': 'إثبات التسليم قبل القفل', 'tasks.proofHint': 'ارفع الملف أو ضع رابط الشغل، وبعدها تُقفل المهمة.', 'tasks.proofLink': 'رابط الشغل', 'tasks.proofFile': 'أو ارفع الملف', 'tasks.proofClose': 'حفظ وقفل المهمة',
+  'tasks.needReviewerTitle': 'مين هيراجع المهمة؟', 'tasks.needReviewerHint': 'لازم يتحدد المراجع قبل بداية الشغل.', 'tasks.needReviewerGo': 'حفظ وبدء',
+  'tasks.bulkNoProof': '{n} من غير ملف أو رابط.', 'tasks.bulkNoReviewer': '{n} من غير مراجع.',
+  'error.TASK_PROOF_REQUIRED': 'ارفع الملف أو ضع رابط الشغل قبل قفل المهمة.', 'error.TASK_REVIEWER_REQUIRED': 'حدد من سيراجع المهمة قبل بدايتها.',
+  'notif.CHECKOUT_REMINDER': 'خلص وقت الشيفت ولسه ما سجلتش انصرافك. سجّله قبل ما تمشي.', 'notif.CHECKOUT_MISSED': 'يوم {date} من غير تسجيل انصراف. اطلب من المسؤول تصحيحه.',
 };

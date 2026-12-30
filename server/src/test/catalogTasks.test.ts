@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { prisma } from '../db';
 import { runMaintenance } from '../services/maintenance';
-import { buildWorld, loginAs, type Agent, type World } from './helpers';
+import { buildWorld, loginAs, type Agent, type World, proof } from './helpers';
 
 let w: World;
 let admin: Agent;
@@ -19,15 +19,15 @@ beforeAll(async () => {
 });
 
 describe('mandatory assignee + due date', () => {
-  it('a new top-level task needs both an assignee and a due date', async () => {
+  it('a new top-level task needs an assignee, a reviewer, a due date and an hour', async () => {
     const none = await admin.post('/api/tasks').send({ title: 'Nothing set', projectId: w.projA.id });
     expect(none.status).toBe(400);
-    expect(none.body.error.fields).toMatchObject({ assignedToId: 'required', dueDate: 'required' });
+    expect(none.body.error.fields).toEqual({ assignedToId: 'required', dueDate: 'required', dueTime: 'required', reviewerId: 'required' });
     const noDue = await admin.post('/api/tasks').send({ title: 'No due', projectId: w.projA.id, assigneeIds: [w.teamA.id] });
-    expect(noDue.body.error.fields).toEqual({ dueDate: 'required' });
-    const noOne = await admin.post('/api/tasks').send({ title: 'No one', projectId: w.projA.id, assigneeIds: [], dueDate: day(2) });
+    expect(noDue.body.error.fields).toEqual({ dueDate: 'required', dueTime: 'required', reviewerId: 'required' });
+    const noOne = await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'No one', projectId: w.projA.id, assigneeIds: [], dueDate: day(2) });
     expect(noOne.body.error.fields).toEqual({ assigneeIds: 'required' });
-    const ok = await admin.post('/api/tasks').send({ title: 'Complete', projectId: w.projA.id, assignedToId: w.teamA.id, dueDate: day(2) });
+    const ok = await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Complete', projectId: w.projA.id, assignedToId: w.teamA.id, dueDate: day(2) });
     expect(ok.status).toBe(201);
     expect(ok.body.item.receivedAt).toBeNull();
     // subtasks inherit: still fine without either
@@ -39,7 +39,7 @@ describe('mandatory assignee + due date', () => {
 describe('"Received"', () => {
   let id: string;
   beforeAll(async () => {
-    id = (await admin.post('/api/tasks').send({ title: 'Reel for launch', projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: day(1) })).body.item.id;
+    id = (await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Reel for launch', projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: day(1) })).body.item.id;
   });
 
   it('only an assignee can mark it received; it is idempotent, logged and tells the creator + account manager', async () => {
@@ -60,7 +60,7 @@ describe('"Received"', () => {
   });
 
   it('starting the task counts as received', async () => {
-    const t = (await admin.post('/api/tasks').send({ title: 'Static post', projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: day(1) })).body.item.id;
+    const t = (await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Static post', projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: day(1) })).body.item.id;
     const res = await teamA.patch(`/api/tasks/${t}`).send({ status: 'IN_PROGRESS' });
     expect(res.status).toBe(200);
     expect(res.body.item.receivedAt).toBeTruthy();
@@ -68,9 +68,10 @@ describe('"Received"', () => {
   });
 
   it('My Tasks counts today\'s done / due and received / not received', async () => {
-    const mk = async (title: string) => (await admin.post('/api/tasks').send({ title, projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: day(0) })).body.item.id;
+    const mk = async (title: string) => (await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title, projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: day(0) })).body.item.id;
     const a = await mk('Today 1');
     await mk('Today 2');
+    await proof(teamA, a);
     await teamA.patch(`/api/tasks/${a}`).send({ status: 'DONE' });
     const o = (await teamA.get('/api/tasks/my-overview')).body.counts;
     expect(o.dueTodayTotal).toBe(2);
@@ -82,9 +83,9 @@ describe('"Received"', () => {
 
 describe('not-received alert (maintenance)', () => {
   it('a TODO task assigned 4+ hours ago and not received alerts admins + the account manager once', async () => {
-    const id = (await admin.post('/api/tasks').send({ title: 'Forgotten', projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: day(3) })).body.item.id;
-    const fresh = (await admin.post('/api/tasks').send({ title: 'Just assigned', projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: day(3) })).body.item.id;
-    const received = (await admin.post('/api/tasks').send({ title: 'Seen', projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: day(3) })).body.item.id;
+    const id = (await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Forgotten', projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: day(3) })).body.item.id;
+    const fresh = (await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Just assigned', projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: day(3) })).body.item.id;
+    const received = (await admin.post('/api/tasks').send({ dueTime: '18:00', reviewerId: w.admin.id, title: 'Seen', projectId: w.projA.id, assigneeIds: [w.teamA.id], dueDate: day(3) })).body.item.id;
     await teamA.post(`/api/tasks/${received}/receive`);
     const old = new Date(Date.now() - 5 * 3_600_000);
     await prisma.taskAssignee.updateMany({ where: { taskId: { in: [id, received] } }, data: { createdAt: old } });
